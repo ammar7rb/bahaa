@@ -30,7 +30,7 @@
     <div class="col-md-6 col-lg-4 show-for-physical-product"><div class="form-group"><label class="form-label">{{ translate($optionalField) }} <span class="text-muted">({{ translate('optional') }})</span></label><input type="number" min="0.001" step="0.001" name="{{ $optionalField }}" class="form-control" value="{{ old($optionalField, $editingProduct?->{$optionalField}) }}"></div></div>
 @endforeach
 <div class="col-md-6 col-lg-4 show-for-physical-product"><div class="form-group"><label class="form-label">{{ translate('dimension_unit') }}</label><select name="dimension_unit" class="form-select"><option value="">—</option><option value="cm" @selected($editingProduct?->dimension_unit === 'cm')>cm</option><option value="m" @selected($editingProduct?->dimension_unit === 'm')>m</option></select></div></div>
-<div class="col-md-6 col-lg-4 show-for-physical-product"><div class="form-group"><label class="form-label">{{ translate('weight_unit') }}</label><select name="weight_unit" class="form-select"><option value="">—</option><option value="g" @selected($editingProduct?->weight_unit === 'g')>g</option><option value="kg" @selected($editingProduct?->weight_unit === 'kg')>kg</option></select></div></div>
+<div class="col-md-6 col-lg-4 d-none" aria-hidden="true"><div class="form-group"><label class="form-label">{{ translate('weight_unit') }}</label><select name="weight_unit" class="form-select"><option value="">—</option><option value="g" @selected($editingProduct?->weight_unit === 'g')>g</option><option value="kg" @selected($editingProduct?->weight_unit === 'kg')>kg</option></select></div></div>
 
 <div class="col-12">
     <input type="hidden" name="credit_listing_submitted" value="1">

@@ -71,7 +71,7 @@
                                 </select>
                             </div>
                         </div>
-                        <div class="col-md-6 col-lg-4">
+                        <div class="col-md-6 col-lg-4 d-none" aria-hidden="true">
                             <div class="form-group">
                                 <label for="name" class="form-label">{{ translate('sub_Sub_Category') }}</label>
                                 <select class="custom-select" name="sub_sub_category_id"
@@ -156,7 +156,7 @@
                             </div>
                         </div>
 
-                        <div class="col-md-6 col-lg-4">
+                        <div class="col-md-6 col-lg-4 d-none" aria-hidden="true">
                             <div class="form-group">
                                 <label class="form-label d-flex justify-content-between gap-2">
                                 <span class="d-flex align-items-center gap-2">
@@ -175,7 +175,7 @@
                                 </span>
                                 </label>
                                 <input type="text" minlength="6" id="generate-sku-code" name="code"
-                                       class="form-control" value="{{ old('code') }}"
+                                       class="form-control" value="{{ old('code', strtoupper(\Illuminate\Support\Str::random(8))) }}"
                                        placeholder="{{ translate('ex').': 161183'}}"  data-required-msg="{{ translate('sku_field_is_required') }}" required>
                             </div>
                         </div>
@@ -196,7 +196,7 @@
                             </div>
                         </div>
                         @include('admin-views.product.partials._lifecycle-fields')
-                        <div class="col-md-8">
+                        <div class="col-md-8 d-none" aria-hidden="true">
                             <div class="form-group">
                                 <label class="form-label d-flex align-items-center gap-2">
                                     {{ translate('Search_Tags') }}
