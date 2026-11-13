@@ -207,7 +207,7 @@
 <dl class="care-detail-facts">
 @if($product->category)<div><dt>{{ $careArabic ? 'الفئة' : 'Category' }}</dt><dd><a href="{{ route('products', ['category_id'=>$product->category_id]) }}">{{ $product->category->name }}</a></dd></div>@endif
 @if($product->added_by === 'seller' && $product->seller?->shop?->name)<div><dt>{{ $careArabic ? 'التاجر' : 'Vendor' }}</dt><dd>{{ $product->seller->shop->name }}</dd></div>@endif
-@if(!empty($product->code))<div><dt>{{ $careArabic ? 'كود المنتج' : 'Product code' }}</dt><dd><bdi dir="ltr">{{ $product->code }}</bdi></dd></div>@endif
+@if(!empty($product->code) && !$product->is_credit_listing)<div><dt>{{ $careArabic ? 'كود المنتج' : 'Product code' }}</dt><dd><bdi dir="ltr">{{ $product->code }}</bdi></dd></div>@endif
 @if($product->minimum_order_qty > 1)<div><dt>{{ $careArabic ? 'الحد الأدنى للطلب' : 'Minimum order' }}</dt><dd>{{ $product->minimum_order_qty }}</dd></div>@endif
 </dl>
 <section class="care-detail-about"><h2>{{ $careArabic ? 'عن هذا المنتج' : 'About this product' }}</h2><p>{{ \Illuminate\Support\Str::limit(html_entity_decode(strip_tags($product->details ?? ''), ENT_QUOTES, 'UTF-8'), 450) }}</p><a href="#careFullDescription">{{ $careArabic ? 'عرض تفاصيل المنتج كاملة' : 'View full product details' }}</a></section>
@@ -465,7 +465,7 @@
                                                     @endif
                                                 </div>
                                             </form>
-<a class="care-detail-installments" href="{{ route('buy-now-pay-later') }}">{{ $careArabic ? 'اشترِ الآن وادفع لاحقًا' : 'Buy now, pay later' }}</a>
+@unless($product->is_credit_listing)<a class="care-detail-installments" href="{{ route('buy-now-pay-later') }}">{{ $careArabic ? 'اشترِ الآن وادفع لاحقًا' : 'Buy now, pay later' }}</a>@endunless
 </aside></div>
 @if($product->is_credit_listing && auth('customer')->check())
 <div class="modal fade" id="creditRequestModal" tabindex="-1" aria-labelledby="creditRequestModalLabel" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content" dir="rtl">
@@ -476,7 +476,7 @@
 </form></div></div></div>
 @endif
 <section id="careFullDescription" class="care-detail-about care-detail-related"><h2>{{ $careArabic ? 'تفاصيل المنتج' : 'Product details' }}</h2><div class="rich-editor-html-content">{!! $product->details !!}</div></section>
-@if(count($relatedProducts)>0)<section class="care-detail-related"><h2>{{ translate('similar_products') }}</h2><div class="care-detail-related-grid">@foreach($relatedProducts as $relatedProduct)@include('theme-views.partials._product-large-card',['product'=>$relatedProduct])@endforeach</div></section>@endif
+@if(count($relatedProducts)>0)<style>.care-detail-related-grid{display:flex!important;flex-wrap:nowrap!important;gap:16px;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:10px;-webkit-overflow-scrolling:touch}.care-detail-related-grid>*{flex:0 0 220px;max-width:220px;scroll-snap-align:start}@media(max-width:575px){.care-detail-related-grid>*{flex-basis:170px;max-width:170px}}</style><section class="care-detail-related"><h2>{{ translate('similar_products') }}</h2><div class="care-detail-related-grid">@foreach($relatedProducts as $relatedProduct)@include('theme-views.partials._product-large-card',['product'=>$relatedProduct])@endforeach</div></section>@endif
 @if($product?->preview_file_full_url['path'])@include('theme-views.partials._product-preview-modal', ['previewFileInfo'=>$previewFileInfo])@endif
 </div></main>
 @endsection
