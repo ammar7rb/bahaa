@@ -336,6 +336,8 @@ class Product extends Model
                         $query->where('added_by', 'seller');
                     });
             })
+            // منتجات الائتمان لا تظهر في المتجر العادي ولا تُضاف للسلة؛ مكانها صفحة «اشتر الآن وادفع لاحقًا» فقط.
+            ->where(fn ($q) => $q->where('products.is_credit_listing', false)->orWhereNull('products.is_credit_listing'))
             ->SellerApproved()
             ->whereIn('product_type', $productType);
     }
@@ -345,7 +347,8 @@ class Product extends Model
         $query->whereHas('seller', function ($query) {
             $query->where(['status' => 'approved']);
         })->orWhere(function ($query) {
-            $query->where(['added_by' => 'admin', 'status' => 1]);
+            $query->where(['added_by' => 'admin', 'status' => 1])
+                ->where(fn ($q) => $q->where('products.is_credit_listing', false)->orWhereNull('products.is_credit_listing'));
         });
     }
 

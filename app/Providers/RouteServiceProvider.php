@@ -156,10 +156,10 @@ class RouteServiceProvider extends ServiceProvider
         }
         // Per-customer limit. The unnamed `throttle:6,1` shared one counter for every guest/visitor
         // behind the proxy IP, so even the first credit request could answer "please wait".
-        RateLimiter::for('credit-requests', function (Request $request) {
+        RateLimiter::for('credit-requests', function (\Illuminate\Http\Request $request) {
             return Limit::perMinute(6)->by('credit-requests:'.(auth('customer')->id() ?: $request->ip()));
         });
-        RateLimiter::for('global', function (Request $request) {
+        RateLimiter::for('global', function (\Illuminate\Http\Request $request) {
             return Limit::perMinute(3000);
         });
     }

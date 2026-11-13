@@ -42,6 +42,7 @@
                     @if($businessPage->slug === 'buy-now-pay-later')
                         <div class="care-bnpl-details-copy">{!! $businessPage?->description !!}</div>
                         @include('theme-views.partials._care-credit-request')
+                        @include('theme-views.partials._care-credit-products')
                     @else
                         {!! $businessPage?->description !!}
                         @if($businessPage->slug === 'terms-and-conditions')<p>ثمن التقرير الفني للأجهزة الطبية غير قابل للاسترجاع بعد سداده.</p>@endif
