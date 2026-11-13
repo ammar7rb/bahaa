@@ -215,6 +215,9 @@ class ProductController extends BaseController
 
         updateSetupGuideCacheKey(key: 'add_new_product', panel: 'admin');
         ToastMagic::success(translate('product_added_successfully'));
+        if ($request->boolean('is_credit_listing')) {
+            return redirect()->route('admin.products.credit-listings');
+        }
         return redirect()->route('admin.products.list', ['in_house']);
     }
 

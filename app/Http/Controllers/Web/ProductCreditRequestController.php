@@ -24,6 +24,26 @@ class ProductCreditRequestController extends Controller
         return view(theme_root_path() === 'theme_aster' ? 'theme-views.credit-products' : 'web-views.credit-products', compact('products'));
     }
 
+    /** الصفحة الرئيسية للتقسيط: الصفحة الأصلية + شبكة منتجات الائتمان (تظهر دائمًا للعميل). */
+    public function landing(Request $request)
+    {
+        $page = app(PageController::class)->getPageView($request);
+        if (! $page instanceof View || theme_root_path() !== 'theme_aster') {
+            return $page;
+        }
+        $products = Product::query()->where('added_by', 'admin')->where('status', 1)->where('request_status', 1)
+            ->where('is_credit_listing', true)->latest('id')->limit(24)->get();
+        if ($products->isEmpty()) {
+            return $page;
+        }
+        $html = $page->render();
+        $grid = view('theme-views.credit-grid', compact('products'))->render();
+        $pos = strripos($html, '<footer');
+        $html = $pos === false ? $html.$grid : substr($html, 0, $pos).$grid.substr($html, $pos);
+
+        return response($html);
+    }
+
     public function store(Request $request, Product $product): RedirectResponse
     {
         $data = $request->validate(['message' => ['nullable', 'string', 'max:189']]);

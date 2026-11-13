@@ -27,12 +27,20 @@ class CreditRequestController extends Controller
             if ($pending) {
                 return ['request_id' => $pending->id, 'created' => false];
             }
-            $customer = DB::table('users')->where('id', $customerId)->first(['f_name', 'l_name', 'phone', 'email']);
-            $name = trim(($customer->f_name ?? '').' '.($customer->l_name ?? '')) ?: 'عميل';
-            $contact = $customer->phone ?: ($customer->email ?: 'غير متوفر');
+            $name = 'عميل';
+            $contact = 'غير متوفر';
+            try {
+                $customer = DB::table('users')->where('id', $customerId)->first();
+                if ($customer) {
+                    $name = trim(($customer->f_name ?? '').' '.($customer->l_name ?? '')) ?: 'عميل';
+                    $contact = ($customer->phone ?? null) ?: (($customer->email ?? null) ?: 'غير متوفر');
+                }
+            } catch (\Throwable $e) {
+                report($e);
+            }
             $id = DB::table('support_tickets')->insertGetId([
                 'customer_id' => $customerId,
-                'subject' => mb_substr('طلب تفعيل التقسيط المباشر واشتر الآن وادفع لاحقًا: '.$name, 0, 150),
+                'subject' => mb_substr('طلب التحقق من الحد الائتماني: '.$name, 0, 120),
                 'description' => 'العميل '.$name.' (التواصل: '.$contact.') طلب تفعيل ميزة التقسيط المباشر واشتر الآن وادفع لاحقًا. يُرجى مراجعة الحد الائتماني والتواصل معه.',
                 'type' => 'Partner request', 'priority' => 'Medium', 'status' => 'open',
                 'purpose' => 'credit_limit_request', 'attachment' => '[]',
