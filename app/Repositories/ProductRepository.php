@@ -318,6 +318,8 @@ class ProductRepository implements ProductRepositoryInterface
                         $query->where(['user_id' => $filters['seller_id']]);
                     });
             })
+            ->when(! empty($filters['exclude_credit']), fn ($query) => $query
+                ->where(fn ($inner) => $inner->where('is_credit_listing', false)->orWhereNull('is_credit_listing')))
             ->when(($filters['expiry_status'] ?? null) === 'near_expiry', fn ($query) => $query
                 ->whereDate('expiry_date', '>', today())
                 ->whereDate('expiry_date', '<=', today()->addDays(30)))

@@ -113,6 +113,7 @@ class ProductController extends BaseController
         $type = $type == 'vendor' ? 'seller' : 'in_house';
         $filters = [
             'added_by' => $type,
+            'exclude_credit' => $type === 'in_house',
             'status' => $request['status'],
             'request_status' => $request['request_status'],
             'seller_id' => $request['seller_id'],

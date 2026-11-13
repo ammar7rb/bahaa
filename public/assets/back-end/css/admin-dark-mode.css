@@ -412,3 +412,68 @@
 :root[data-ba-admin-theme="dark"] .homepage-placement-modal .btn-close { filter: invert(1) grayscale(1) brightness(2); }
 :root[data-ba-admin-theme="dark"] .homepage-placement-option { background: #111c31; border-color: #3a4d72; color: #edf3ff; }
 :root[data-ba-admin-theme="dark"] .homepage-placement-option small { color: #aebddb; }
+
+/* ===== Notifications in dark mode: toasts (ToastMagic / toastr) and stock alerts ===== */
+:root[data-ba-admin-theme="dark"] .toast-item,
+:root[data-ba-admin-theme="dark"] #toast-container > div {
+  background: var(--ba-admin-surface-raised) !important;
+  color: var(--ba-admin-text) !important;
+  border: 1px solid var(--ba-admin-border) !important;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .5) !important;
+  opacity: 1 !important;
+}
+:root[data-ba-admin-theme="dark"] .toast-item .toast-body,
+:root[data-ba-admin-theme="dark"] .toast-item .toast-body-container,
+:root[data-ba-admin-theme="dark"] .toast-item .toast-body-title,
+:root[data-ba-admin-theme="dark"] #toast-container > div .toast-title {
+  color: var(--ba-admin-text) !important;
+  font-weight: 700;
+}
+:root[data-ba-admin-theme="dark"] .toast-item .toast-body-end,
+:root[data-ba-admin-theme="dark"] .toast-item .toast-body-message,
+:root[data-ba-admin-theme="dark"] #toast-container > div .toast-message {
+  color: var(--ba-admin-text-muted) !important;
+}
+:root[data-ba-admin-theme="dark"] .toast-item .toast-close-btn,
+:root[data-ba-admin-theme="dark"] .toast-item .toast-body-close,
+:root[data-ba-admin-theme="dark"] .toast-item button {
+  color: var(--ba-admin-text-muted) !important;
+}
+:root[data-ba-admin-theme="dark"] .toast-item.toast-success .theme-ios-toast-item-border,
+:root[data-ba-admin-theme="dark"] .toast-item.toast-danger .theme-ios-toast-item-border { opacity: .9; }
+
+:root[data-ba-admin-theme="dark"] .alert--message-2,
+:root[data-ba-admin-theme="dark"] .alert--message,
+:root[data-ba-admin-theme="dark"] .alert--message-3 {
+  background: var(--ba-admin-surface-raised) !important;
+  color: var(--ba-admin-text) !important;
+  border: 1px solid var(--ba-admin-border) !important;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .5) !important;
+}
+:root[data-ba-admin-theme="dark"] .alert--message-2 .title,
+:root[data-ba-admin-theme="dark"] .alert--message .title,
+:root[data-ba-admin-theme="dark"] .alert--message-3 .title { color: var(--ba-admin-text) !important; }
+:root[data-ba-admin-theme="dark"] .alert--message-2 .message,
+:root[data-ba-admin-theme="dark"] .alert--message .message,
+:root[data-ba-admin-theme="dark"] .alert--message-3 .message,
+:root[data-ba-admin-theme="dark"] .alert--message-2 .warning-message { color: var(--ba-admin-text-muted) !important; }
+:root[data-ba-admin-theme="dark"] .alert--message-2 a,
+:root[data-ba-admin-theme="dark"] .alert--message-2 .text-primary { color: #8db8ff !important; }
+:root[data-ba-admin-theme="dark"] .alert--message-2 .text-dark,
+:root[data-ba-admin-theme="dark"] .alert--message-2 .btn { color: var(--ba-admin-text-muted) !important; }
+:root[data-ba-admin-theme="dark"] .alert--message-2 img.image { background: var(--ba-admin-field); border-color: var(--ba-admin-border) !important; border-radius: 8px; }
+
+/* Add-product form (vendor-style layout) in dark mode */
+:root[data-ba-admin-theme="dark"] #product_form .card,
+:root[data-ba-admin-theme="dark"] #product_form .bg-section{background:var(--ba-admin-surface-raised)!important;border-color:var(--ba-admin-border)!important;color:var(--ba-admin-text)}
+:root[data-ba-admin-theme="dark"] #product_form label,
+:root[data-ba-admin-theme="dark"] #product_form h2,
+:root[data-ba-admin-theme="dark"] #product_form h3{color:var(--ba-admin-text)!important}
+:root[data-ba-admin-theme="dark"] #product_form p,
+:root[data-ba-admin-theme="dark"] #product_form .text-muted{color:var(--ba-admin-text-muted)!important}
+:root[data-ba-admin-theme="dark"] #product_form .form-control,
+:root[data-ba-admin-theme="dark"] #product_form .form-select,
+:root[data-ba-admin-theme="dark"] #product_form .ql-editor,
+:root[data-ba-admin-theme="dark"] #product_form .ql-toolbar,
+:root[data-ba-admin-theme="dark"] #product_form .ql-container{background:var(--ba-admin-field)!important;border-color:var(--ba-admin-border)!important;color:var(--ba-admin-text)!important}
+:root[data-ba-admin-theme="dark"] #product_form .action-btn-wrapper{background:transparent!important}

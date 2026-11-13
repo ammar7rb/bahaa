@@ -21,14 +21,21 @@
         <form class="product-form text-start form-advance-validation form-advance-file-validation" action="{{ route('admin.products.store') }}"  method="POST"
               enctype="multipart/form-data" id="product_form" data-ajax="true" novalidate="novalidate">
              @csrf
-            @include('admin-views.product.add._basic-setup')
+            <div class="card card-body admin-vendor-style-images mb-3">
+                <div class="row gy-4">
+                    <div class="col-lg-4">@include("admin-views.product.add._product-thumbnail")</div>
+                    <div class="col-lg-8 additional-image-wrap">@include("admin-views.product.add._additional-images")</div>
+                </div>
+            </div>
+            <div class="card card-body mb-3">
+                @include("admin-views.product.add._title-description")
+            </div>
             @include("admin-views.product.add._general-setup")
             @include("admin-views.product.add._pricing-others")
             {{-- نفس بساطة نموذج التاجر: الأقسام الإضافية تبقى في الصفحة (الجافاسكربت يعتمد عليها) لكنها مخفية. --}}
             <div class="d-none" aria-hidden="true">
                 @include("admin-views.product.add._product-variation-setup")
                 <div class="row product-image-wrapper g-3 mt-0">
-                    @include("admin-views.product.add._additional-images")
                     @include("admin-views.product.add._digital-product-file")
                 </div>
                 @include("admin-views.product.add._product-video")
