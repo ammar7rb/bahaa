@@ -9,7 +9,7 @@ use Illuminate\Validation\ValidationException;
 /** One bounded, backwards-compatible transfer field format for vendor payments. */
 class VendorOfflinePaymentInputService
 {
-    public function reference(Request $request, array $information, bool $required = true): ?string
+    public function reference(Request $request, array $information, bool $required = false): ?string
     {
         $reference = $request->input('transfer_reference');
         foreach (['transfer_reference','transaction_reference','transaction_id','reference_number','reference'] as $key) {
@@ -22,13 +22,18 @@ class VendorOfflinePaymentInputService
         }
         return trim((string)$reference);
     }
-    public function information(Request $request, OfflinePaymentMethod $method, bool $requireReference = true): array
+    public function information(Request $request, OfflinePaymentMethod $method, bool $requireReference = false): array
     {
         $information = $request->input('method_information');
         if ($information === null) {
             $json = $request->input('method_informations', '{}');
-            if (!is_string($json) || strlen($json) > 10000) $this->invalid();
-            $information = json_decode($json, true);
+            if (is_array($json)) {
+                $information = $json;
+            } else {
+                if ($json === null || $json === '') $json = '{}';
+                if (!is_string($json) || strlen($json) > 10000) $this->invalid();
+                $information = json_decode($json, true);
+            }
         }
         if (!is_array($information) || count($information) > 30) $this->invalid();
         foreach ($information as $key => $value) {

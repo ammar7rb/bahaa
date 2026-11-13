@@ -39,9 +39,8 @@ function getInitialDataForPanel() {
         data: {},
         dataType: "json",
         success: function (response) {
-            if (response?.new_order_count > 0) {
-                playAudio();
-                $("#popup-modal").appendTo("body").modal("show");
+            if (response?.new_order_count > 0 && window.sigmaNewOrderAlert) {
+                window.sigmaNewOrderAlert(response.new_order_count);
             }
 
             if (document.cookie.indexOf("6valley_restock_request_status=accepted") !== -1 || document.cookie.indexOf("6valley_restock_request_status=reject") !== -1) {

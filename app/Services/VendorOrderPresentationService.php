@@ -32,7 +32,7 @@ class VendorOrderPresentationService
         if ($order->shipping_fulfillment_mode === 'admin_shipping' && $next !== 'processing') $next = null;
         if (in_array($order->seller_shipping_response_status, ['pending', 'overdue', 'rejected'], true)) $next = null;
         $address = (array) ($order->customer_address_snapshot ?: $order->shipping_address_data ?: []);
-        $address = array_intersect_key($address, array_flip(['contact_person_name', 'phone', 'address', 'city', 'country', 'zip', 'latitude', 'longitude']));
+        $address = array_intersect_key($address, array_flip(['contact_person_name', 'phone', 'address', 'address_type', 'city', 'state', 'district', 'area', 'street', 'building_number', 'floor', 'unit_number', 'landmark', 'country', 'zip', 'latitude', 'longitude']));
         $decision = $order->shippingDecisions()->latest('id')->first();
         $dto = ['id' => (int) $order->id, 'seller_id' => (int) $order->seller_id, 'seller_is' => 'seller',
             'order_status' => $order->order_status, 'payment_status' => $order->payment_status,

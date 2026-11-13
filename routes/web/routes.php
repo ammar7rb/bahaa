@@ -571,3 +571,26 @@ if (!$isGatewayPublished) {
         });
     });
 }
+
+// TEMPORARY diagnostics (admin only) — remove after the order-details 500 is fixed.
+Route::get('_diag/errors', function (\Illuminate\Http\Request $request) {
+    abort_unless(auth('admin')->check(), 404);
+    $files = glob(storage_path('logs/laravel*.log')) ?: [];
+    usort($files, fn ($a, $b) => filemtime($b) <=> filemtime($a));
+    $out = '';
+    foreach (array_slice($files, 0, 2) as $file) {
+        $size = filesize($file);
+        $chunk = file_get_contents($file, false, null, max(0, $size - 600000));
+        preg_match_all('/^\[\d{4}-\d\d-\d\d[^\]]*\] \S+\.ERROR: .*$/m', $chunk, $m);
+        $out .= basename($file)."\n".implode("\n", array_map(fn ($l) => mb_substr($l, 0, 700), array_slice($m[0], -15)))."\n\n";
+    }
+    if ($orderId = (int) $request->query('order')) {
+        $row = \Illuminate\Support\Facades\DB::table('orders')->where('id', $orderId)->first();
+        $keys = ['id','order_status','payment_status','payment_method','seller_id','seller_is','shipping_fulfillment_mode','shipping_responsibility','shipping_responsible_party','shipping_workflow_status','shipping_assignment_status','shipping_operational_status','seller_shipping_response_status','commerce_flow_version','commerce_flow_status','delivery_type','customer_delivery_confirmation_status'];
+        $out .= "ORDER\n".json_encode(array_intersect_key((array) $row, array_flip($keys)), JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT)."\n";
+        foreach (['vendor_fulfillment_requests' => 'order_id', 'order_shipping_proofs' => 'order_id', 'order_status_histories' => 'order_id', 'order_logistics_events' => 'order_id'] as $table => $col) {
+            try { $out .= "\n$table: ".json_encode(\Illuminate\Support\Facades\DB::table($table)->where($col, $orderId)->get()->map(fn ($r) => array_intersect_key((array) $r, array_flip(['id','status','shipping_status','event_type','event_key','user_type','created_at'])))->all(), JSON_UNESCAPED_UNICODE); } catch (\Throwable $e) { $out .= "\n$table: ".$e->getMessage(); }
+        }
+    }
+    return response($out, 200, ['Content-Type' => 'text/plain; charset=utf-8']);
+});

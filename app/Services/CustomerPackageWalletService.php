@@ -37,7 +37,7 @@ class CustomerPackageWalletService
             if($active&&$active->expires_at->lte(now()))throw new DomainException('انتهت الباقة أثناء تجهيز العملية. حدّث الصفحة.');
             if($this->units($terms['amount'])!==$this->units($input['expected_amount']))throw new DomainException('تغير السعر المعروض. حدّث الصفحة قبل الدفع.');
             $debit=$this->units(\App\Utils\Convert::usdPaymentModule($terms['amount'],'EGP'));
-            $balance=$this->units($customer->wallet_balance);
+            $balance=$this->units($customer->wallet_balance ?? 0);
             if($debit<=0||$balance<$debit)throw new DomainException('رصيد محفظة المنصة غير كافٍ. اشحن المحفظة ثم أعد المحاولة.');
             $before=$active?max(0,(float)$active->granted_allowance+(float)$active->additional_allowance-(float)$active->committed_allowance):0;
             $payment=CustomerSubscriptionPayment::create([

@@ -1038,6 +1038,25 @@
                                     <td class="px-3 py-2">:</td>
                                     <td class="px-0 py-2"><strong>{{$shippingAddress->city}}</strong></td>
                                 </tr>
+                                @foreach([
+                                    'state' => 'المحافظة',
+                                    'district' => 'المركز / الحي',
+                                    'area' => 'المنطقة',
+                                    'street' => 'الشارع',
+                                    'building_number' => 'رقم المبنى',
+                                    'floor' => 'الدور',
+                                    'unit_number' => 'رقم الشقة / الوحدة',
+                                    'landmark' => 'علامة مميزة',
+                                ] as $addressKey => $addressLabel)
+                                    @if(!empty($shippingAddress->{$addressKey}))
+                                        <tr>
+                                            <td class="px-0 py-2 text-nowrap">{{ $addressLabel }}</td>
+                                            <td class="px-3 py-2">:</td>
+                                            <td class="px-0 py-2"><strong>{{ $shippingAddress->{$addressKey} }}</strong></td>
+                                        </tr>
+                                    @endif
+                                @endforeach
+
                                 <tr>
                                     <td class="px-0 py-2 text-nowrap">{{translate('zip_code')}}</td>
                                     <td class="px-3 py-2">:</td>

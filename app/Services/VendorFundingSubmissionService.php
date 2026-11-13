@@ -27,7 +27,10 @@ class VendorFundingSubmissionService
         $funding = app(SellerBalanceFundingSettingsService::class)->get();
         if (!$funding['offline_enabled'] || !(getWebConfig(name:'offline_payment')['status'] ?? 0)) throw new DomainException('offline_payment_method_not_found');
         $input = app(VendorOfflinePaymentInputService::class);
-        $information = $input->information($request,$method); $reference = $input->reference($request,$information);
+        $information = $input->information($request,$method,requireReference:false);
+        // الإيصال هو معرّف العملية؛ لا يُطلب من التاجر كتابة رقم التحويل.
+        $reference = $input->reference($request,$information,required:false)
+            ?? 'receipt-sha256:'.hash_file('sha256',$request->file('payment_proof')->getRealPath());
         $amount = (float)\App\Utils\Convert::usd($data['amount']);
         app(SellerBalanceFundingSettingsService::class)->assertAmountAllowed($amount);
         $identity = ['amount'=>$amount,'method_id'=>$method->id,'transfer_reference'=>$reference,'purchase_kind'=>$data['purchase_kind'] ?? 'none',

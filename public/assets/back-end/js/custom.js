@@ -1831,9 +1831,8 @@ function getInitialDataForPanel() {
                     chattingNewNotificationAlert.removeClass('active')
                 }, 5000);
             }
-            if (response?.new_order_count > 0) {
-                playAudio();
-                $("#popup-modal").appendTo("body").modal("show");
+            if (response?.new_order_count > 0 && window.sigmaNewOrderAlert) {
+                window.sigmaNewOrderAlert(response.new_order_count);
             }
 
             if (
