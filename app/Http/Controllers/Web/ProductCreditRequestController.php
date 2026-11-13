@@ -19,7 +19,6 @@ class ProductCreditRequestController extends Controller
     {
         $products = Product::query()->where('added_by', 'admin')->where('status', 1)->where('request_status', 1)
             ->where('is_credit_listing', true)
-            ->where(fn ($query) => $query->where('product_type', 'digital')->orWhere('current_stock', '>', 0))
             ->latest('id')->paginate(20);
 
         return view(theme_root_path() === 'theme_aster' ? 'theme-views.credit-products' : 'web-views.credit-products', compact('products'));

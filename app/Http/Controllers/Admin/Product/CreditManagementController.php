@@ -17,14 +17,11 @@ class CreditManagementController extends Controller
     public function listings(Request $request): View
     {
         $filters = $request->validate(['q' => ['nullable', 'string', 'max:120']]);
-        $search = fn ($query) => $query->when($filters['q'] ?? null, fn ($q, $term) => $q->where('name', 'like', '%'.$term.'%'));
-        $creditProducts = $search(Product::query()->withoutGlobalScopes()->where('added_by', 'admin')->where('is_credit_listing', true))
-            ->latest('id')->paginate(25, ['*'], 'credit_page')->withQueryString();
-        $companyProducts = $search(Product::query()->withoutGlobalScopes()->where('added_by', 'admin')
-            ->where(fn ($q) => $q->where('is_credit_listing', false)->orWhereNull('is_credit_listing')))
-            ->latest('id')->paginate(25, ['*'], 'company_page')->withQueryString();
+        $creditProducts = Product::query()->withoutGlobalScopes()->where('added_by', 'admin')->where('is_credit_listing', true)
+            ->when($filters['q'] ?? null, fn ($query, $term) => $query->where('name', 'like', '%'.$term.'%'))
+            ->latest('id')->paginate(25)->withQueryString();
 
-        return view('admin-views.product.credit-listings', compact('creditProducts', 'companyProducts'));
+        return view('admin-views.product.credit-listings', compact('creditProducts'));
     }
 
     public function toggleListing(Request $request, Product $product): RedirectResponse
