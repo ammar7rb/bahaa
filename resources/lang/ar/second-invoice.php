@@ -79,4 +79,8 @@ return [
     'Sub_Sub_Category_List' => 'قائمة الفئات الفرعية الثانوية',
     'sub_sub_category_name' => 'اسم الفئة الفرعية الثانوية',
     'sub_sub_category_Name' => 'اسم الفئة الفرعية الثانوية',
+    'sub_Sub_Category' => 'الفئة الفرعية الثانوية',
+    'sub_sub_category' => 'الفئة الفرعية الثانوية',
+    'generate_code' => 'توليد رمز',
+    'select_Sub_Sub_Category' => 'اختر الفئة الفرعية الثانوية',
 ];

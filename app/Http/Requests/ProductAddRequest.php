@@ -20,7 +20,8 @@ class ProductAddRequest extends Request
         $this->merge(['discount' => 0, 'discount_type' => 'flat']);
         // The marketplace sells physical products only.  Keep the submitted
         // payload deterministic for both the admin and seller entry points.
-        $this->merge(['no_production_expiry_dates' => $this->boolean('no_production_expiry_dates') ? 1 : 0]);
+        // Company products follow the vendor rule: dates are optional; leaving both empty means "no dates".
+        $this->merge(['no_production_expiry_dates' => ($this->boolean('no_production_expiry_dates') || (!$this->filled('production_date') && !$this->filled('expiry_date'))) ? 1 : 0]);
         if ($this->boolean('no_production_expiry_dates')) $this->merge(['production_date' => null, 'expiry_date' => null]);
         if ($this->input('category_id') === 'other') $this->merge(['sub_category_id' => null, 'sub_sub_category_id' => null]);
         $submittedLanguages = (array) $this->input('lang', []);
@@ -114,6 +115,12 @@ class ProductAddRequest extends Request
             'digital_product_type'.'.'.'required_if' => translate('digital_product_type_is_required!'),
             'shipping_cost'.'.'.'required_if' => translate('shipping_cost_is_required!'),
             'video_url.url' => translate('please_provide_a_valid_video_url'),
+            'production_date.required' => 'تاريخ الإنتاج مطلوب، أو فعّل خيار «لا يوجد تاريخ إنتاج وصلاحية».',
+            'production_date.date' => 'أدخل تاريخ إنتاج صحيحًا.',
+            'expiry_date.required' => 'تاريخ انتهاء الصلاحية مطلوب، أو فعّل خيار «لا يوجد تاريخ إنتاج وصلاحية».',
+            'expiry_date.date' => 'أدخل تاريخ انتهاء صلاحية صحيحًا.',
+            'expiry_date.after' => 'تاريخ انتهاء الصلاحية يجب أن يكون بعد اليوم.',
+            'expiry_date.after_or_equal' => 'تاريخ انتهاء الصلاحية يجب أن يكون بعد تاريخ الإنتاج أو مساويًا له.',
             'sale_unit_type.required' => 'اختر نوع وحدة البيع (قطعة أو عبوة).',
             'sale_unit_type.in' => 'نوع وحدة البيع غير صحيح.',
             'pieces_per_unit.required_if' => 'أدخل عدد القطع داخل العبوة.',

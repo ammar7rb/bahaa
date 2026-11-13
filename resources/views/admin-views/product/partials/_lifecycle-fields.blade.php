@@ -1,10 +1,10 @@
 @php($editingProduct = $product ?? null)
 <div class="col-12"><label class="d-flex gap-2 align-items-center"><input type="checkbox" name="no_production_expiry_dates" value="1" id="admin-product-no-dates" @checked(old('no_production_expiry_dates', $editingProduct?->no_production_expiry_dates))>{{ translate('no_production_expiry_dates') }}</label></div>
 <div class="col-md-6 col-lg-4">
-    <div class="form-group"><label class="form-label">{{ translate('production_date') }} <span class="input-required-icon">*</span></label><input type="date" name="production_date" class="form-control" value="{{ old('production_date', $editingProduct?->production_date?->format('Y-m-d')) }}" required></div>
+    <div class="form-group"><label class="form-label">{{ translate('production_date') }} <small class="text-muted">(اختياري)</small></label><input type="date" name="production_date" class="form-control" value="{{ old('production_date', $editingProduct?->production_date?->format('Y-m-d')) }}"></div>
 </div>
 <div class="col-md-6 col-lg-4">
-    <div class="form-group"><label class="form-label">{{ translate('expiry_date') }} <span class="input-required-icon">*</span></label><input type="date" name="expiry_date" class="form-control" value="{{ old('expiry_date', $editingProduct?->expiry_date?->format('Y-m-d')) }}" required></div>
+    <div class="form-group"><label class="form-label">{{ translate('expiry_date') }} <small class="text-muted">(اختياري)</small></label><input type="date" name="expiry_date" class="form-control" value="{{ old('expiry_date', $editingProduct?->expiry_date?->format('Y-m-d')) }}"></div>
 </div>
 @php($saleUnitType = old('sale_unit_type', $editingProduct?->sale_unit_type ?: 'piece'))
 @php($saleUnitType = $saleUnitType === 'box' ? 'package' : $saleUnitType)
