@@ -290,7 +290,7 @@ class Product extends Model
         });
     }
 
-    public function scopeActive($query)
+    public function scopeActive($query, bool $includeCredit = false)
     {
         app(\App\Services\VendorAdvertisingAccessService::class)->constrain($query);
         $brandSetting = getWebConfig(name: 'product_brand');
@@ -337,7 +337,7 @@ class Product extends Model
                     });
             })
             // منتجات الائتمان لا تظهر في المتجر العادي ولا تُضاف للسلة؛ مكانها صفحة «اشتر الآن وادفع لاحقًا» فقط.
-            ->where(fn ($q) => $q->where('products.is_credit_listing', false)->orWhereNull('products.is_credit_listing'))
+            ->when(! $includeCredit, fn ($q) => $q->where(fn ($inner) => $inner->where('products.is_credit_listing', false)->orWhereNull('products.is_credit_listing')))
             ->SellerApproved()
             ->whereIn('product_type', $productType);
     }
@@ -347,8 +347,7 @@ class Product extends Model
         $query->whereHas('seller', function ($query) {
             $query->where(['status' => 'approved']);
         })->orWhere(function ($query) {
-            $query->where(['added_by' => 'admin', 'status' => 1])
-                ->where(fn ($q) => $q->where('products.is_credit_listing', false)->orWhereNull('products.is_credit_listing'));
+            $query->where(['added_by' => 'admin', 'status' => 1]);
         });
     }
 

@@ -398,7 +398,13 @@
                                                                 }
                                                                 ?>
 
-                                                             @if($isTemporaryClose || $isVacationMode)
+                                                             @if($product->is_credit_listing)
+                                                                @if(auth('customer')->check())
+                                                                    <button type="button" class="btn btn-primary fs-16 flex-grow-1" data-bs-toggle="modal" data-bs-target="#creditRequestModal">{{ $careArabic ? 'طلب ائتمان' : 'Request credit' }}</button>
+                                                                @else
+                                                                    <button type="button" class="btn btn-primary fs-16 flex-grow-1" data-bs-toggle="modal" data-bs-target="#registerModal">{{ $careArabic ? 'طلب ائتمان' : 'Request credit' }}</button>
+                                                                @endif
+                                                            @elseif($isTemporaryClose || $isVacationMode)
                                                                 <button type="button"
                                                                         class="btn btn-secondary fs-16 flex-grow-1"
                                                                         disabled>
@@ -429,7 +435,7 @@
                                                             @endif
                                                         </div>
 
-                                                        @if(($product['product_type'] == 'physical'))
+                                                        @if(($product['product_type'] == 'physical') && !$product->is_credit_listing)
                                                             <div class="product-restock-request-section collapse" {!! $firstVariationQuantity <= 0 ? 'style="display: block;"' : '' !!}>
                                                                 <button type="button"
                                                                         class="btn request-restock-btn btn-outline-primary fw-semibold product-restock-request-button"
@@ -461,6 +467,14 @@
                                             </form>
 <a class="care-detail-installments" href="{{ route('buy-now-pay-later') }}">{{ $careArabic ? 'اشترِ الآن وادفع لاحقًا' : 'Buy now, pay later' }}</a>
 </aside></div>
+@if($product->is_credit_listing && auth('customer')->check())
+<div class="modal fade" id="creditRequestModal" tabindex="-1" aria-labelledby="creditRequestModalLabel" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content" dir="rtl">
+<form method="post" action="{{ route('credit-requests.store', $product->id) }}">@csrf
+<div class="modal-header"><h5 class="modal-title" id="creditRequestModalLabel">طلب ائتمان: {{ $product->name }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button></div>
+<div class="modal-body"><p class="mb-2">سعر المنتج: <strong>{{ webCurrencyConverter(amount: $product->unit_price) }}</strong></p><label class="form-label" for="credit-message">ملاحظة للإدارة (اختياري)</label><textarea class="form-control" id="credit-message" name="message" maxlength="189" rows="3" placeholder="مثال: أرغب في التقسيط على 6 أشهر"></textarea></div>
+<div class="modal-footer"><button type="submit" class="btn btn-primary w-100">إرسال طلب الائتمان</button></div>
+</form></div></div></div>
+@endif
 <section id="careFullDescription" class="care-detail-about care-detail-related"><h2>{{ $careArabic ? 'تفاصيل المنتج' : 'Product details' }}</h2><div class="rich-editor-html-content">{!! $product->details !!}</div></section>
 @if(count($relatedProducts)>0)<section class="care-detail-related"><h2>{{ translate('similar_products') }}</h2><div class="care-detail-related-grid">@foreach($relatedProducts as $relatedProduct)@include('theme-views.partials._product-large-card',['product'=>$relatedProduct])@endforeach</div></section>@endif
 @if($product?->preview_file_full_url['path'])@include('theme-views.partials._product-preview-modal', ['previewFileInfo'=>$previewFileInfo])@endif

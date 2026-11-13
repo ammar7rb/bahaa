@@ -81,7 +81,7 @@ class ProductRepository implements ProductRepositoryInterface
 
     public function getWebFirstWhereActive(array $params, array $relations = [], array $withCount = []): ?Model
     {
-        return $this->product->active()
+        return $this->product->active(true)
             ->when(isset($relations['reviews']), function ($query) use ($relations) {
                 return $query->with($relations['reviews']);
             })
