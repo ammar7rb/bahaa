@@ -41,6 +41,7 @@ class LogUserBrowsingNavigationMiddleware
                 'user-account',
                 'user-profile',
                 'account-oder*',
+                'account-order*',
                 'account-order-details*',
                 'track-order/order-wise-result-view',
                 'user-restock-requests',

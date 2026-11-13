@@ -58,12 +58,8 @@ $(document).ready(function () {
         let emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
         let getErrorMessages = $('#proceed-to-next-validation-message');
         if (email === '') {
-            $('.mail-error').html(getErrorMessages.data('mail-error'));
-            return;
-        } else {
             $('.mail-error').html('');
-        }
-        if (!emailPattern.test(email)) {
+        } else if (!emailPattern.test(email)) {
             $('.mail-error').html(getErrorMessages.data('valid-mail'));
             return;
         } else {
@@ -75,8 +71,8 @@ $(document).ready(function () {
         } else {
             $('.phone-error').html('');
         }
-        if (!isPasswordStrong(password)) {
-            $('.password-error').html(isPasswordStrongErrorMessage(password));
+        if (password.length > 0 && password.length < 6) {
+            $('.password-error').html('كلمة المرور يجب ألا تقل عن 6 أحرف.');
             return;
         }
         if (password === '') {
@@ -84,10 +80,6 @@ $(document).ready(function () {
             return;
         } else {
             $('.password-error').html('');
-        }
-        if (!isPasswordStrong(confirmPassword)) {
-            $('.confirm_password-error').html(isPasswordStrongErrorMessage(confirmPassword));
-            return;
         }
         if (confirmPassword === '') {
             $('.confirm_password-error').html(getErrorMessages.data('enter-confirm-password'));

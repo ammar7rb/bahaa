@@ -150,8 +150,15 @@ class CustomerController extends BaseController
             'subject' => $customer['is_active'] ? translate('Account_Unblocked') . ' !' : translate('Account_Blocked') . ' !',
             'title' => $customer['is_active'] ? translate('Account_Unblocked') . ' !' : translate('Account_Blocked') . ' !',
         ];
-        event(new CustomerStatusUpdateEvent(email: $customer['email'], data: $data));
-        return response()->json(['message' => translate('update_successfully')]);
+        if (!empty($customer['email'])) {
+            try {
+                event(new CustomerStatusUpdateEvent(email: $customer['email'], data: $data));
+            } catch (\Throwable $mailError) {
+                // A failed notification mail must not hide the successful status change.
+                report($mailError);
+            }
+        }
+        return response()->json(['message' => $customer['is_active'] ? 'تم إلغاء حظر العميل بنجاح' : 'تم حظر العميل بنجاح']);
     }
 
     public function getView(Request $request, $id): View|RedirectResponse

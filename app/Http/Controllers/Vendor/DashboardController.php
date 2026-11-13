@@ -138,8 +138,12 @@ class DashboardController extends BaseController
             ->where('added_by', 'seller')->where('user_id', $vendorId)
             ->where(fn ($query) => $query->active());
         $activeProductIds = $activeProducts->pluck('id');
+        // The dashboard shows the same total the vendor sees on the product list:
+        // every product of this vendor, not only the currently active ones.
+        $allVendorProductIds = \App\Models\Product::withoutGlobalScopes()
+            ->where('added_by', 'seller')->where('user_id', $vendorId)->pluck('id');
         $viewTotals = app(\App\Services\ProductViewCountService::class)
-            ->totalsForProducts($activeProductIds->all());
+            ->totalsForProducts($allVendorProductIds->all());
         $activeVisits = array_sum(array_column($viewTotals, 'actual'));
         $activeViewAdditions = array_sum(array_column($viewTotals, 'added'));
 

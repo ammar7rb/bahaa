@@ -107,7 +107,7 @@
     <script>
         'use strict';
         @foreach($errors->all() as $error)
-        toastr.error('{{$error}}', Error, {
+        toastr.error(@json($error), '', {
             CloseButton: true,
             ProgressBar: true
         });

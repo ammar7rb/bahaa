@@ -61,6 +61,8 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api_lang']], function () {
     Route::post('medical-devices/{device}/report-payment', [\App\Http\Controllers\RestAPI\v1\MedicalDeviceApiController::class, 'payReport'])->whereNumber('device')->middleware(['auth:api', 'throttle:10,1']);
     Route::post('medical-devices/{device}/purchase-request', [\App\Http\Controllers\RestAPI\v1\MedicalDeviceApiController::class, 'purchase'])->whereNumber('device')->middleware(['auth:api', 'throttle:10,1']);
     Route::get('credit-products', [\App\Http\Controllers\RestAPI\v1\CreditProductApiController::class, 'index']);
+    Route::get('credit-products/my-requests', [\App\Http\Controllers\RestAPI\v1\CreditProductApiController::class, 'mine'])->middleware(['auth:api', 'throttle:60,1']);
+    Route::post('credit-limit-request', [\App\Http\Controllers\RestAPI\v1\CreditProductApiController::class, 'limitRequest'])->middleware(['auth:api', 'throttle:10,1']);
     Route::post('credit-products/{product}/request', [\App\Http\Controllers\RestAPI\v1\CreditProductApiController::class, 'store'])->whereNumber('product')->middleware(['auth:api', 'throttle:10,1']);
     Route::get('customer/contact-phones', [\App\Http\Controllers\Customer\ContactPhoneController::class, 'index'])->middleware('auth:api');
     Route::put('customer/contact-phones', [\App\Http\Controllers\Customer\ContactPhoneController::class, 'update'])->middleware(['auth:api','throttle:10,1']);

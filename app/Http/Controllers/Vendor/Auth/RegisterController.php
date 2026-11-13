@@ -88,7 +88,7 @@ class RegisterController extends BaseController
         $errors = [];
 
         if ($email === '') {
-            $errors['email'] = translate('please_enter_your_email') . '.';
+            // Email is optional for vendor registration.
         } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $errors['email'] = translate('please_enter_a_valid_email_address') . '.';
         } else {

@@ -12,6 +12,12 @@
         <section class="col-lg-9">
             @if(session('deposit_message'))<div class="alert alert-success">{{ session('deposit_message') }}</div>@endif
             @if($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
+            @if(($outstandingDebt ?? 0) > 0)
+                <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2" role="alert">
+                    <span><strong>مديونية مستحقة على حسابك</strong><br><small>للاستفسار عن تفاصيلها تواصل مع الإدارة.</small></span>
+                    <bdi class="h5 mb-0">{{ number_format($outstandingDebt, 2) }} ج.م</bdi>
+                </div>
+            @endif
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <div class="wallet-heading">
                     <span class="wallet-icon-tile">@include('web-views.users-profile.partials.wallet-icon', ['icon' => 'purchase'])</span>

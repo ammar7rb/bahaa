@@ -30,7 +30,7 @@ class LoginRequest extends FormRequest
     {
         return [
             'email' => 'required|string|max:191',
-            'password' => 'required|min:8',
+            'password' => 'required|min:6',
         ];
     }
 
@@ -43,7 +43,7 @@ class LoginRequest extends FormRequest
         return [
             'email.required' => translate('The_email_field_is_required'),
             'password.required' => translate('The_password_field_is_required'),
-            'password.min' => translate('The_password_must_be_at_least_8_characters'),
+            'password.min' => 'كلمة المرور يجب ألا تقل عن 6 أحرف.',
         ];
     }
 

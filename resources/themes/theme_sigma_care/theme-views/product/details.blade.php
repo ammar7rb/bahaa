@@ -206,6 +206,8 @@
 <div class="care-detail-main-price"><span class="care-detail-price-label">{{ $careArabic ? 'سعر المنتج' : 'Product price' }}</span><div class="care-detail-unit-price">{!! getPriceRangeWithDiscount(product: $product) !!}</div></div>
 <dl class="care-detail-facts">
 @if($product->category)<div><dt>{{ $careArabic ? 'الفئة' : 'Category' }}</dt><dd><a href="{{ route('products', ['category_id'=>$product->category_id]) }}">{{ $product->category->name }}</a></dd></div>@endif
+@if($product->added_by === 'seller' && $product->seller?->shop?->name)<div><dt>{{ $careArabic ? 'التاجر' : 'Vendor' }}</dt><dd>{{ $product->seller->shop->name }}</dd></div>@endif
+@if(!empty($product->code))<div><dt>{{ $careArabic ? 'كود المنتج' : 'Product code' }}</dt><dd><bdi dir="ltr">{{ $product->code }}</bdi></dd></div>@endif
 @if($product->minimum_order_qty > 1)<div><dt>{{ $careArabic ? 'الحد الأدنى للطلب' : 'Minimum order' }}</dt><dd>{{ $product->minimum_order_qty }}</dd></div>@endif
 </dl>
 <section class="care-detail-about"><h2>{{ $careArabic ? 'عن هذا المنتج' : 'About this product' }}</h2><p>{{ \Illuminate\Support\Str::limit(html_entity_decode(strip_tags($product->details ?? ''), ENT_QUOTES, 'UTF-8'), 450) }}</p><a href="#careFullDescription">{{ $careArabic ? 'عرض تفاصيل المنتج كاملة' : 'View full product details' }}</a></section>

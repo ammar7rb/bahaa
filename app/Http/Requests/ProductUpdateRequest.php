@@ -124,6 +124,11 @@ class ProductUpdateRequest extends FormRequest
             'digital_product_type.required_if' => translate('Digital product type is required!'),
             'shipping_cost.required_if' => translate('Shipping Cost is required!'),
             'video_url.url' => translate('please_provide_a_valid_video_url'),
+            'sale_unit_type.required' => 'اختر نوع وحدة البيع (قطعة أو عبوة).',
+            'sale_unit_type.in' => 'نوع وحدة البيع غير صحيح.',
+            'pieces_per_unit.required_if' => 'أدخل عدد القطع داخل العبوة.',
+            'pieces_per_unit.integer' => 'عدد القطع داخل العبوة يجب أن يكون رقمًا صحيحًا.',
+            'pieces_per_unit.min' => 'عدد القطع داخل العبوة يجب ألا يقل عن 1.',
         ];
     }
 

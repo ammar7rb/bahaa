@@ -75,4 +75,29 @@ class CreditProductApiController extends Controller
             'request' => $credit,
         ], 201);
     }
+
+    public function mine(Request $request): JsonResponse
+    {
+        $rows = CreditRequest::query()->with('product')
+            ->where('customer_id', (int) $request->user()->id)->latest('id')->limit(50)->get()
+            ->map(fn ($r) => [
+                'id' => $r->id, 'reference' => $r->reference, 'status' => $r->status,
+                'product_name' => $r->product?->name, 'product_code' => $r->product_code,
+                'product_thumbnail' => $r->product?->thumbnail_full_url,
+                'customer_message' => $r->customer_message, 'admin_response' => $r->admin_response,
+                'created_at' => optional($r->created_at)->toIso8601String(),
+                'responded_at' => optional($r->responded_at)->toIso8601String(),
+            ]);
+
+        return response()->json(['requests' => $rows]);
+    }
+
+    public function limitRequest(Request $request): JsonResponse
+    {
+        $result = app(\App\Http\Controllers\Web\CreditRequestController::class)->submitFor((int) $request->user()->id);
+
+        return response()->json($result + [
+            'message' => 'سيتم مراجعة الحد الائتماني والتواصل معكم قريبًا.',
+        ], $result['created'] ? 201 : 200);
+    }
 }

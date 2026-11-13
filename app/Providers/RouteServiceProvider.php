@@ -154,6 +154,11 @@ class RouteServiceProvider extends ServiceProvider
         foreach (['admin-workspace-search' => 90, 'admin-workspace-snapshot' => 30] as $name => $maximum) {
             RateLimiter::for($name, fn (\Illuminate\Http\Request $request) => Limit::perMinute($maximum)->by((string) (auth('admin')->id() ?? $request->ip())));
         }
+        // Per-customer limit. The unnamed `throttle:6,1` shared one counter for every guest/visitor
+        // behind the proxy IP, so even the first credit request could answer "please wait".
+        RateLimiter::for('credit-requests', function (Request $request) {
+            return Limit::perMinute(6)->by('credit-requests:'.(auth('customer')->id() ?: $request->ip()));
+        });
         RateLimiter::for('global', function (Request $request) {
             return Limit::perMinute(3000);
         });

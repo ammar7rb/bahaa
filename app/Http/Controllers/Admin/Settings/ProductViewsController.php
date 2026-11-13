@@ -84,7 +84,7 @@ class ProductViewsController extends Controller
             ]);
             if (!$inserted) return;
             $batch = DB::table('product_view_adjustment_batches')->where('request_key', $preview['key'])->first();
-            $validIds = Product::withoutGlobalScopes()->where('added_by', 'seller')
+            $validIds = Product::withoutGlobalScopes()->where('added_by', 'seller')->where('request_status', 1)
                 ->when($preview['vendor_id'], fn ($query, $vendorId) => $query->where('user_id', $vendorId))
                 ->whereIn('id', $ids)->lockForUpdate()->pluck('id');
             if ($validIds->count() !== count($ids)) throw ValidationException::withMessages(['selection' => 'تغيرت ملكية المنتجات؛ أعد المعاينة.']);
@@ -109,7 +109,8 @@ class ProductViewsController extends Controller
 
     private function products(array $filters)
     {
-        $query = Product::withoutGlobalScopes()->where('added_by', 'seller')->toBase();
+        // Views can only be added to products that are already approved/published.
+        $query = Product::withoutGlobalScopes()->where('added_by', 'seller')->where('request_status', 1)->toBase();
         if (!empty($filters['vendor_id'])) $query->where('user_id', $filters['vendor_id']);
         if (!empty($filters['product_q'])) {
             $q = trim($filters['product_q']);

@@ -194,6 +194,7 @@ class ProductController extends BaseController
         $dataArray = $service->getAddProductData(request: $request, addedBy: 'admin', shopId: $shopId);
         $dataArray = array_merge($dataArray, $this->getAdminManagedShippingRates($request), ['category_review_required' => false]);
         $savedProduct = $this->productRepo->add(data: $dataArray);
+        $this->syncCreditListing($request, $savedProduct);
         $this->productRepo->addRelatedTags(request: $request, product: $savedProduct);
         $this->translationRepo->add(request: $request, model: 'App\Models\Product', id: $savedProduct->id);
         $this->updateProductAuthorAndPublishingHouse(request: $request, product: $savedProduct);
@@ -306,6 +307,23 @@ class ProductController extends BaseController
         return view('admin-views.product.update.index', compact('product', 'categories', 'brands', 'brandSetting', 'digitalProductSetting', 'colors', 'attributes', 'languages', 'defaultLanguage', 'digitalProductFileTypes', 'digitalProductAuthors', 'publishingHouseList', 'productAuthorIds', 'productPublishingHouseIds', 'productWiseTax', 'taxVats', 'taxVatIds'));
     }
 
+    /** Applies the "buy now, pay later" listing checkbox for admin-owned products only. */
+    private function syncCreditListing($request, $product): void
+    {
+        if (! $request->has('credit_listing_submitted')) {
+            return;
+        }
+        $model = \App\Models\Product::withoutGlobalScopes()->find($product->id ?? $product['id']);
+        if (! $model || $model->added_by !== 'admin') {
+            return;
+        }
+        $enabled = $request->boolean('is_credit_listing');
+        if ($enabled && (int) $model->request_status === 1) {
+            app(\App\Services\PublicProductCodeService::class)->assign($model);
+        }
+        $model->forceFill(['is_credit_listing' => $enabled && (int) $model->request_status === 1])->save();
+    }
+
     public function update(ProductUpdateRequest $request, ProductService $service, string|int $id): JsonResponse|RedirectResponse
     {
         if ($request->ajax()) {
@@ -345,6 +363,7 @@ class ProductController extends BaseController
         $this->updateProductAuthorAndPublishingHouse(request: $request, product: $product);
 
         $this->productRepo->update(id: $id, data: $dataArray);
+        $this->syncCreditListing($request, $product);
         $this->productRepo->addRelatedTags(request: $request, product: $product);
         $this->translationRepo->update(request: $request, model: 'App\Models\Product', id: $id);
 

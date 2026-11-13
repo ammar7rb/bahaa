@@ -10,6 +10,18 @@ use Illuminate\View\View;
 
 class VendorProductReviewQueueController extends Controller
 {
+    /** Number of rows the pending tab lists. The sidebar badge uses this same figure. */
+    public static function pendingCount(): int
+    {
+        $submitted = VendorProductWorkspace::query()->whereIn('review_state', ['submitted', 'under_review'])
+            ->whereExists(fn ($query) => $query->selectRaw('1')->from('products')->whereColumn('products.id', 'vendor_product_workspaces.product_id'))
+            ->count();
+        $legacy = Product::withoutGlobalScopes()->where('added_by', 'seller')->where('request_status', 0)
+            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('vendor_product_workspaces as w')->whereColumn('w.product_id', 'products.id'))
+            ->count();
+        return $submitted + $legacy;
+    }
+
     public function index(Request $request): View
     {
         $filters = $request->validate([
@@ -19,6 +31,8 @@ class VendorProductReviewQueueController extends Controller
         ]);
         $state = $filters['state'] ?? 'pending';
         $submissions = VendorProductWorkspace::query()->whereIn('review_state', $state === 'pending' ? ['submitted', 'under_review'] : [$state])
+            // A submission whose product row no longer exists cannot be reviewed; hide it.
+            ->whereExists(fn ($query) => $query->selectRaw('1')->from('products')->whereColumn('products.id', 'vendor_product_workspaces.product_id'))
             ->when($filters['seller_id'] ?? null, fn ($q, $id) => $q->where('seller_id', $id))
             ->orderByDesc('submitted_at')->orderByDesc('updated_at')->orderByDesc('id')
             ->paginate(20)->withQueryString();

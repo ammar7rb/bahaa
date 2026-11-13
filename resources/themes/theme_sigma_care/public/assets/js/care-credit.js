@@ -24,7 +24,7 @@
                         : (arabic ? 'تعذّر إرسال طلبك. حاول مرة أخرى.' : 'Unable to submit your request. Please try again.')));
             }
             sent = true;
-            status.textContent = arabic ? 'تم تلقي طلبك، وستقوم إدارة الائتمان بالتواصل معكم في أقرب وقت.' : 'Your request has been received. Our credit team will contact you as soon as possible.';
+            status.textContent = arabic ? 'سيتم مراجعة الحد الائتماني والتواصل معكم قريبًا.' : 'Your request has been received. Our credit team will contact you as soon as possible.';
             button.hidden = true;
         } catch (error) {
             status.textContent = error.message || (arabic ? 'تحقق من اتصالك وحاول مرة أخرى.' : 'Check your connection and try again.');

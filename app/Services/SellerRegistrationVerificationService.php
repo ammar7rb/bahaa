@@ -98,6 +98,8 @@ class SellerRegistrationVerificationService
 
     public function requiresOtp(): bool
     {
+        // Seller registration no longer uses SMS/OTP verification.
+        return false;
         return in_array($this->verificationMode(), [
             self::MODE_OTP_ONLY,
             self::MODE_OTP_AND_SUPPORT_TICKET,

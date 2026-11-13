@@ -18,7 +18,7 @@ class CustomerBalanceDepositController extends Controller
         $customerId = $request->is('api/*') ? $request->user()->id : auth('customer')->id();
         $success = fn () => $request->is('api/*')
             ? response()->json(['message' => translate('deposit_submitted_for_review')], 200)
-            : redirect()->route('customer-balances')->with('deposit_message', translate('deposit_submitted_for_review'));
+            : tap(redirect()->route('wallet'), fn () => \Brian2694\Toastr\Facades\Toastr::success(translate('deposit_submitted_for_review')));
         abort_unless(getWebConfig('add_funds_to_wallet') == 1 && (getWebConfig('offline_payment')['status'] ?? 0), 403);
         if ($request->input('transfer_schema') === 'sender_v2') {
             $selection = $request->validate(['method_id' => 'required|integer']);

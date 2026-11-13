@@ -86,7 +86,8 @@ class MedicalDeviceReportService
             app(OrderCancellationSettlementService::class)->expireCustomerCredits($customerId);
             $customer->refresh();
             if (round((float) $customer->wallet_balance, 3) < $amount) $this->deny('رصيد المحفظة لا يكفي لسداد ثمن التقرير الفني.');
-            $inquiry = app(MedicalDeviceInquiryService::class)->submit($deviceId, $customerId);
+            $inquiry = app(MedicalDeviceInquiryService::class)->submit($deviceId, $customerId,
+                'طلب العميل '.trim($customer->f_name.' '.$customer->l_name).' تفاصيل الجهاز «'.$device->name.'» بعد سداد '.number_format($amount, 2).' ج.م من محفظته. تواصلوا معه مباشرة.');
             if (!$inquiry->support_ticket_id || !$inquiry->conversation()->exists()) {
                 $ticket = \App\Models\SupportTicket::create(['customer_id' => $customerId,
                     'subject' => \Illuminate\Support\Str::limit('تقرير فني: '.$device->name, 150, ''),

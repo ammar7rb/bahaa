@@ -28,12 +28,11 @@
                                                 <div class="form-group mb-4">
                                                     <label for="email">
                                                         {{ translate('email') }}
-                                                        <span class="text-danger">*</span>
+                                                        <span class="text-muted fs-12">(اختياري)</span>
                                                         <span class="text-danger fs-12 mail-error"></span>
                                                     </label>
                                                     <input class="form-control" type="email" id="email" name="email"
-                                                           placeholder="{{ translate('Ex: example@gmail.com') }}"
-                                                           required>
+                                                           placeholder="{{ translate('Ex: example@gmail.com') }}">
                                                 </div>
                                             </div>
                                             <div class="col-sm-6">
@@ -65,7 +64,7 @@
                                                         <span class="text-danger fs-12 password-error"></span>
                                                     </label>
                                                     <div class="input-inner-end-ele">
-                                                        <input class="form-control password-check" data-special-character-optional="true" type="password"
+                                                        <input class="form-control" minlength="6" data-special-character-optional="true" type="password"
                                                                id="password" name="password"
                                                                value="{{old('password') }}"
                                                                placeholder="{{ translate('enter_password') }}" required>
@@ -150,7 +149,7 @@
                                  alt="">
                             <h5 class="modal-title">{{ translate('congratulations') }}</h5>
                             <div class="text-center">
-                                {{ translate('your_registration_is_successful') . '. ' . translate('Please_verify_your_phone') }}
+                                تم تسجيل حسابك بنجاح. جارٍ تحويلك إلى لوحة التحكم.
                             </div>
                         </div>
                     </div>

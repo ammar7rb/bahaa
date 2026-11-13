@@ -32,7 +32,13 @@ class UserWalletController extends Controller
         $entries=$statement->query($customerId,$request)->paginate(10,['*'],'purchase_page')->withQueryString();
         $entries->setCollection(collect($statement->decorate($entries->items())));
 
+        $outstandingDebt = \Illuminate\Support\Facades\Schema::hasTable('customer_account_debts')
+            ? (float) \Illuminate\Support\Facades\DB::table('customer_account_debts')->where('customer_id', $customerId)
+                ->whereColumn('amount', '>', 'paid_amount')->selectRaw('COALESCE(SUM(amount - paid_amount), 0) as due')->value('due')
+            : 0.0;
+
         return view('web-views.users-profile.customer-balances', [
+            'outstandingDebt' => $outstandingDebt,
             'purchaseBalance' => (float) auth('customer')->user()->wallet_balance,
             'purchaseEntries' => $entries,
             'paymentGatewayList' => $gateways,

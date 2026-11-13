@@ -15,6 +15,16 @@
         <form action="{{ route('admin.business-settings.vendor-settings.update-vendor-settings') }}" method="post" id="update-vendor-settings-form">
             @csrf
 
+                @if ($errors->any())
+                    <div class="alert alert-danger mb-3" role="alert">
+                        <strong>لم يتم حفظ الإعدادات، راجع الأخطاء التالية:</strong>
+                        <ul class="mb-0 mt-2">
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
             <div class="card mb-3">
                 <div class="card-body">
                     <div class="mb-3 mb-sm-20">

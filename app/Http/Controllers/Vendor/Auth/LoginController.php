@@ -51,7 +51,11 @@ class LoginController extends Controller
             return redirect()->route('vendor.auth.registration.verify-phone');
         }
         if ($passwordCheck && $vendor['status'] !== 'approved') {
-            ToastMagic::error(translate('Not_approve_yet') . '!');
+            ToastMagic::error(match ($vendor['status']) {
+                'suspended' => translate('vendor_account_suspended'),
+                'rejected' => translate('vendor_account_rejected'),
+                default => translate('Not_approve_yet') . '!',
+            });
             return back();
         }
         if (auth('seller')->attempt(['id' => $vendor->id, 'password' => $request->password], (bool) $request->remember)) {

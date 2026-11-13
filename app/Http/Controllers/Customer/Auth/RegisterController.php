@@ -120,6 +120,7 @@ class RegisterController extends Controller
             auth('customer')->login($user);
             CustomerManager::updateCustomerSessionData(userId: auth('customer')->id());
             CartManager::cartListSessionToDatabase();
+            session()->put('customer_welcome', true);
             return response()->json([
                 'status' => 1,
                 'message' => translate('registration_successful'),
@@ -140,6 +141,7 @@ class RegisterController extends Controller
             auth('customer')->login($user);
             CustomerManager::updateCustomerSessionData(userId: auth('customer')->id());
             CartManager::cartListSessionToDatabase();
+            session()->put('customer_welcome', true);
             Toastr::success(translate('registration_successful'));
             return redirect()->route('home');
         }

@@ -144,8 +144,8 @@ Route::group(['namespace' => 'Web', 'middleware' => ['maintenance_mode', 'guestC
         Route::get('buy-now-pay-later', 'getPageView')->defaults('slug', 'buy-now-pay-later')->name('buy-now-pay-later');
         Route::get('medical-devices-accessories', 'getPageView')->defaults('slug', 'medical-devices-accessories')->name('medical-devices-accessories');
         Route::get('buy-now-pay-later/products', [\App\Http\Controllers\Web\ProductCreditRequestController::class, 'index'])->name('credit-products');
-        Route::post('credit-requests/{product}', [\App\Http\Controllers\Web\ProductCreditRequestController::class, 'store'])->middleware(['customer', 'throttle:6,1'])->name('credit-requests.store');
-        Route::post('buy-now-pay-later/request', [\App\Http\Controllers\Web\CreditRequestController::class, 'store'])->middleware('throttle:6,1')->name('credit-request.store');
+        Route::post('credit-requests/{product}', [\App\Http\Controllers\Web\ProductCreditRequestController::class, 'store'])->middleware(['customer', 'throttle:credit-requests'])->name('credit-requests.store');
+        Route::post('buy-now-pay-later/request', [\App\Http\Controllers\Web\CreditRequestController::class, 'store'])->middleware('throttle:credit-requests')->name('credit-request.store');
         Route::get('business-page/{slug}', 'getPageView')->name('business-page.view');
         Route::get('contacts', 'getContactView')->name('contacts');
         Route::get('helpTopic', 'getHelpTopicView')->name('helpTopic');
@@ -224,7 +224,9 @@ Route::group(['namespace' => 'Web', 'middleware' => ['maintenance_mode', 'guestC
         ROute::get('account-address-edit/{id}', 'address_edit')->name('address-edit');
         Route::post('account-address-update', 'address_update')->name('address-update');
         Route::get('account-payment', 'account_payment')->name('account-payment');
-        Route::get('account-oder', 'account_order')->name('account-oder')->middleware('customer');
+        // Corrected URL; the route name stays `account-oder` so existing route() calls keep working.
+        Route::get('account-order', 'account_order')->name('account-oder')->middleware('customer');
+        Route::get('account-oder', fn (\Illuminate\Http\Request $request) => redirect('/account-order'.($request->getQueryString() ? '?'.$request->getQueryString() : ''), 301));
         Route::get('account-order-details', 'account_order_details')->name('account-order-details')->middleware('customer');
         Route::get('account-order-details-vendor-info', 'account_order_details_seller_info')->name('account-order-details-vendor-info')->middleware(['customer', 'hide_public_seller_information']);
         Route::get('account-order-details-delivery-man-info', 'account_order_details_delivery_man_info')->name('account-order-details-delivery-man-info')->middleware('customer');

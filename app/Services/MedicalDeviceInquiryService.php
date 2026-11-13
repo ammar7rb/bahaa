@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 class MedicalDeviceInquiryService
 {
-    public function submit(int $deviceId, int $customerId): MedicalDeviceInquiry
+    public function submit(int $deviceId, int $customerId, ?string $note = null): MedicalDeviceInquiry
     {
         return DB::transaction(function () use ($deviceId, $customerId) {
             // Serialize requests for this device, including concurrent taps in different tabs.
@@ -19,7 +19,7 @@ class MedicalDeviceInquiryService
                 return $existing;
             }
             $ticket = SupportTicket::create(['customer_id' => $customerId, 'subject' => \Illuminate\Support\Str::limit('طلب تفاصيل جهاز / Device inquiry: '.$device->name, 150, ''),
-                'description' => $device->name, 'type' => 'medical_device', 'purpose' => 'medical_device', 'priority' => 'low', 'status' => 'open']);
+                'description' => $note ?: $device->name, 'type' => 'medical_device', 'purpose' => 'medical_device', 'priority' => 'low', 'status' => 'open']);
 
             // An unread support ticket is the existing persisted administration inbox notification.
             return MedicalDeviceInquiry::create(['device_id' => $deviceId, 'device_name' => $device->name,

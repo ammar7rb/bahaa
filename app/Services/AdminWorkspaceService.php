@@ -92,7 +92,13 @@ class AdminWorkspaceService
     {
         $query = $this->pendingPaymentRows();
         if (!$query) return ['count' => 0, 'items' => []];
-        return ['count' => (clone $query)->count(), 'items' => $query->orderByDesc('occurred_at')->limit(6)->get()->map(fn ($row) => $this->paymentItem($row))->all()];
+        // The badge must equal the pending total shown on the payment reviews page
+        // and on the dashboard card, so it uses the same source (cached briefly because
+        // the sidebar polls this snapshot).
+        $adminId = (int) auth('admin')->id();
+        $count = \Illuminate\Support\Facades\Cache::remember('admin_pending_payments_count_'.$adminId, 20,
+            fn () => app(\App\Http\Controllers\Admin\PaymentReviewController::class)->pendingSummary()->count());
+        return ['count' => (int) $count, 'items' => $query->orderByDesc('occurred_at')->limit(6)->get()->map(fn ($row) => $this->paymentItem($row))->all()];
     }
 
     public function pendingPaymentRows(): ?\Illuminate\Database\Query\Builder
@@ -256,7 +262,7 @@ class AdminWorkspaceService
         }
         if (Helpers::module_permission_check('catalog')) {
             $q = Product::withoutGlobalScope('translate')->where('added_by', 'seller')->reviewRequestStatus(0);
-            $categories['products'] = ['count' => (clone $q)->count(), 'items' => $q->setEagerLoads([])->with('seller:id,f_name,l_name')->latest('updated_at')->limit(6)->get(['id','name','user_id','thumbnail','thumbnail_storage_type','unit_price','updated_at'])->map(fn ($p) => ['title'=>$p->name, 'detail'=>translate('vendor').' · '.(trim(($p->seller?->f_name ?? '').' '.($p->seller?->l_name ?? '')) ?: '#'.$p->user_id), 'preview'=>translate('workspace_product_review_hint'), 'meta'=>$this->money($p->unit_price).' · P'.$p->id, 'images'=>[['url'=>$this->productImage($p), 'alt'=>$p->name]], 'icon'=>'box', 'badge'=>translate('product_pending_review'), 'time'=>$p->updated_at?->toIso8601String(), 'time_label'=>$this->timeLabel($p->updated_at), 'url'=>route('admin.products.view', ['addedBy'=>'vendor','id'=>$p->id])])->all()];
+            $categories['products'] = ['count' => \App\Http\Controllers\Admin\Product\VendorProductReviewQueueController::pendingCount(), 'items' => $q->setEagerLoads([])->with('seller:id,f_name,l_name')->latest('updated_at')->limit(6)->get(['id','name','user_id','thumbnail','thumbnail_storage_type','unit_price','updated_at'])->map(fn ($p) => ['title'=>$p->name, 'detail'=>translate('vendor').' · '.(trim(($p->seller?->f_name ?? '').' '.($p->seller?->l_name ?? '')) ?: '#'.$p->user_id), 'preview'=>translate('workspace_product_review_hint'), 'meta'=>$this->money($p->unit_price).' · P'.$p->id, 'images'=>[['url'=>$this->productImage($p), 'alt'=>$p->name]], 'icon'=>'box', 'badge'=>translate('product_pending_review'), 'time'=>$p->updated_at?->toIso8601String(), 'time_label'=>$this->timeLabel($p->updated_at), 'url'=>route('admin.products.view', ['addedBy'=>'vendor','id'=>$p->id])])->all()];
         }
         $categories['payments'] = $this->payments();
         if (Helpers::module_permission_check('people')) {

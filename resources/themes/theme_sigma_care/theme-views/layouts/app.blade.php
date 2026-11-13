@@ -108,6 +108,7 @@
     </div>
 </div>
 @include('theme-views.layouts.partials._alert-message')
+@include('theme-views.layouts.partials._customer-welcome')
 @include('theme-views.layouts.partials._header')
 @include('web-views.users-profile.partials.customer-activation-banner')
 @include('customer-subscription.expiry-banner')
