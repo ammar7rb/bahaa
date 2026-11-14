@@ -34,7 +34,7 @@ class VendorAdvertisingOverviewService
                 $product = clone $product;
                 $product->setRawAttributes(array_replace($product->getAttributes(), $state->seller_content), true);
             }
-            $visible = $state ? app(VendorProductWorkspaceService::class)->vendorActive($state)
+            $visible = $state ? app(VendorProductWorkspaceService::class)->vendorDisplayActive($state)
                 : ($current && $slots->contains(fn ($slot) => $slot->product_id === $product->id && $slot->editable));
             return [
                 'id' => $product->id, 'name' => $product->name, 'thumbnail' => $product->thumbnail,

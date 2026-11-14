@@ -5,7 +5,7 @@
 @section('content')
     @php
         $privateWorkspace = app(\App\Services\VendorProductWorkspaceService::class)->state($product);
-        $advertisingInactive = $privateWorkspace ? !app(\App\Services\VendorProductWorkspaceService::class)->vendorActive($privateWorkspace) : !app(\App\Services\VendorAdvertisingAccessService::class)->visible($product);
+        $advertisingInactive = $privateWorkspace ? !app(\App\Services\VendorProductWorkspaceService::class)->vendorDisplayActive($privateWorkspace) : !app(\App\Services\VendorAdvertisingAccessService::class)->visible($product);
     @endphp
     <div class="content container-fluid text-start">
         @include('vendor-views.product.partials._workspace-notice')

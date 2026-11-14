@@ -605,6 +605,32 @@ Route::get('_diag/errors', function (\Illuminate\Http\Request $request) {
             try { $out .= "\n$table: ".json_encode(\Illuminate\Support\Facades\DB::table($table)->where($col, $orderId)->get()->map(fn ($r) => array_intersect_key((array) $r, array_flip(['id','status','shipping_status','event_type','event_key','user_type','created_at'])))->all(), JSON_UNESCAPED_UNICODE); } catch (\Throwable $e) { $out .= "\n$table: ".$e->getMessage(); }
         }
     }
+    if ($wsId = (int) $request->query('ws')) {
+        $w = \Illuminate\Support\Facades\DB::table('vendor_product_workspaces')->where('product_id', $wsId)->first();
+        $pr = \Illuminate\Support\Facades\DB::table('products')->where('id', $wsId)->first(['id','user_id','added_by','status','request_status','seller_review_status','thumbnail','images','unit_price']);
+        $sc = $w ? json_decode($w->seller_content ?? '{}', true) : [];
+        $out .= "\nWS product $wsId\nPRODUCT ".json_encode($pr, JSON_UNESCAPED_UNICODE)."\nWORKSPACE ".json_encode($w ? ['id'=>$w->id,'seller_id'=>$w->seller_id,'private_reference'=>$w->private_reference,'review_state'=>$w->review_state,'publication_suspended'=>$w->publication_suspended,'legacy_exempt'=>$w->legacy_exempt,'revision'=>$w->revision] : null)."\nSELLER_CONTENT thumbnail=".json_encode($sc['thumbnail'] ?? null)." images=".json_encode($sc['images'] ?? null, JSON_UNESCAPED_UNICODE)." name=".json_encode($sc['name'] ?? null, JSON_UNESCAPED_UNICODE)."\n";
+        $out .= "SLOTS ".json_encode(\Illuminate\Support\Facades\DB::table('vendor_advertising_slots')->where('seller_id', $pr->user_id ?? 0)->get(['id','product_id','seller_package_subscription_id','starts_at','expires_at'])->all())."\n";
+        $out .= "SUBS ".json_encode(\Illuminate\Support\Facades\DB::table('seller_package_subscriptions')->where('seller_id', $pr->user_id ?? 0)->orderByDesc('id')->limit(3)->get(['id','status','payment_status','starts_at','expires_at'])->all())."\n";
+    }
+    if (($path = (string) $request->query('http')) !== '') {
+        [$guard, $uid] = array_pad(explode(':', (string) $request->query('as', '')), 2, null);
+        if ($guard && $uid) auth($guard)->onceUsingId((int) $uid);
+        $sub = \Illuminate\Http\Request::create($path, 'GET');
+        $sub->setLaravelSession(app('session')->driver());
+        try {
+            $resp = app('router')->dispatch($sub);
+            $out .= "\nHTTP $path as $guard:$uid -> ".$resp->getStatusCode()."\n";
+            $ex = $resp->exception ?? null;
+            if ($ex) {
+                $out .= get_class($ex).': '.$ex->getMessage()."\nAT ".$ex->getFile().':'.$ex->getLine()."\n";
+                $p = $ex->getPrevious(); while ($p) { $out .= 'PREV '.get_class($p).': '.$p->getMessage().' AT '.$p->getFile().':'.$p->getLine()."\n"; $p = $p->getPrevious(); }
+                $out .= mb_substr($ex->getTraceAsString(), 0, 2500)."\n";
+            } elseif ($resp->isRedirection()) { $out .= 'REDIRECT '.$resp->headers->get('Location')."\n"; }
+        } catch (\Throwable $e) {
+            $out .= 'THROWN '.get_class($e).': '.$e->getMessage()."\nAT ".$e->getFile().':'.$e->getLine()."\n".mb_substr($e->getTraceAsString(), 0, 2500)."\n";
+        }
+    }
     if ($renderId = (int) $request->query('render')) {
         $ord = \App\Models\Order::find($renderId);
         $out .= "\nRENDER customer-order-details #$renderId customer=".($ord->customer_id ?? 'null')." guest=".($ord->is_guest ?? 'null')."\n";

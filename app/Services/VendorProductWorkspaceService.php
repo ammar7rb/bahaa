@@ -221,7 +221,8 @@ class VendorProductWorkspaceService
         }
         $payload['discount'] = 0;
         $payload['discount_type'] = 'flat';
-        $payload['status'] = (int) $this->vendorActive($state);
+        $payload['status'] = (int) $this->vendorDisplayActive($state);
+        $payload['in_advertising_slot'] = $this->inAdvertisingSlot($state);
         $payload['request_status'] = 1;
         $private = new Product();
         $private->setRawAttributes($state->seller_content);
@@ -268,6 +269,24 @@ class VendorProductWorkspaceService
             ->whereIn('p.status', ['active', 'scheduled'])
             ->where('s.starts_at', '<=', now())->where('s.expires_at', '>', now())
             ->where('p.starts_at', '<=', now())->where('p.expires_at', '>', now())->exists();
+    }
+
+    /**
+     * Status the vendor sees: every product is "active" (review states are never
+     * shown to the vendor) unless the vendor stopped the advertisement himself,
+     * i.e. an approved product whose public row was switched off.
+     */
+    public function vendorDisplayActive(VendorProductWorkspace $state): bool
+    {
+        $product = Product::withoutGlobalScopes()->whereKey($state->product_id)->first(['id', 'status', 'request_status']);
+        if (!$product) return false;
+        return !((int) $product->request_status === 1 && (int) $product->status === 0);
+    }
+
+    /** Whether the product currently occupies a paid advertising slot (drives order visibility). */
+    public function inAdvertisingSlot(VendorProductWorkspace $state): bool
+    {
+        return $this->vendorActive($state);
     }
 
     /** Immutable content revision; links the private submission, slot and public row. */

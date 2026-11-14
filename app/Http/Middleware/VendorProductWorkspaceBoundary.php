@@ -47,7 +47,7 @@ class VendorProductWorkspaceBoundary
                     foreach ($states as $state) {
                         $name = (string) ($state->seller_content['name'] ?? '');
                         if (preg_match('/^[=+@\-]/', $name)) $name = "'".$name;
-                        fputcsv($stream, [$state->private_reference, $name, $state->seller_content['unit_price'] ?? '', app(\App\Services\VendorProductWorkspaceService::class)->vendorActive($state) ? 'نشط' : 'غير نشط']);
+                        fputcsv($stream, [$state->private_reference, $name, $state->seller_content['unit_price'] ?? '', app(\App\Services\VendorProductWorkspaceService::class)->vendorDisplayActive($state) ? 'نشط' : 'موقوف']);
                     }
                     fclose($stream);
                 }, 'vendor-products.csv', ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store']);
@@ -67,7 +67,8 @@ class VendorProductWorkspaceBoundary
             if ($reservations->enabled() && $productController && in_array($method, ['getBulkImportView', 'importBulkProduct'], true)) {
                 throw \Illuminate\Validation\ValidationException::withMessages(['advertising_slot' => 'أضف كل منتج من مساحة متاحة؛ الاستيراد الجماعي لا يخصص مساحات.']);
             }
-            if ($reservations->enabled() && $productController && in_array($method, ['updateStatus', 'status_update'], true) && (int) $request->input('status') === 1
+            // Vendor may stop/resume an ad at any time; slots only decide order visibility.
+            if (false && $reservations->enabled() && $productController && in_array($method, ['updateStatus', 'status_update'], true) && (int) $request->input('status') === 1
                 && !VendorProductWorkspace::where('seller_id', $sellerId)->where('product_id', $request->input('id') ?? $request->input('product_id'))->where('legacy_exempt', true)->exists()) {
                 throw \Illuminate\Validation\ValidationException::withMessages(['advertising_slot' => 'اختر الإعلان من صفحة المساحات لتفعيله.']);
             }

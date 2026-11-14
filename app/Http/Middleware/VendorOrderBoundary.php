@@ -51,7 +51,7 @@ class VendorOrderBoundary
             $products = $pagination->getCollection()->map(fn($state)=>[
                 'reference'=>$state->private_reference,'name'=>$state->seller_content['name']??'',
                 'unit_price'=>$state->seller_content['unit_price']??null,'stock'=>$state->seller_content['current_stock']??null,
-                'active'=>app(\App\Services\VendorProductWorkspaceService::class)->vendorActive($state),
+                'active'=>app(\App\Services\VendorProductWorkspaceService::class)->vendorDisplayActive($state),
             ]);
             if (str_contains(strtolower($method), 'export')) return response()->streamDownload(function()use($query){
                 $file=fopen('php://output','w');fwrite($file,"\xEF\xBB\xBF");fputcsv($file,['مرجع الإعلان','اسم منتجك','سعر التاجر','المخزون المسجل']);

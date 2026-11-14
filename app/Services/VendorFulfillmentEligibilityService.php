@@ -78,8 +78,9 @@ class VendorFulfillmentEligibilityService
                 $price = $line->getRawOriginal('vendor_unit_price_snapshot');
                 if ($price === null || !is_numeric($price) || (float) $price < 0) throw new DomainException('سعر التاجر الأصلي غير محفوظ.');
                 $slot = $this->slotFor((int) $locked->seller_id, (int) $line->product_id);
-                // A seller with a running package sees the whole order; otherwise it stays locked.
-                $portion = ($slot || $packageActive) ? 'advertising' : 'outside_slot';
+                // Only products placed in a current advertising slot show their orders
+                // to the vendor; products outside a slot stay locked until a space is assigned.
+                $portion = $slot ? 'advertising' : 'outside_slot';
                 $groups[$portion][] = ['line' => $line, 'slot' => $slot];
                 $original[$portion] += (float) $price * (int) $line->qty;
             }

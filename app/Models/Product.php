@@ -266,7 +266,8 @@ class Product extends Model
         if (!$state) return null;
         return ['private_reference' => $state->private_reference,
             'legacy_exempt' => $state->legacy_exempt, 'revision' => $state->revision,
-            'advertising_visible' => $workspace->vendorActive($state)];
+            'advertising_visible' => $workspace->vendorDisplayActive($state),
+            'in_advertising_slot' => $workspace->inAdvertisingSlot($state)];
     }
 
     public function translations(): MorphMany
