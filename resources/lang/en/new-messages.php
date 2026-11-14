@@ -2666,4 +2666,9 @@ return [
 	"Invalid_image_format_type_must_be" => "Invalid image format type must be",
 	"هذا_الرقم_مسجل_بالفعل._سجّل_الدخول_إلى_حسابك." => "هذا الرقم مسجل بالفعل. سجّل الدخول إلى حسابك.",
 	"Monthly_Packages" => "Monthly Packages",
+	"loading" => "Loading",
+	"Shop_And_Save" => "Shop And Save",
+	"Savings_Offers" => "Savings Offers",
+	"pending_withdrawal" => "Pending withdrawal",
+	"weight" => "Weight",
 ];
