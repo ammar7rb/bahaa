@@ -330,8 +330,8 @@ foreach ($order->details as $key => $detail) {
                             @foreach ($order->offlinePayments->payment_info as $key=>$value)
                                 @if ($key != 'method_id')
                                     <div class="fs-12 d-flex justify-content-start gap-2">
-                                        <span class="text-muted text-capitalize">{{translate($key)}} :</span>
-                                        <span class="text-dark text-capitalize fw-semibold"> {{$value ?? "N/a"}}</span>
+                                        <span class="text-muted text-capitalize">{{ translatePaymentText($key) }} :</span>
+                                        <span class="text-dark text-capitalize fw-semibold"> {{ formatOrderPaymentInfoValue($value, 'N/a') }}</span>
                                     </div>
                                 @endif
                             @endforeach
@@ -369,7 +369,7 @@ foreach ($order->details as $key => $detail) {
                                     {{ translate($key) }} :
                                 </span>
                                     <span class="text-dark fw-semibold">
-                                    {{ $value ?? 'N/A' }}
+                                    {{ formatOrderPaymentInfoValue($value, 'N/A') }}
                                 </span>
                                 </div>
                             @endforeach
