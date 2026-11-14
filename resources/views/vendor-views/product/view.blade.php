@@ -9,7 +9,9 @@
     @endphp
     <div class="content container-fluid text-start">
         @include('vendor-views.product.partials._workspace-notice')
-        @php($viewTotals = app(\App\Services\ProductViewCountService::class)->totals((int) $product->id))
+        @php
+            $viewTotals = app(\App\Services\ProductViewCountService::class)->totals((int) $product->id);
+        @endphp
         <p class="fw-semibold">عدد المشاهدات: {{ $viewTotals['total'] }}</p>
         <div class="d-flex align-items-stretch justify-content-end flex-wrap gap-3 mb-3">
             <div class="flex-grow-1">

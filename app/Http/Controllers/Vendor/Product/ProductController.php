@@ -330,6 +330,21 @@ class ProductController extends BaseController
         }
         $wasRejected = (int) $product->request_status === 2;
         $dataArray = $service->getUpdateProductData(request: $request, product: $product, updateBy: 'seller');
+        $workspaceService = app(\App\Services\VendorProductWorkspaceService::class);
+        if ($workspaceService->enabled() && $workspaceService->state($product)) {
+            // Vendor-owned products keep the vendor's copy (name, price, images,
+            // thumbnail...) in the private workspace; the public row stays the
+            // admin's version. Content edits are saved there, never on the live row.
+            $workspaceService->saveSellerDraft($product, $dataArray);
+            if (array_key_exists('current_stock', $dataArray)) {
+                \Illuminate\Support\Facades\DB::table('products')->where('id', $product->id)->update(['current_stock' => (int) $dataArray['current_stock']]);
+            }
+            $this->updateProductAuthorAndPublishingHouse(request: $request, product: $product);
+            cacheRemoveByType(type: 'products');
+            ToastMagic::success(translate('product_updated_successfully'));
+
+            return redirect()->route('vendor.products.view', ['id' => $product['id']]);
+        }
         $reviewService = app(SellerProductReviewService::class);
         $changedFields = $reviewService->changedFields($product, $dataArray);
         $this->updateProductAuthorAndPublishingHouse(request: $request, product: $product);
