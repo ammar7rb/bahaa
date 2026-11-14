@@ -13,6 +13,7 @@
                      data-ratio="1/1"
                      data-max-filesize="{{getFileUploadMaxSize()}}"
                      data-field-name="images[]"
+                     data-max-count="5"
                      data-required="false"
                      data-required-msg="{{ translate('additional_image_is_required') }}"
                      data-allowed-formats="{{ getFileUploadFormats(skip: '.svg,.gif') }}"
@@ -45,3 +46,5 @@
         </div>
     </div>
 </div>
+
+<script src="{{ dynamicAsset(path: 'public/assets/back-end/js/product-bulk-image-select.js') }}?v=20261114.1"></script>

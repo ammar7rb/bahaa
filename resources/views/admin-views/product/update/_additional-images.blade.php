@@ -15,6 +15,7 @@
                 <div class="multi_image_picker d-flex gap-20 p-3"
                     data-ratio="1/1"
                     data-field-name="images[]"
+                    data-max-count="{{ max(0, 5 - count($product->images_full_url ?? [])) }}"
                     data-max-filesize="{{ getFileUploadMaxSize() }}"
                      data-allowed-formats="{{ getFileUploadFormats(skip: '.svg,.gif') }}"
                      data-validation-error-msg="{{ translate('File_size_is_too_large_Maximum_').' '.getFileUploadMaxSize().' '.'MB' }}"
@@ -164,3 +165,5 @@
         </div>
     </div>
 </div>
+
+<script src="{{ dynamicAsset(path: 'public/assets/back-end/js/product-bulk-image-select.js') }}?v=20261114.1"></script>

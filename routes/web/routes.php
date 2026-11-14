@@ -228,6 +228,16 @@ Route::group(['namespace' => 'Web', 'middleware' => ['maintenance_mode', 'guestC
         Route::get('account-order', 'account_order')->name('account-oder')->middleware('customer');
         Route::get('account-oder', fn (\Illuminate\Http\Request $request) => redirect('/account-order'.($request->getQueryString() ? '?'.$request->getQueryString() : ''), 301));
         Route::get('account-order-details', 'account_order_details')->name('account-order-details')->middleware('customer');
+        Route::post('account-order-confirm-receipt/{id}', function (\Illuminate\Http\Request $request, int $id) {
+            $customerId = (int) auth('customer')->id();
+            $order = \App\Models\Order::where('customer_id', $customerId)->where('is_guest', false)->findOrFail($id);
+            try {
+                app(\App\Services\OrderLogisticsService::class)->confirmCustomerReceipt($order, $customerId);
+            } catch (\DomainException $exception) {
+                return redirect()->route('account-order-details', ['id' => $id])->withErrors(['receipt' => $exception->getMessage()]);
+            }
+            return redirect()->route('account-order-details', ['id' => $id])->with('success', 'تم تأكيد استلام الطلب.');
+        })->whereNumber('id')->name('account-order-confirm-receipt')->middleware('customer');
         Route::get('account-order-details-vendor-info', 'account_order_details_seller_info')->name('account-order-details-vendor-info')->middleware(['customer', 'hide_public_seller_information']);
         Route::get('account-order-details-delivery-man-info', 'account_order_details_delivery_man_info')->name('account-order-details-delivery-man-info')->middleware('customer');
         Route::get('account-order-details-reviews', 'getAccountOrderDetailsReviewsView')->name('account-order-details-reviews')->middleware('customer');
