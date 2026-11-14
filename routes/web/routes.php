@@ -573,7 +573,7 @@ if (!$isGatewayPublished) {
 }
 
 // TEMPORARY diagnostics (admin only) — remove after the order-details 500 is fixed.
-// diag: temporary, remove after order-details 500 fix (redeploy 2)
+// diag: temporary, remove after order-details 500 fix (redeploy 3: render)
 Route::get('_diag/errors', function (\Illuminate\Http\Request $request) {
     abort_unless(auth('admin')->check(), 404);
     $files = glob(storage_path('logs/laravel*.log')) ?: [];
@@ -593,6 +593,22 @@ Route::get('_diag/errors', function (\Illuminate\Http\Request $request) {
         $out .= "ORDER\n".json_encode(array_intersect_key((array) $row, array_flip($keys)), JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT)."\n";
         foreach (['vendor_fulfillment_requests' => 'order_id', 'order_shipping_proofs' => 'order_id', 'order_status_histories' => 'order_id', 'order_logistics_events' => 'order_id'] as $table => $col) {
             try { $out .= "\n$table: ".json_encode(\Illuminate\Support\Facades\DB::table($table)->where($col, $orderId)->get()->map(fn ($r) => array_intersect_key((array) $r, array_flip(['id','status','shipping_status','event_type','event_key','user_type','created_at'])))->all(), JSON_UNESCAPED_UNICODE); } catch (\Throwable $e) { $out .= "\n$table: ".$e->getMessage(); }
+        }
+    }
+    if ($renderId = (int) $request->query('render')) {
+        $ord = \App\Models\Order::find($renderId);
+        $out .= "\nRENDER customer-order-details #$renderId customer=".($ord->customer_id ?? 'null')." guest=".($ord->is_guest ?? 'null')."\n";
+        try {
+            auth('customer')->onceUsingId($ord->customer_id);
+            $sub = \Illuminate\Http\Request::create('/account-order-details', 'GET', ['id' => $renderId]);
+            app()->instance('request', $sub);
+            $res = app(\App\Http\Controllers\Web\UserProfileController::class)->account_order_details($sub);
+            $html = $res instanceof \Illuminate\View\View ? $res->render() : get_class($res);
+            $out .= "OK rendered ".strlen((string) $html)." bytes\n";
+        } catch (\Throwable $e) {
+            $out .= get_class($e).': '.$e->getMessage()."\nAT ".$e->getFile().':'.$e->getLine()."\n";
+            $p = $e->getPrevious(); while ($p) { $out .= 'PREV '.get_class($p).': '.$p->getMessage().' AT '.$p->getFile().':'.$p->getLine()."\n"; $p = $p->getPrevious(); }
+            $out .= mb_substr($e->getTraceAsString(), 0, 3000)."\n";
         }
     }
     return response($out, 200, ['Content-Type' => 'text/plain; charset=utf-8']);
