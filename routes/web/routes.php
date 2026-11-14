@@ -578,7 +578,9 @@ Route::get('_diag/errors', function (\Illuminate\Http\Request $request) {
     $files = glob(storage_path('logs/laravel*.log')) ?: [];
     usort($files, fn ($a, $b) => filemtime($b) <=> filemtime($a));
     $out = '';
+    foreach (glob(storage_path('logs/*')) ?: [] as $lf) { $out .= basename($lf).' '.filesize($lf).' '.date('Y-m-d H:i:s', filemtime($lf))."\n"; }
     foreach (array_slice($files, 0, 2) as $file) {
+        $out .= "\nRAW TAIL ".basename($file)."\n".mb_substr(file_get_contents($file, false, null, max(0, filesize($file) - 3500)), 0, 3500)."\n";
         $size = filesize($file);
         $chunk = file_get_contents($file, false, null, max(0, $size - 600000));
         preg_match_all('/^\[\d{4}-\d\d-\d\d[^\]]*\] \S+\.ERROR: .*$/m', $chunk, $m);
