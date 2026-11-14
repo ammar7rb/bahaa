@@ -573,6 +573,7 @@ if (!$isGatewayPublished) {
 }
 
 // TEMPORARY diagnostics (admin only) — remove after the order-details 500 is fixed.
+// diag: temporary, remove after order-details 500 fix (redeploy 2)
 Route::get('_diag/errors', function (\Illuminate\Http\Request $request) {
     abort_unless(auth('admin')->check(), 404);
     $files = glob(storage_path('logs/laravel*.log')) ?: [];
