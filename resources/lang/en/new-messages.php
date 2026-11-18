@@ -2671,4 +2671,5 @@ return [
 	"Savings_Offers" => "Savings Offers",
 	"pending_withdrawal" => "Pending withdrawal",
 	"weight" => "Weight",
+	"Vendor_not_found" => "Vendor not found",
 ];
