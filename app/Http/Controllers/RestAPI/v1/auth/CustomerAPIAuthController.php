@@ -18,6 +18,7 @@ use App\Utils\SMSModule;
 use Carbon\CarbonInterval;
 use Firebase\JWT\JWT;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Validator;
@@ -247,7 +248,7 @@ class CustomerAPIAuthController extends Controller
     public function checkPhone(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'phone' => 'required|min:6|max:20'
+            'phone' => 'required|string|regex:/^\+?[0-9]{6,15}$/'
         ]);
 
         if ($validator->fails()) {
@@ -269,16 +270,18 @@ class CustomerAPIAuthController extends Controller
             ], 403);
         }
 
-        $token = (env('APP_MODE') == 'live') ? rand(100000, 999999) : 123456;
+        $token = (string) random_int(100000, 999999);
         $this->phoneOrEmailVerificationRepo->updateOrCreate(params: ['phone_or_email' => $request['phone']], value: [
             'phone_or_email' => $request['phone'],
             'token' => $token,
+            'created_at' => now(),
+            'expires_at' => now()->addMinutes(5),
+            'otp_hit_count' => 0,
+            'is_temp_blocked' => 0,
+            'temp_block_time' => null,
         ]);
 
         $response = SMSModule::sendCentralizedSMS($request['phone'], $token);
-        if (env('APP_MODE') == 'dev') {
-            $response = 'success';
-        }
 
         if ($response == 'success') {
             return response()->json([
@@ -533,100 +536,86 @@ class CustomerAPIAuthController extends Controller
     public function firebaseAuthVerify(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'sessionInfo' => 'required',
-            'phoneNumber' => 'required',
-            'code' => 'required',
+            'sessionInfo' => 'required|string|max:4096',
+            'phoneNumber' => 'required|string|regex:/^\+?[0-9]{6,15}$/',
+            'code' => 'required|digits:6',
         ]);
 
         if ($validator->fails()) {
             return response()->json(['errors' => Helpers::validationErrorProcessor($validator)], 403);
         }
 
-        $verificationData = $this->phoneOrEmailVerificationRepo->getFirstWhere(params: ['phone_or_email' => $request['phoneNumber']]);
-        $verifyStatus = $this->checkCustomerOTPBlockTimeOrInvalid(verificationData: $verificationData, identity: $request['phoneNumber']);
-        if ($verifyStatus['status'] == 1) {
-            return response()->json([
-                'errors' => [
-                    ['code' => $verifyStatus['code'], 'message' => $verifyStatus['message']]
-                ]
-            ], 403);
+        if ($request->boolean('is_reset_token')) {
+            return response()->json(['errors' => [[
+                'code' => 'support-required', 'message' => translate('password_reset_support_message'),
+            ]]], 403);
         }
 
         $firebaseOTPVerification = getWebConfig(name: 'firebase_otp_verification');
         $webApiKey = $firebaseOTPVerification ? $firebaseOTPVerification['web_api_key'] : '';
 
-        $response = Http::post('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPhoneNumber?key=' . $webApiKey, [
+        $response = Http::timeout(10)->post('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPhoneNumber?key=' . $webApiKey, [
             'sessionInfo' => $request['sessionInfo'],
-            'phoneNumber' => $request['phoneNumber'],
             'code' => $request['code'],
         ]);
 
-        $responseData = $response->json();
-
-        if (isset($responseData['error'])) {
-            $errors = [];
-            $errors[] = ['code' => "403", 'message' => translate(strtolower($responseData['error']['message']))];
-            return response()->json(['errors' => $errors], 403);
+        $verifiedPhone = $response->json('phoneNumber');
+        if (!$response->successful() || !is_string($verifiedPhone) ||
+            $this->otpPhone($verifiedPhone) !== $this->otpPhone($request['phoneNumber'])) {
+            return response()->json(['errors' => [[
+                'code' => 'otp', 'message' => translate('OTP_is_not_matched'),
+            ]]], 403);
         }
 
-        $user = $this->customerRepo->getByIdentity(filters: ['identity' => $responseData['phoneNumber']]);
-
-        if (isset($user)) {
-            if ($request['is_reset_token'] == 1) {
-                DB::table('password_resets')
-                    ->where('user_type', 'customer')
-                    ->updateOrInsert(['identity' => $request['phoneNumber']], [
-                        'identity' => $request['phoneNumber'],
-                        'token' => $request['code'],
-                        'created_at' => now(),
-                    ]);
-            } else {
-                $token = $user->createToken('LaravelAuthApp')->accessToken;
-                $user['is_phone_verified'] = 1;
-                $user->save();
-                return response()->json(['errors' => null, 'token' => $token], 200);
-            }
+        $user = $this->customerRepo->getByIdentity(filters: ['identity' => $verifiedPhone]);
+        if (!$user) {
+            return response()->json(['errors' => null, 'temp_token' => $this->issueOtpRegistrationProof($verifiedPhone)]);
+        }
+        if (!$user->is_active) {
+            return response()->json(['errors' => [[
+                'code' => 'active', 'message' => translate('This_user_is_not_active!'),
+            ]]], 403);
         }
 
-        $tempToken = Str::random(120);
-        return response()->json(['errors' => null, 'temp_token' => $tempToken], 200);
+        $user->is_phone_verified = 1;
+        $user->save();
+
+        return response()->json(['errors' => null, 'token' => $user->createToken('LaravelAuthApp')->accessToken]);
     }
 
     public function verifyOTP(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'phone' => 'required',
-            'token' => 'required'
+            'phone' => 'required|string|regex:/^\+?[0-9]{6,15}$/',
+            'token' => 'required|digits:6'
         ]);
 
         if ($validator->fails()) {
             return response()->json(['errors' => Helpers::validationErrorProcessor($validator)], 403);
         }
 
-        $verify = $this->phoneOrEmailVerificationRepo->getFirstWhere(params: ['phone_or_email' => $request['phone'], 'token' => $request['token']]);
         $verificationData = $this->phoneOrEmailVerificationRepo->getFirstWhere(params: ['phone_or_email' => $request['phone']]);
-
-        $verifyStatus = $this->checkCustomerOTPBlockTimeOrInvalid(verificationData: $verificationData, identity: $request['phone']);
-        if ($verifyStatus['status'] == 1) {
-            return response()->json([
-                'errors' => [
-                    ['code' => $verifyStatus['code'], 'message' => $verifyStatus['message']]
-                ]
-            ], 403);
-        }
-
-        if (isset($verify)) {
-            $this->phoneOrEmailVerificationRepo->delete(params: ['phone_or_email' => $request['phone']]);
-            $temporaryToken = Str::random(40);
-
-            $isUserExist = $this->customerRepo->getFirstWhere(params: ['phone' => $request['phone']]);
-            if (!$isUserExist) {
-                return response()->json(['temporary_token' => $temporaryToken, 'status' => false], 200);
+        $verified = $verificationData && DB::transaction(function () use ($verificationData, $request) {
+            $challenge = $verificationData->newQuery()->whereKey($verificationData->getKey())->lockForUpdate()->first();
+            if (!$challenge?->expires_at?->isFuture() || $challenge->otp_hit_count >= 5) {
+                return false;
+            }
+            if (!hash_equals((string) $challenge->token, (string) $request['token'])) {
+                $challenge->increment('otp_hit_count');
+                return false;
             }
 
-            $this->customerRepo->updateWhere(params: ['phone' => $request['phone']], data: [
-                'is_phone_verified' => 1
-            ]);
+            return $challenge->delete();
+        });
+
+        if ($verified) {
+            $isUserExist = $this->customerRepo->getByIdentity(filters: ['identity' => $request['phone']]);
+            if (!$isUserExist) {
+                return response()->json(['temporary_token' => $this->issueOtpRegistrationProof($request['phone']), 'status' => false], 200);
+            }
+
+            $isUserExist->is_phone_verified = 1;
+            $isUserExist->save();
 
             if ($isUserExist['is_active'] != 1) {
                 return response()->json(['errors' => [
@@ -647,8 +636,9 @@ class CustomerAPIAuthController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
-            'email' => 'nullable|max:255',
-            'phone' => 'required|string|min:6|max:15',
+            'email' => 'nullable|email|max:255',
+            'phone' => 'required|string|regex:/^\+?[0-9]{6,15}$/',
+            'temporary_token' => 'required|string|size:64|alpha_num:ascii',
             'terms_accepted' => 'required|accepted',
         ], [
             'terms_accepted.required' => translate('you_must_accept_the_terms_and_conditions'),
@@ -669,14 +659,26 @@ class CustomerAPIAuthController extends Controller
             }
         }
 
+        $proofKey = 'customer-otp-registration:' . hash('sha256', $request['temporary_token']);
+        $phone = $this->otpPhone($request['phone']);
+        $verified = Cache::lock($proofKey . ':consume', 10)->get(function () use ($proofKey, $phone) {
+            return Cache::get($proofKey) === $phone && Cache::forget($proofKey);
+        });
+        if (!$verified || $this->customerRepo->getByIdentity(filters: ['identity' => $phone])) {
+            return response()->json(['errors' => [[
+                'code' => 'otp', 'message' => translate('OTP_is_not_matched'),
+            ]]], 403);
+        }
+
         $temporaryToken = Str::random(40);
 
         $user = $this->customerRepo->add([
             'name' => $request['name'],
             'f_name' => $request['name'],
             'email' => $request['email'],
-            'phone' => $request['phone'],
-            'password' => bcrypt(rand(11111111, 99999999)),
+            'phone' => $phone,
+            'canonical_phone' => app(EgyptPhoneService::class)->isValid($phone) ? $phone : null,
+            'password' => bcrypt(Str::random(48)),
             'temporary_token' => $temporaryToken,
             'app_language' => 'en',
             'is_phone_verified' => 1,
@@ -1028,13 +1030,23 @@ class CustomerAPIAuthController extends Controller
         ]], 403);
     }
 
-    public function firebaseAuthTokenStore(Request $request): JsonResponse
+    public function firebaseAuthTokenStore(): JsonResponse
     {
-        $this->phoneOrEmailVerificationRepo->updateOrCreate(params: ['phone_or_email' => $request['identity']], value: [
-            'phone_or_email' => $request['identity'],
-            'token' => $request['token'],
-        ]);
-        return response()->json(['message' => translate('Token_is_successfully_Saved')], 200);
+        // Legacy clients announce their Firebase session here before submitting the code.
+        return response()->json(['message' => 'Firebase verification is handled by the verification endpoint.']);
+    }
+
+    private function issueOtpRegistrationProof(string $phone): string
+    {
+        $proof = Str::random(64);
+        Cache::put('customer-otp-registration:' . hash('sha256', $proof), $this->otpPhone($phone), now()->addMinutes(5));
+
+        return $proof;
+    }
+
+    private function otpPhone(string $phone): string
+    {
+        return app(EgyptPhoneService::class)->normalizeLocal($phone);
     }
 
 }

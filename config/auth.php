@@ -47,7 +47,7 @@ return [
         ],
 
         'admin' => [
-            'driver' => 'session',
+            'driver' => 'verified-admin-session',
             'provider' => 'admins',
         ],
 

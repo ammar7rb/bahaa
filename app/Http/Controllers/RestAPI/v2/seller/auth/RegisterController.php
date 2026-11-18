@@ -29,9 +29,9 @@ class RegisterController extends Controller
             'shop_name'     => 'required',
             'phone'         => ['required', 'regex:/^01[0125][0-9]{8}$/', new \App\Rules\UniqueSellerPhone],
             'password'      => 'required|min:8',
-            'image'         => 'nullable|mimes:jpg,jpeg,png,gif',
-            'logo'          => 'nullable|mimes:jpg,jpeg,png,gif',
-            'banner'        => 'nullable|mimes:jpg,jpeg,png,gif',
+            'image'         => 'nullable|file|mimes:jpg,jpeg,png,gif|extensions:jpg,jpeg,png,gif|max:5120',
+            'logo'          => 'nullable|file|mimes:jpg,jpeg,png,gif|extensions:jpg,jpeg,png,gif|max:5120',
+            'banner'        => 'nullable|file|mimes:jpg,jpeg,png,gif|extensions:jpg,jpeg,png,gif|max:5120',
         ]);
 
         if ($validator->fails()) {
@@ -49,7 +49,7 @@ class RegisterController extends Controller
                 ? ImageManager::upload('seller/', 'webp', $request->file('image'))
                 : 'def.png';
             $seller->password = bcrypt($request->password);
-            $seller->status =  $request->status == 'approved'?'approved': "pending";
+            $seller->status =  'pending';
             $seller->save();
 
             $shop = new Shop();

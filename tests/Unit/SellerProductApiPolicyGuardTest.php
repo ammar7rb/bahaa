@@ -100,7 +100,7 @@ class SellerProductApiPolicyGuardTest extends TestCase
         $this->token = Str::random(48);
         $this->seller = Seller::create([
             'status' => 'approved',
-            'auth_token' => $this->token,
+            'auth_token' => hash('sha256', $this->token),
             'phone_verified_at' => now(),
         ]);
     }

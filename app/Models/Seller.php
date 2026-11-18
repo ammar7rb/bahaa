@@ -89,6 +89,7 @@ class Seller extends Authenticatable
     ];
 
     protected $hidden = [
+        'auth_token',
         'password',
         'registration_reference',
     ];

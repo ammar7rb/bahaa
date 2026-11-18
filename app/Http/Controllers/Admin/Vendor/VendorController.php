@@ -23,7 +23,6 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 use Illuminate\Http\Request;
 use App\Services\ShopService;
 use App\Traits\PaginatorTrait;
@@ -165,7 +164,7 @@ class VendorController extends BaseController
         } else if ($request['status'] == "rejected") {
             ToastMagic::info(translate('Vendor_has_been_rejected_successfully'));
         } else if ($request['status'] == "suspended") {
-            $this->vendorRepo->update(id: $request['id'], data: ['auth_token' => Str::random(80)]);
+            $this->vendorRepo->update(id: $request['id'], data: ['auth_token' => null]);
             ToastMagic::info(translate('Vendor_has_been_suspended_successfully'));
         }
         if ($vendor['status'] == 'pending') {
@@ -586,7 +585,7 @@ class VendorController extends BaseController
         \Illuminate\Support\Facades\DB::transaction(function () use ($id, $request) {
             $this->vendorRepo->update(id: $id, data: [
                 'password' => Hash::make($request->input('password')),
-                'auth_token' => Str::random(80),
+                'auth_token' => null,
             ]);
             \Illuminate\Support\Facades\DB::table('business_setting_audits')->insert([
                 'kind' => 'account_security', 'subject_type' => 'vendor_password_reset',

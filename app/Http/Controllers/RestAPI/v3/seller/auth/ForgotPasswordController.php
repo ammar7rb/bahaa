@@ -14,7 +14,6 @@ use App\Utils\SMSModule;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Modules\Gateways\Traits\SmsGateway;
@@ -203,93 +202,26 @@ class ForgotPasswordController extends Controller
         ]], 400);
     }
 
-    public function firebaseAuthTokenStore(Request $request): JsonResponse
+    public function firebaseAuthTokenStore(): JsonResponse
     {
-        $this->phoneOrEmailVerificationRepo->updateOrCreate(params: ['phone_or_email' => $request['identity']], value: [
-            'phone_or_email' => $request['identity'],
-            'token' => $request['token'],
-        ]);
-        return response()->json(['message' => translate('Token_is_successfully_Saved')], 200);
+        return $this->passwordResetSupportRequired();
     }
 
-    public function firebaseAuthVerify(Request $request): JsonResponse
+    public function firebaseAuthVerify(): JsonResponse
     {
-        $validator = Validator::make($request->all(), [
-            'sessionInfo' => 'required',
-            'phoneNumber' => 'required',
-            'code' => 'required',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json(['errors' => Helpers::validationErrorProcessor($validator)], 403);
-        }
-
-        $verificationData = $this->phoneOrEmailVerificationRepo->getFirstWhere(params: ['phone_or_email' => $request['phoneNumber']]);
-        $verifyStatus = $this->checkCustomerOTPBlockTimeOrInvalid(verificationData: $verificationData, identity: $request['phoneNumber']);
-        if ($verifyStatus['status'] == 1) {
-            return response()->json([
-                'errors' => [
-                    ['code' => $verifyStatus['code'], 'message' => $verifyStatus['message']]
-                ]
-            ], 403);
-        }
-
-        $firebaseOTPVerification = getWebConfig(name: 'firebase_otp_verification');
-        $webApiKey = $firebaseOTPVerification ? $firebaseOTPVerification['web_api_key'] : '';
-
-        $response = Http::post('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPhoneNumber?key=' . $webApiKey, [
-            'sessionInfo' => $request['sessionInfo'],
-            'phoneNumber' => $request['phoneNumber'],
-            'code' => $request['code'],
-        ]);
-
-        $responseData = $response->json();
-
-        if (isset($responseData['error'])) {
-            $errors = [];
-            $errors[] = ['code' => "403", 'message' => translate(strtolower($responseData['error']['message']))];
-            return response()->json(['errors' => $errors], 403);
-        }
-
-        $seller = $this->vendorRepo->getFirstWhere(params: ['identity' => $request['phoneNumber']]);
-
-        $check = DB::table('phone_or_email_verifications')
-            ->where(['token' => $request['sessionInfo']])
-            ->where('phone_or_email', 'like', "%{$request['phoneNumber']}%")
-            ->first();
-
-        if ($seller && isset($check)) {
-            return response()->json(['message' => 'otp verified.'], 200);
-        }
-
-        return response()->json(['errors' => [
-            ['code' => 'not-found', 'message' => 'invalid OTP']
-        ]], 404);
+        return $this->passwordResetSupportRequired();
     }
 
-    public function checkVendorExistInfo(Request $request): JsonResponse
+    private function passwordResetSupportRequired(): JsonResponse
     {
-        $phone = app(EgyptPhoneService::class)->normalize($request->input('phone'));
-        if (!app(EgyptPhoneService::class)->isValid($phone)) {
-            return response()->json(['errors' => [['code' => 'phone', 'message' => translate('please_provide_valid_phone_number')]]], 403);
-        }
-        $request->merge(['phone' => $phone]);
+        return response()->json(['errors' => [[
+            'code' => 'support-required',
+            'message' => translate('password_reset_support_message'),
+        ]]], 403);
+    }
 
-        $validator = Validator::make($request->all(), [
-            'phone' => 'required',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json(['errors' => Helpers::validationErrorProcessor($validator)], 403);
-        }
-
-        $seller = $this->vendorRepo->getFirstWhere(params: ['identity' => $request['phone']]);
-        if ($seller) {
-            return response()->json(['message' => translate('Vendor found')], 200);
-        }
-
-        return response()->json(['errors' => [
-            ['code' => 'not-found', 'message' => translate('Vendor not found')]
-        ]], 404);
+    public function checkVendorExistInfo(): JsonResponse
+    {
+        return $this->passwordResetSupportRequired();
     }
 }

@@ -501,7 +501,7 @@ class Helpers
 
         $token = explode(' ', $request->header('authorization'));
         if (count($token) > 1 && strlen($token[1]) > 30) {
-            $seller = Seller::where(['auth_token' => $token['1']])->first();
+            $seller = Seller::where(['auth_token' => hash('sha256', $token['1'])])->first();
             if (isset($seller)
                 && $seller->status === 'approved'
                 && ! app(SellerRegistrationVerificationService::class)->requiresPhoneVerification($seller)) {
@@ -521,7 +521,7 @@ class Helpers
     {
         $token = explode(' ', $request->header('authorization'));
         if (count($token) > 1 && strlen($token[1]) > 30) {
-            $seller = Seller::where(['auth_token' => $token['1']])->first();
+            $seller = Seller::where(['auth_token' => hash('sha256', $token['1'])])->first();
             if ($seller?->status === 'approved'
                 && ! app(SellerRegistrationVerificationService::class)->requiresPhoneVerification($seller)) {
                 return $seller;

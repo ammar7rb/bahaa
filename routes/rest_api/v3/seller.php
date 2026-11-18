@@ -47,23 +47,23 @@ Route::group(['namespace' => 'RestAPI\v3\seller', 'prefix' => 'v3/seller', 'midd
         });
 
         Route::controller(VendorLoginController::class)->group(function () {
-            Route::post('login', 'login');
+            Route::post('login', 'login')->middleware('throttle:10,1,seller-login:');
         });
         Route::controller(ForgotPasswordController::class)->group(function () {
-            Route::post('forgot-password', 'reset_password_request');
-            Route::post('verify-otp', 'otp_verification_submit');
+            Route::post('forgot-password', 'reset_password_request')->middleware('throttle:5,1,seller-recovery:');
+            Route::post('verify-otp', 'otp_verification_submit')->middleware('throttle:10,1,seller-otp:');
             Route::put('reset-password', 'reset_password_submit');
             Route::post('firebase-auth-token-store', 'firebaseAuthTokenStore');
             Route::post('firebase-auth-verify', 'firebaseAuthVerify');
-            Route::post('check-vendor-exist-info', 'checkVendorExistInfo');
+            Route::post('check-vendor-exist-info', 'checkVendorExistInfo')->middleware('throttle:5,1,seller-identity:');
         });
     });
 
     Route::group(['prefix' => 'registration', 'namespace' => 'auth'], function () {
         Route::controller(RegisterController::class)->group(function () {
-            Route::post('/', 'store');
-            Route::post('send-otp', 'sendOtp');
-            Route::post('verify-otp', 'verifyOtp');
+            Route::post('/', 'store')->middleware('throttle:5,1,seller-register:');
+            Route::post('send-otp', 'sendOtp')->middleware('throttle:5,1,seller-otp-send:');
+            Route::post('verify-otp', 'verifyOtp')->middleware('throttle:10,1,seller-otp:');
             Route::get('status', 'status');
             Route::get('activation-status', 'activationStatus');
             Route::get('activation-ticket/messages', 'activationTicketMessages');

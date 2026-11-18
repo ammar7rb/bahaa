@@ -35,7 +35,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Str;
 use phpDocumentor\Reflection\Types\Boolean;
 
 class SellerController extends Controller
@@ -175,6 +174,14 @@ class SellerController extends Controller
     public function shopProductReviewReply(Request $request): JsonResponse
     {
         $seller = $request->seller;
+        $validated = $request->validate([
+            'review_id' => 'required|integer',
+            'reply_text' => 'required|string|max:5000',
+        ]);
+        Review::whereHas('product', function ($query) use ($seller) {
+            $query->where('added_by', 'seller')->where('user_id', $seller['id']);
+        })->findOrFail($validated['review_id']);
+
         $review = ReviewReply::where(['review_id' => $request['review_id'], 'added_by' => 'seller', 'added_by_id' => $seller['id']])->first();
         if (!$review) {
             ReviewReply::insert([
@@ -201,8 +208,12 @@ class SellerController extends Controller
 
     public function shop_product_reviews_status(Request $request):JsonResponse
     {
-        $reviews = Review::find($request->id);
-        $reviews->status = $request->status;
+        $validated = $request->validate(['id' => 'required|integer', 'status' => 'required|boolean']);
+        $seller = $request->seller;
+        $reviews = Review::whereHas('product', function ($query) use ($seller) {
+            $query->where('added_by', 'seller')->where('user_id', $seller['id']);
+        })->findOrFail($validated['id']);
+        $reviews->status = $validated['status'];
         $reviews->save();
         return response()->json(['message' => translate('status updated successfully!!')], 200);
     }
@@ -360,7 +371,7 @@ class SellerController extends Controller
 
         if ($request['password'] != null) {
             Seller::where(['id' => $seller['id']])->update([
-                'auth_token' => Str::random('50')
+                'auth_token' => null
             ]);
         }
 

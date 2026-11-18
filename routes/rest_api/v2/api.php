@@ -116,16 +116,16 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
         });
 
         Route::group(['prefix' => 'auth', 'namespace' => 'auth'], function () {
-            Route::post('login', [LoginController::class,'login']);
+            Route::post('login', [LoginController::class,'login'])->middleware('throttle:10,1,seller-login:');
             Route::controller(ForgotPasswordController::class)->group(function () {
-                Route::post('forgot-password', 'reset_password_request');
-                Route::post('verify-otp', 'otp_verification_submit');
+                Route::post('forgot-password', 'reset_password_request')->middleware('throttle:5,1,seller-recovery:');
+                Route::post('verify-otp', 'otp_verification_submit')->middleware('throttle:10,1,seller-otp:');
                 Route::put('reset-password', 'reset_password_submit');
             });
         });
 
         Route::group(['prefix' => 'registration', 'namespace' => 'auth'], function () {
-            Route::post('/', [RegisterController::class, 'store']);
+            Route::post('/', [RegisterController::class, 'store'])->middleware('throttle:5,1,seller-register:');
         });
     });
 

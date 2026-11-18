@@ -36,12 +36,11 @@ class LoginController extends BaseController
 
     public function login(Request $request): RedirectResponse
     {
-        // 🚀 تسجيل دخول إجباري وتوجيه مباشر إلى الـ Dashboard بدون قيود التفعيل أو كلمة المرور
-        $admin = \App\Models\Admin::first();
-        if ($admin) {
-            auth('admin')->login($admin, $request->has('remember'));
-            return redirect('admin/dashboard');
-        }
+        $request->validate([
+            'email' => 'required|string|email|max:255',
+            'password' => 'required|string',
+            'role' => 'required|in:admin,employee',
+        ]);
 
         $admin = $this->admin->where('email', $request['email'])->first();
         if (isset($admin) && in_array($request['role'], [UserRole::ADMIN, UserRole::EMPLOYEE]) && $admin->status) {
@@ -54,7 +53,8 @@ class LoginController extends BaseController
                     ->withInput($request->only('email', 'remember'))
                     ->withErrors([translate('Please_login_from_the_employee_login_page')]);
             }
-            if ($this->adminService->isLoginSuccessful($request['email'], $request['password'], $request['remember'])) {
+            if ($this->adminService->isLoginSuccessful($request['email'], $request['password'], $request->boolean('remember'))) {
+                $request->session()->regenerate();
                 return redirect()->route('admin.dashboard.index');
             }
         }

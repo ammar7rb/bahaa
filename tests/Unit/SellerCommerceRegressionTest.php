@@ -28,6 +28,8 @@ use Tests\TestCase;
 
 class SellerCommerceRegressionTest extends TestCase
 {
+    private string $sellerToken;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -49,13 +51,14 @@ class SellerCommerceRegressionTest extends TestCase
                 'direction' => 'ltr',
             ]])],
         ]);
+        $this->sellerToken = Str::random(50);
         DB::table('sellers')->insert([
             'id' => 1,
             'status' => 'approved',
             'activation_status' => 'active',
             'phone_verified_at' => now(),
             'registration_reference' => (string) Str::uuid(),
-            'auth_token' => Str::random(50),
+            'auth_token' => hash('sha256', $this->sellerToken),
         ]);
         Cache::flush();
     }
@@ -186,7 +189,7 @@ class SellerCommerceRegressionTest extends TestCase
     {
         $seller = Seller::findOrFail(1);
         $request = Request::create('/api/v2/seller/products/list', 'GET');
-        $request->headers->set('authorization', 'Bearer '.$seller->auth_token);
+        $request->headers->set('authorization', 'Bearer '.$this->sellerToken);
 
         $this->assertSame(1, Helpers::get_seller_by_token($request)['success']);
 
@@ -214,7 +217,7 @@ class SellerCommerceRegressionTest extends TestCase
     {
         $seller = Seller::findOrFail(1);
         $request = Request::create('/api/v3/seller/packages', 'GET');
-        $request->headers->set('authorization', 'Bearer '.$seller->auth_token);
+        $request->headers->set('authorization', 'Bearer '.$this->sellerToken);
         $middleware = app(SellerApiAuthMiddleware::class);
 
         $response = $middleware->handle($request, fn () => response()->json(['ok' => true]));

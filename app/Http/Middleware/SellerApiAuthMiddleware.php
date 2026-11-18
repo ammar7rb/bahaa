@@ -27,7 +27,7 @@ class SellerApiAuthMiddleware
     {
         $token = explode(' ', $request->header('authorization'));
         if (count($token) > 1 && strlen($token[1]) > 30) {
-            $seller = Seller::where(['auth_token' => $token['1']])->first();
+            $seller = Seller::where(['auth_token' => hash('sha256', $token['1'])])->first();
             if (isset($seller)) {
                 if (!in_array($seller->status, ['approved', 'pending'], true)) {
                     return response()->json([

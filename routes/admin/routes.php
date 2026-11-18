@@ -147,7 +147,7 @@ Route::redirect('login/vendor', '/vendor/auth/login');
 
 Route::group(['prefix' => 'login'], function () {
     Route::get('{loginUrl}', [LoginController::class, 'index']);
-    Route::post('/', [LoginController::class, 'login'])->name('login');
+    Route::post('/', [LoginController::class, 'login'])->middleware('throttle:10,1,admin-login:')->name('login');
 });
 
 Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', 'actch:admin_panel']], function () {

@@ -71,8 +71,10 @@ class RegisterController extends Controller
             $seller->activation_requested_at = null;
             $seller->phone_verified_at = null;
             $seller->registration_reference = (string) Str::uuid();
+            $token = null;
             if (Schema::hasColumn('sellers', 'auth_token')) {
-                $seller->auth_token = Str::random(50);
+                $token = Str::random(50);
+                $seller->auth_token = hash('sha256', $token);
             }
             $seller->save();
             $policyAcceptanceService->accept('seller', (int) $seller->id, $acceptedPolicyIds);
@@ -152,7 +154,7 @@ class RegisterController extends Controller
 
             return response()->json([
                 'message' => 'Shop apply successfully!',
-                'token' => $seller->auth_token ?? null,
+                'token' => $token,
                 'code' => 'seller_phone_verification_required',
                 'registration_reference' => $seller->registration_reference,
                 'masked_phone' => $verificationService->getMaskedPhone($seller),

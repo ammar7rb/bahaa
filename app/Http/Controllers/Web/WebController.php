@@ -312,7 +312,7 @@ class WebController extends Controller
     public function getSearchedProducts(Request $request): JsonResponse
     {
         $request->validate([
-            'name' => 'required',
+            'name' => 'required|string|max:255',
         ], [
             'name.required' => 'Product name is required!',
         ]);
@@ -347,7 +347,7 @@ class WebController extends Controller
         }
 
         $seller_products = Product::active()->withCount('reviews')->whereIn('id', $product_ids)
-            ->orderByRaw("LOCATE('{$request['name']}', name), name")->get();
+            ->orderByRaw('LOCATE(?, name), name', [$request['name']])->get();
 
         return response()->json([
             'result' => view(VIEW_FILE_NAMES['product_search_result'], compact('products', 'seller_products'))->render(),
@@ -358,7 +358,7 @@ class WebController extends Controller
     public function getSearchedProductsForCompareList(Request $request): JsonResponse
     {
         $request->validate([
-            'name' => 'required',
+            'name' => 'required|string|max:255',
         ], [
             'name.required' => 'Product name is required!',
         ]);

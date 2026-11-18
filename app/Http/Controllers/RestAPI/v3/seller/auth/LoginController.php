@@ -60,7 +60,7 @@ class LoginController extends Controller
                 ]);
             }
             $token = Str::random(50);
-            Seller::where(['id' => auth('seller')->id()])->update(['auth_token' => $token]);
+            Seller::where(['id' => auth('seller')->id()])->update(['auth_token' => hash('sha256', $token)]);
             if (SellerWallet::where('seller_id', $seller['id'])->first() == false) {
                 DB::table('seller_wallets')->insert([
                     'seller_id' => $seller['id'],

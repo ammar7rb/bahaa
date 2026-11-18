@@ -6,11 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\CategoryShippingCost;
 use App\Models\ShippingType;
+use App\Services\CustomerThreeStepShippingService;
 use App\Utils\Convert;
 use App\Utils\Helpers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\DB;
 
 
 class shippingController extends Controller
@@ -103,6 +104,10 @@ class shippingController extends Controller
 
     public function set_category_cost(Request $request): JsonResponse
     {
+        if (app(CustomerThreeStepShippingService::class)->isEnabled()) {
+            return response()->json(['message' => translate('Shipping is managed by admin')], 403);
+        }
+
         $data = Helpers::get_seller_by_token($request);
 
         if ($data['success'] == 1) {
@@ -112,26 +117,24 @@ class shippingController extends Controller
                 'auth-001' => translate('Your existing session token does not authorize you any more')
             ], 401);
         }
-        $seller_id = $seller['id'];
 
-        $validator = Validator::make($request->all(), [
-            'ids' => 'required',
-            'cost' => 'required',
-            'multiply_qty' => 'required',
+        $validated = $request->validate([
+            'ids' => 'required|array|list',
+            'ids.*' => 'required|integer|distinct',
+            'cost' => 'required|array|list|size:' . count((array) $request->input('ids')),
+            'cost.*' => 'required|numeric|min:0|max:999999999',
+            'multiply_qty' => 'required|array|list|size:' . count((array) $request->input('ids')),
+            'multiply_qty.*' => 'required|boolean',
         ]);
 
-        if ($validator->errors()->count() > 0) {
-            return response()->json(['errors' => Helpers::validationErrorProcessor($validator)]);
-        }
-        if (isset($request->ids)) {
-            foreach ($request->ids as $key => $id) {
-
-                $category_shipping_cost = CategoryShippingCost::find($id);
-                $category_shipping_cost->cost = Convert::usd($request->cost[$key]);
-                $category_shipping_cost->multiply_qty = $request->multiply_qty[$key];
-                $category_shipping_cost->save();
+        DB::transaction(function () use ($validated, $seller) {
+            foreach ($validated['ids'] as $key => $id) {
+                $categoryShippingCost = CategoryShippingCost::where('seller_id', $seller['id'])->lockForUpdate()->findOrFail($id);
+                $categoryShippingCost->cost = Convert::usd($validated['cost'][$key]);
+                $categoryShippingCost->multiply_qty = $validated['multiply_qty'][$key];
+                $categoryShippingCost->save();
             }
-        }
+        });
 
         return response()->json([
             'success' => translate('successfully_updated')

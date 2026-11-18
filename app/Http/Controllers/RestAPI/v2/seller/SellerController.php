@@ -12,7 +12,6 @@ use App\Models\DeliveryMan;
 use App\Utils\ImageManager;
 use App\Services\EgyptPhoneService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Str;
 use App\Models\SellerWallet;
 use App\Utils\BackEndHelper;
 use Illuminate\Http\Request;
@@ -85,11 +84,15 @@ class SellerController extends Controller
 
     public function shop_product_reviews_status(Request $request):JsonResponse
     {
+        $validated = $request->validate(['id' => 'required|integer', 'status' => 'required|boolean']);
         $data = Helpers::get_seller_by_token($request);
 
         if ($data['success'] == 1) {
-            $reviews = Review::find($request->id);
-            $reviews->status = $request->status;
+            $seller = $data['data'];
+            $reviews = Review::whereHas('product', function ($query) use ($seller) {
+                $query->where('added_by', 'seller')->where('user_id', $seller['id']);
+            })->findOrFail($validated['id']);
+            $reviews->status = $validated['status'];
             $reviews->save();
             return response()->json(['message'=>translate('status updated successfully!!')],200);
         } else {
@@ -193,7 +196,7 @@ class SellerController extends Controller
 
         if ($request['password'] != null) {
             Seller::where(['id' => $seller['id']])->update([
-                'auth_token' => Str::random('50')
+                'auth_token' => null
             ]);
         }
 
