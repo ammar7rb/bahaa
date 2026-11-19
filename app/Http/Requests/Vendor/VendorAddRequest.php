@@ -45,16 +45,16 @@ class VendorAddRequest extends FormRequest
             'l_name' => 'nullable|string|max:100',
             'phone' => ['required', 'string', 'regex:/^01[0125][0-9]{8}$/', new \App\Rules\UniqueSellerPhone],
             'email' => 'nullable|email|max:255|unique:sellers',
-            'image' => 'nullable|mimes:jpg,jpeg,png,webp,gif,bmp,tif,tiff',
+            'image' => 'nullable|file|mimes:jpg,jpeg,png,webp,gif,bmp,tif,tiff|extensions:jpg,jpeg,png,webp,gif,bmp,tif,tiff|max:5120|dimensions:max_width=4096,max_height=4096',
             'password' => 'required|string|min:6|max:255|same:confirm_password',
             'shop_name' => 'nullable|string|max:255',
             'shop_address' => 'nullable|string|max:1000',
-            'logo' => 'nullable|mimes:jpg,jpeg,png,webp,gif,bmp,tif,tiff',
-            'banner' => 'nullable|mimes:jpg,jpeg,png,webp,gif,bmp,tif,tiff',
-            'bottom_banner' => 'nullable|mimes:jpg,jpeg,png,webp,gif,bmp,tif,tiff',
+            'logo' => 'nullable|file|mimes:jpg,jpeg,png,webp,gif,bmp,tif,tiff|extensions:jpg,jpeg,png,webp,gif,bmp,tif,tiff|max:5120|dimensions:max_width=4096,max_height=4096',
+            'banner' => 'nullable|file|mimes:jpg,jpeg,png,webp,gif,bmp,tif,tiff|extensions:jpg,jpeg,png,webp,gif,bmp,tif,tiff|max:5120|dimensions:max_width=4096,max_height=4096',
+            'bottom_banner' => 'nullable|file|mimes:jpg,jpeg,png,webp,gif,bmp,tif,tiff|extensions:jpg,jpeg,png,webp,gif,bmp,tif,tiff|max:5120|dimensions:max_width=4096,max_height=4096',
             'tax_identification_number' => 'nullable|string',
             'tin_expire_date' => 'nullable|date|after_or_equal:today',
-            'tin_certificate' => 'nullable|mimes:pdf,doc,docx,jpg|max:5120',
+            'tin_certificate' => 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg|extensions:pdf,doc,docx,jpg,jpeg|max:5120',
         ];
     }
 

@@ -86,15 +86,15 @@ class RegisterController extends Controller
                 $shop->address = $request->shop_address ?: '';
                 $shop->contact = $request->phone;
                 $shop->image = $request->file('logo')
-                    ? ImageManager::upload('shop/', 'webp', $request->file('logo'))
+                    ? ImageManager::uploadPublicRegistrationImage('shop/', $request->file('logo'))
                     : 'def.png';
                 $shop->image_storage_type = $request->hasFile('logo') ? $storage : 'public';
                 $shop->banner = $request->file('banner')
-                    ? ImageManager::upload('shop/banner/', 'webp', $request->file('banner'))
+                    ? ImageManager::uploadPublicRegistrationImage('shop/banner/', $request->file('banner'))
                     : 'def.png';
                 $shop->banner_storage_type = $request->hasFile('banner') ? $storage : 'public';
                 $shop->bottom_banner = $request->file('bottom_banner')
-                    ? ImageManager::upload('shop/banner/', 'webp', $request->file('bottom_banner'))
+                    ? ImageManager::uploadPublicRegistrationImage('shop/banner/', $request->file('bottom_banner'))
                     : null;
                 $shop->bottom_banner_storage_type = $request->has('bottom_banner') ? $storage : null;
                 $shop->tax_identification_number = $request['tax_identification_number'] ?? '';

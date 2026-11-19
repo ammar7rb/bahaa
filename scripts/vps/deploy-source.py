@@ -46,7 +46,11 @@ def deploy(target):
  if any(protected(p) for p in changes):raise RuntimeError('Protected runtime path in commit')
  migrations = [p for p in changes if p.startswith('database/migrations/')]
  if migrations and not set(migrations).issubset(APPROVED_MIGRATIONS):raise RuntimeError('Unreviewed schema release')
- if any(p in ['composer.json','composer.lock'] for p in changes):raise RuntimeError('Dependency changes require a separately reviewed dependency release')
+ dependencies_changed = any(p in ('composer.json','composer.lock') for p in changes)
+ if dependencies_changed:
+  approval = REPO/'APPROVED_DEPENDENCY_RELEASE'
+  if not approval.is_file() or approval.read_text().strip() != target:
+   raise RuntimeError('Dependency changes require approval for this revision')
  STATE.mkdir(mode=0o700,exist_ok=True);release=STATE/(target+'-'+str(int(time.time())));release.mkdir(mode=0o700);stage=release/'stage';backup=release/'backup';stage.mkdir();backup.mkdir()
  archive=git('archive',target);archivefile=release/'source.tar';archivefile.write_bytes(archive)
  with tarfile.open(archivefile) as tar:
@@ -56,13 +60,18 @@ def deploy(target):
  for p in changes:
   f=stage/p
   if f.is_file() and p.endswith('.php'):run('php8.3','-l',str(f))
+ if dependencies_changed:
+  run('php8.3','composer.phar','audit','--locked','--no-dev','--no-interaction',cwd=stage)
+  run('php8.3','composer.phar','install','--no-dev','--no-plugins','--no-scripts','--prefer-dist',
+      '--no-interaction','--no-progress','--optimize-autoloader',cwd=stage)
+  run('php8.3','composer.phar','check-platform-reqs','--no-dev',cwd=stage)
  existed=[]
  for p in changes:
   f=SITE/p
   if f.is_file():dest=backup/p;dest.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(f,dest);existed.append(p)
  (release/'previous.json').write_text(json.dumps({'commit':current,'files':existed,'changes':changes},indent=2))
  if migrations:backup_database(backup)
- copied=False;down=False
+ copied=False;down=False;old_vendor_saved=False
  try:
   artisan('down','--retry=15');down=True;verify(current);copied=True
   for p in changes:
@@ -70,7 +79,12 @@ def deploy(target):
    if f.is_file():
     dest.parent.mkdir(parents=True,exist_ok=True);tmp=dest.with_name(dest.name+'.deploy-next');shutil.copy2(f,tmp);os.chmod(tmp,0o755 if p.endswith('.sh') else 0o644);os.replace(tmp,dest)
    elif dest.is_file():dest.unlink()
+  if dependencies_changed:
+   os.replace(SITE/'vendor',backup/'vendor')
+   old_vendor_saved=True
+   os.replace(stage/'vendor',SITE/'vendor')
   artisan('optimize:clear')
+  if dependencies_changed:artisan('package:discover')
   for migration in migrations:artisan('migrate','--path='+migration,'--force')
   artisan('view:cache');count=verify(target);artisan('queue:restart');artisan('up');down=False
   for url in ['https://sigma-eg.net/','https://sigma-eg.net/api/v1/config']:
@@ -80,14 +94,20 @@ def deploy(target):
   if migrations:
    database_backup={'path':str(backup/'database-before.sql'),'bytes':(backup/'database-before.sql').stat().st_size,'sha256':hashlib.sha256((backup/'database-before.sql').read_bytes()).hexdigest()}
    (release/'database-backup-verification.json').write_text(json.dumps(database_backup,indent=2))
-  result={'commit':target,'previous':current,'verified_source_files':count,'changed_files':changes,'deployed_at_utc':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),'health':'200','schema_changes':migrations};(release/'verification.json').write_text(json.dumps(result,indent=2));(REPO/'last-source-deploy.json').write_text(json.dumps(result,indent=2));return result
+  result={'commit':target,'previous':current,'verified_source_files':count,'changed_files':changes,'deployed_at_utc':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),'health':'200','schema_changes':migrations,'dependency_release':dependencies_changed};(release/'verification.json').write_text(json.dumps(result,indent=2));(REPO/'last-source-deploy.json').write_text(json.dumps(result,indent=2));return result
  except BaseException:
+  if old_vendor_saved:
+   if (SITE/'vendor').exists():os.replace(SITE/'vendor',release/'failed-vendor')
+   os.replace(backup/'vendor',SITE/'vendor')
   if copied:
    for p in changes:
     dest=SITE/p
     if p in existed:shutil.copy2(backup/p,dest)
     elif dest.is_file():dest.unlink()
-   with contextlib.suppress(Exception):artisan('optimize:clear');artisan('view:cache')
+   with contextlib.suppress(Exception):
+    artisan('optimize:clear')
+    if old_vendor_saved:artisan('package:discover')
+    artisan('view:cache')
   raise
  finally:
   if down or (SITE/'storage/framework/down').exists():artisan('up')

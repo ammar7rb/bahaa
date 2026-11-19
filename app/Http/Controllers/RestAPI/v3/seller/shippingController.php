@@ -86,6 +86,7 @@ class shippingController extends Controller
 
     public function set_category_cost(Request $request):JsonResponse
     {
+        $seller = $request->seller;
         if (app(CustomerThreeStepShippingService::class)->isEnabled()) {
             // Category prices cannot override the active admin three-step delivery pricing.
             return response()->json(['message' => translate('Shipping is managed by admin')], 403);

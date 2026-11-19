@@ -40,6 +40,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->use([
             TrustProxies::class,
+            \App\Http\Middleware\SecurityHeaders::class,
             CheckForMaintenanceMode::class,
             ValidatePostSize::class,
             TrimStrings::class,

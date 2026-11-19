@@ -53,28 +53,28 @@ Route::group(['middleware' => ['maintenance_mode', 'actch:admin_panel']], functi
         Route::group(['prefix' => 'auth', 'as' => 'auth.'], function () {
             Route::controller(LoginController::class)->group(function () {
                 Route::get('login', 'getLoginView');
-                Route::post('login', 'login')->name('login');
+                Route::post('login', 'login')->middleware('throttle:10,1,seller-web-login:')->name('login');
                 Route::get('logout', 'logout')->name('logout');
                 Route::get('vendor.auth.login', fn () => redirect()->route('vendor.auth.logout'));
             });
             Route::group(['prefix' => 'forgot-password', 'as' => 'forgot-password.'], function () {
                 Route::controller(ForgotPasswordController::class)->group(function () {
                     Route::get('index', 'index')->name('index');
-                    Route::post('index', 'getPasswordResetRequest');
+                    Route::post('index', 'getPasswordResetRequest')->middleware('throttle:5,1,seller-web-recovery:');
                     Route::get('otp-verification', 'getOTPVerificationView')->name('otp-verification');
-                    Route::post('otp-verification', 'submitOTPVerificationCode');
+                    Route::post('otp-verification', 'submitOTPVerificationCode')->middleware('throttle:10,1,seller-web-recovery-verify:');
                     Route::get('reset-password', 'getPasswordResetView')->name('reset-password');
-                    Route::post('reset-password', 'resetPassword');
+                    Route::post('reset-password', 'resetPassword')->middleware('throttle:5,1,seller-web-recovery-reset:');
                 });
             });
             Route::group(['prefix' => 'registration', 'as' => 'registration.'], function () {
                 Route::controller(RegisterController::class)->group(function () {
                     Route::get('index', 'index')->name('index');
-                    Route::get('check-availability', 'checkAvailability')->name('check-availability');
-                    Route::post('add', 'add')->name('add');
+                    Route::get('check-availability', 'checkAvailability')->middleware('throttle:5,1,seller-web-registration-check:')->name('check-availability');
+                    Route::post('add', 'add')->middleware('throttle:5,1,seller-web-register:')->name('add');
                     Route::get('verify-phone', 'getPhoneVerificationView')->name('verify-phone');
-                    Route::post('verify-phone', 'verifyPhone')->name('verify-phone.submit');
-                    Route::post('resend-otp', 'resendOtp')->name('resend-otp');
+                    Route::post('verify-phone', 'verifyPhone')->middleware('throttle:10,1,seller-web-otp:')->name('verify-phone.submit');
+                    Route::post('resend-otp', 'resendOtp')->middleware('throttle:5,1,seller-web-otp-send:')->name('resend-otp');
                 });
             });
         });

@@ -1,5 +1,8 @@
 <?php
 
+$origins = explode(',', (string) env('CORS_ALLOWED_ORIGINS', env('APP_URL', 'https://sigma-eg.net')));
+$origins = array_map(fn (string $origin) => rtrim(trim($origin), '/'), $origins);
+
 return [
 
     /*
@@ -19,7 +22,7 @@ return [
 
     'allowed_methods' => ['*'],
 
-    'allowed_origins' => ['*'],
+    'allowed_origins' => array_values(array_filter($origins, fn (string $origin) => $origin !== '' && !str_contains($origin, '*'))),
 
     'allowed_origins_patterns' => [],
 

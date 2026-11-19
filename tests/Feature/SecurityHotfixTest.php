@@ -4,15 +4,118 @@ namespace Tests\Feature;
 
 use App\Contracts\Repositories\CustomerRepositoryInterface;
 use App\Http\Controllers\RestAPI\v1\auth\CustomerAPIAuthController;
+use App\Http\Controllers\RestAPI\v3\seller\shippingController;
+use App\Http\Controllers\Vendor\Auth\RegisterController as VendorRegisterController;
+use App\Http\Middleware\SecurityHeaders;
+use App\Services\CustomerThreeStepShippingService;
+use App\Utils\ImageManager;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Middleware\HandleCors;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class SecurityHotfixTest extends TestCase
 {
+    public function test_production_security_headers_are_applied_to_https_responses(): void
+    {
+        app()->instance('env', 'production');
+        $headers = new SecurityHeaders();
+        $next = fn () => response('fixture')->header('X-Powered-By', 'Test');
+        $response = $headers->handle(Request::create('https://sigma-eg.net/login/admin'), $next);
+
+        $this->assertSame('max-age=31536000', $response->headers->get('Strict-Transport-Security'));
+        $this->assertStringContainsString("object-src 'none'", $response->headers->get('Content-Security-Policy'));
+        $this->assertSame('nosniff', $response->headers->get('X-Content-Type-Options'));
+        $this->assertFalse($response->headers->has('X-Powered-By'));
+
+        $response = $headers->handle(Request::create('http://sigma-eg.net/'), $next);
+        $this->assertFalse($response->headers->has('Strict-Transport-Security'));
+    }
+
+    public function test_registration_image_stores_only_a_new_raster_file(): void
+    {
+        config(['filesystems.disks.default' => 'public']);
+        Storage::fake('public');
+        $image = UploadedFile::fake()->image('original-logo.png', 10, 10);
+
+        $filename = ImageManager::uploadPublicRegistrationImage('shop/', $image);
+
+        $this->assertMatchesRegularExpression('/^[A-Za-z0-9]{24}\.(webp|png)$/', $filename);
+        $this->assertSame(['shop/' . $filename], Storage::disk('public')->allFiles('shop/'));
+        $this->assertNotFalse(getimagesizefromstring(Storage::disk('public')->get('shop/' . $filename)));
+    }
+
+    public function test_cors_disallows_unlisted_browser_origins(): void
+    {
+        config(['cors.allowed_origins' => ['https://sigma-eg.net']]);
+        $middleware = app(HandleCors::class);
+
+        foreach (['https://sigma-eg.net' => true, 'https://unlisted.example' => false] as $origin => $allowed) {
+            $request = Request::create('/api/v1/config', 'OPTIONS', [], [], [], [
+                'HTTP_ORIGIN' => $origin,
+                'HTTP_ACCESS_CONTROL_REQUEST_METHOD' => 'GET',
+            ]);
+            $response = $middleware->handle($request, fn () => response()->noContent());
+            $this->assertSame($allowed, $response->headers->get('Access-Control-Allow-Origin') === $origin);
+            $this->assertFalse($response->headers->has('Access-Control-Allow-Credentials'));
+        }
+    }
+
+    public function test_registration_contact_preflight_validates_format_without_reading_accounts(): void
+    {
+        $request = Request::create('/vendor/registration/check-availability', 'GET', [
+            'phone' => '01000000001',
+            'email' => 'seller-fixture@example.test',
+        ]);
+
+        $response = app(VendorRegisterController::class)->checkAvailability($request);
+
+        $this->assertSame(['available' => true, 'errors' => []], $response->getData(true));
+    }
+
+    public function test_seller_shipping_updates_only_owned_rows_and_rolls_back_mixed_batches(): void
+    {
+        Schema::create('category_shipping_costs', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedInteger('seller_id');
+            $table->decimal('cost', 10, 2);
+            $table->boolean('multiply_qty');
+            $table->timestamps();
+        });
+        DB::table('category_shipping_costs')->insert([
+            ['id' => 1, 'seller_id' => 101, 'cost' => 10, 'multiply_qty' => false],
+            ['id' => 2, 'seller_id' => 202, 'cost' => 10, 'multiply_qty' => false],
+            ['id' => 3, 'seller_id' => 0, 'cost' => 10, 'multiply_qty' => false],
+        ]);
+        $this->mock(CustomerThreeStepShippingService::class, function ($shipping) {
+            $shipping->shouldReceive('isEnabled')->andReturnFalse();
+        });
+        session()->put('local', 'ar');
+        $shipping = app(shippingController::class);
+
+        $request = Request::create('/seller-shipping-fixture', 'POST', ['ids' => [1], 'cost' => [20], 'multiply_qty' => [false]]);
+        $request['seller'] = ['id' => 101];
+        $this->assertSame(200, $shipping->set_category_cost($request)->getStatusCode());
+
+        foreach ([2, 3] as $foreignId) {
+            $request = Request::create('/seller-shipping-fixture', 'POST', ['ids' => [1, $foreignId], 'cost' => [30, 30], 'multiply_qty' => [false, false]]);
+            $request['seller'] = ['id' => 101];
+            try {
+                $shipping->set_category_cost($request);
+                $this->fail('A shipping cost outside the seller account was accepted.');
+            } catch (ModelNotFoundException) {
+                $this->assertSame(20, (int) DB::table('category_shipping_costs')->find(1)->cost);
+                $this->assertSame(10, (int) DB::table('category_shipping_costs')->find($foreignId)->cost);
+            }
+        }
+    }
+
     public function test_admin_guard_uses_a_new_session_and_remember_cookie_namespace(): void
     {
         $guard = auth('admin');

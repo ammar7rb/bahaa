@@ -3,7 +3,10 @@
 namespace App\Utils;
 
 use Carbon\Carbon;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Intervention\Image\Facades\Image;
 
 class ImageManager
@@ -45,6 +48,23 @@ class ImageManager
             $imageName = 'def.webp';
         }
         return $imageName;
+    }
+
+    public static function uploadPublicRegistrationImage(string $dir, UploadedFile $file): string
+    {
+        $image = Image::make($file)->orientate();
+        $format = (imagetypes() & IMG_WEBP) ? 'webp' : 'png';
+        $name = Str::random(24) . '.' . $format;
+        $storage = config('filesystems.disks.default') ?? 'public';
+        try {
+            if (!Storage::disk($storage)->put($dir . $name, (string) $image->encode($format, 85))) {
+                throw ValidationException::withMessages(['image' => 'Unable to save the registration image.']);
+            }
+        } finally {
+            $image->destroy();
+        }
+
+        return $name;
     }
 
     public static function file_upload(string $dir, string $format, $file = null): string

@@ -11,7 +11,6 @@ use App\Services\SellerRegistrationVerificationService;
 use App\Services\SellerActivationService;
 use App\Services\PolicyAcceptanceService;
 use App\Models\SellerActivationTicket;
-use App\Models\Seller;
 use App\Services\VendorService;
 use App\Services\EgyptPhoneService;
 use Illuminate\Http\JsonResponse;
@@ -77,9 +76,7 @@ class RegisterController extends BaseController
     }
 
     /**
-     * Validate the account credentials before the registration wizard moves
-     * to the seller/shop details step. This keeps duplicate-account feedback
-     * beside the email/phone fields instead of showing it after submission.
+     * Validate contact formats before the registration wizard moves on.
      */
     public function checkAvailability(Request $request): JsonResponse
     {
@@ -87,37 +84,13 @@ class RegisterController extends BaseController
         $phone = trim((string) $request->input('phone'));
         $errors = [];
 
-        if ($email === '') {
-            // Email is optional for vendor registration.
-        } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $errors['email'] = translate('please_enter_a_valid_email_address') . '.';
-        } else {
-            $emailExists = Seller::query()
-                ->whereRaw('LOWER(email) = ?', [$email])
-                ->exists();
-            $admin = $this->adminRepo->getFirstWhere(['email' => $email]);
-            if ($emailExists || $admin) {
-                $errors['email'] = translate('The_email_has_already_been_taken');
-            }
         }
 
         $phoneService = app(EgyptPhoneService::class);
         if (!$phoneService->isValid($phone)) {
             $errors['phone'] = translate('please_ensure_your_phone_number_is_valid_and_does_not_exceed_20_characters') . '.';
-        } else {
-            $normalizedPhone = $phoneService->normalize($phone);
-            $digits = preg_replace('/\D/', '', $normalizedPhone) ?? '';
-            $localWithZero = strlen($digits) > 2 ? '0' . substr($digits, 2) : '';
-            $phoneCandidates = array_values(array_unique(array_filter([
-                $normalizedPhone,
-                $digits,
-                '+' . $digits,
-                $localWithZero,
-            ])));
-
-            if (Seller::query()->whereIn('phone', $phoneCandidates)->exists()) {
-                $errors['phone'] = translate('The_phone_number_has_already_been_taken');
-            }
         }
 
         return response()->json([

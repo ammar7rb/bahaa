@@ -132,7 +132,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api_lang']], function () {
             Route::post('verify-email', 'verifyEmail')->middleware('throttle:10,1,customer-email-verify:');
             Route::post('verify-phone', 'verifyPhone')->middleware('throttle:10,1,customer-phone-verify:');
             Route::post('registration-with-otp', 'registrationWithOTP')->middleware('throttle:5,1,customer-otp-register:');
-            Route::post('existing-account-check', 'existingAccountCheck');
+            Route::post('existing-account-check', 'existingAccountCheck')->middleware('throttle:5,1,customer-identity-check:');
             Route::post('registration-with-social-media', 'registrationWithSocialMedia')->middleware('throttle:5,1,customer-social-register:');
             Route::post('forgot-password', 'passwordResetRequest')->middleware('throttle:5,1,customer-recovery:');
         });
@@ -150,14 +150,14 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api_lang']], function () {
             Route::post('resend-otp-check-email', 'resend_otp_check_email')->middleware('throttle:5,1,customer-email-otp-resend:');
         });
         Route::controller(ForgotPasswordController::class)->group(function () {
-            Route::post('verify-token', 'tokenVerificationSubmit');
-            Route::put('reset-password', 'reset_password_submit');
+            Route::post('verify-token', 'tokenVerificationSubmit')->middleware('throttle:10,1,customer-recovery-verify:');
+            Route::put('reset-password', 'reset_password_submit')->middleware('throttle:5,1,customer-recovery-reset:');
         });
         Route::controller(SocialAuthController::class)->group(function () {
-            Route::post('social-login', 'social_login');
-            Route::post('update-phone', 'update_phone');
-            Route::post('social-customer-login', 'customerSocialLogin');
-            Route::post('existing-account-check', 'existingAccountCheck');
+            Route::post('social-login', 'social_login')->middleware('throttle:10,1,customer-social-login:');
+            Route::post('update-phone', 'update_phone')->middleware('throttle:5,1,customer-social-phone:');
+            Route::post('social-customer-login', 'customerSocialLogin')->middleware('throttle:10,1,customer-social-login:');
+            Route::post('existing-account-check', 'existingAccountCheck')->middleware('throttle:5,1,customer-identity-check:');
             Route::post('registration-with-social-media', 'registrationWithSocialMedia')->middleware('throttle:5,1,customer-social-register:');
         });
     });

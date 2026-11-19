@@ -29,9 +29,9 @@ class RegisterController extends Controller
             'shop_name'     => 'required',
             'phone'         => ['required', 'regex:/^01[0125][0-9]{8}$/', new \App\Rules\UniqueSellerPhone],
             'password'      => 'required|min:8',
-            'image'         => 'nullable|file|mimes:jpg,jpeg,png,gif|extensions:jpg,jpeg,png,gif|max:5120',
-            'logo'          => 'nullable|file|mimes:jpg,jpeg,png,gif|extensions:jpg,jpeg,png,gif|max:5120',
-            'banner'        => 'nullable|file|mimes:jpg,jpeg,png,gif|extensions:jpg,jpeg,png,gif|max:5120',
+            'image'         => 'nullable|file|mimes:jpg,jpeg,png,gif|extensions:jpg,jpeg,png,gif|max:5120|dimensions:max_width=4096,max_height=4096',
+            'logo'          => 'nullable|file|mimes:jpg,jpeg,png,gif|extensions:jpg,jpeg,png,gif|max:5120|dimensions:max_width=4096,max_height=4096',
+            'banner'        => 'nullable|file|mimes:jpg,jpeg,png,gif|extensions:jpg,jpeg,png,gif|max:5120|dimensions:max_width=4096,max_height=4096',
         ]);
 
         if ($validator->fails()) {
@@ -58,10 +58,10 @@ class RegisterController extends Controller
             $shop->address = $request->shop_address;
             $shop->contact = $request->phone;
             $shop->image = $request->hasFile('logo')
-                ? ImageManager::upload('shop/', 'webp', $request->file('logo'))
+                ? ImageManager::uploadPublicRegistrationImage('shop/', $request->file('logo'))
                 : 'def.png';
             $shop->banner = $request->hasFile('banner')
-                ? ImageManager::upload('shop/banner/', 'webp', $request->file('banner'))
+                ? ImageManager::uploadPublicRegistrationImage('shop/banner/', $request->file('banner'))
                 : 'def.png';
             $shop->save();
 

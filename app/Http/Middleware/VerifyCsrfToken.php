@@ -19,8 +19,8 @@ class VerifyCsrfToken extends Middleware
      * @var array
      */
     protected $except = [
-        '/pay-via-ajax', '/success', '/cancel', '/fail', '/ipn', '/bkash/*',
-        '/paytabs-response', '/customer/choose-shipping-address', '/system_settings',
+        '/success', '/cancel', '/fail', '/ipn', '/bkash/*',
+        '/paytabs-response',
         '/paytm*', 'payment/paytabs/callback*'
     ];
 }

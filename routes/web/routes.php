@@ -393,12 +393,12 @@ Route::group(['namespace' => 'Customer', 'prefix' => 'customer', 'as' => 'custom
 
         Route::controller(CustomerAuthController::class)->group(function () {
             Route::get('login', 'loginView')->name('login');
-            Route::post('login', 'loginSubmit');
+            Route::post('login', 'loginSubmit')->middleware('throttle:10,1,customer-web-login:');
             Route::get('login/verify-account', 'loginVerifyPhone')->name('login.verify-account');
-            Route::post('login/verify-account/submit', 'verifyAccount')->name('login.verify-account.submit');
+            Route::post('login/verify-account/submit', 'verifyAccount')->middleware('throttle:10,1,customer-web-otp:')->name('login.verify-account.submit');
             Route::get('login/update-info', 'updateInfo')->name('login.update-info');
             Route::post('login/update-info', 'updateInfoSubmit');
-            Route::post('login/resend-otp-code', 'resendOTPCode')->name('resend-otp-code');
+            Route::post('login/resend-otp-code', 'resendOTPCode')->middleware('throttle:5,1,customer-web-otp-send:')->name('resend-otp-code');
         });
 
         Route::controller(LoginController::class)->group(function () {
@@ -410,11 +410,11 @@ Route::group(['namespace' => 'Customer', 'prefix' => 'customer', 'as' => 'custom
             Route::get('checkout-register', [\App\Http\Controllers\Customer\Auth\CheckoutRegistrationController::class, 'show'])->name('checkout-register');
             Route::post('checkout-register', [\App\Http\Controllers\Customer\Auth\CheckoutRegistrationController::class, 'store'])->middleware('throttle:5,1');
             Route::get('sign-up', 'getRegisterView')->name('sign-up');
-            Route::post('sign-up', 'submitRegisterData');
+            Route::post('sign-up', 'submitRegisterData')->middleware('throttle:5,1,customer-web-register:');
             Route::get('check-verification', 'verificationCheckView')->name('check-verification');
-            Route::post('verify', 'verifyRegistration')->name('verify');
-            Route::post('ajax-verify', 'ajax_verify')->name('ajax_verify');
-            Route::post('resend-otp', 'resendOTPToCustomer')->name('resend_otp');
+            Route::post('verify', 'verifyRegistration')->middleware('throttle:10,1,customer-web-otp:')->name('verify');
+            Route::post('ajax-verify', 'ajax_verify')->middleware('throttle:10,1,customer-web-otp:')->name('ajax_verify');
+            Route::post('resend-otp', 'resendOTPToCustomer')->middleware('throttle:5,1,customer-web-otp-send:')->name('resend_otp');
         });
 
         Route::controller(SocialAuthController::class)->group(function () {
@@ -422,18 +422,18 @@ Route::group(['namespace' => 'Customer', 'prefix' => 'customer', 'as' => 'custom
             Route::get('login/{service}/callback', 'handleProviderCallback')->name('service-callback');
             Route::get('login/social/confirmation', 'socialLoginConfirmation')->name('social-login-confirmation');
             Route::post('login/social/confirmation/update', 'updateSocialLoginConfirmation')->name('social-login-confirmation.update');
-            Route::post('login/social/verify-account', 'verifyAccount')->name('login.social.verify-account');
+            Route::post('login/social/verify-account', 'verifyAccount')->middleware('throttle:10,1,customer-web-otp:')->name('login.social.verify-account');
         });
 
         Route::controller(ForgotPasswordController::class)->group(function () {
             Route::get('recover-password', 'reset_password')->name('recover-password');
             Route::post('forgot-password', 'resetPasswordRequest')->middleware('throttle:5,1,customer-recovery:')->name('forgot-password');
-            Route::post('verify-recover-password', 'verifyRecoverPassword')->name('verify-recover-password');
+            Route::post('verify-recover-password', 'verifyRecoverPassword')->middleware('throttle:10,1,customer-web-recovery-verify:')->name('verify-recover-password');
             Route::get('otp-verification', 'otp_verification')->name('otp-verification');
-            Route::post('otp-verification', 'otp_verification_submit');
+            Route::post('otp-verification', 'otp_verification_submit')->middleware('throttle:10,1,customer-web-recovery-verify:');
             Route::get('reset-password', 'resetPasswordView')->name('reset-password');
-            Route::post('reset-password', 'resetPasswordSubmit')->name('password-recovery');
-            Route::post('resend-otp-reset-password', 'resendPhoneOTPRequest')->name('resend-otp-reset-password');
+            Route::post('reset-password', 'resetPasswordSubmit')->middleware('throttle:5,1,customer-web-recovery-reset:')->name('password-recovery');
+            Route::post('resend-otp-reset-password', 'resendPhoneOTPRequest')->middleware('throttle:5,1,customer-recovery:')->name('resend-otp-reset-password');
         });
     });
 

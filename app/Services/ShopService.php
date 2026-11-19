@@ -79,15 +79,15 @@ class ShopService
             'address' => trim((string) $request->input('shop_address', '')),
             'contact' => $request->input('phone'),
             'image' => $request->hasFile('logo')
-                ? $this->upload(dir: 'shop/', format: 'webp', image: $request->file('logo'))
+                ? \App\Utils\ImageManager::uploadPublicRegistrationImage('shop/', $request->file('logo'))
                 : 'def.png',
             'image_storage_type' => $request->hasFile('logo') ? $storage : null,
             'banner' => $request->hasFile('banner')
-                ? $this->upload(dir: 'shop/banner/', format: 'webp', image: $request->file('banner'))
+                ? \App\Utils\ImageManager::uploadPublicRegistrationImage('shop/banner/', $request->file('banner'))
                 : 'def.png',
             'banner_storage_type' => $request->hasFile('banner') ? $storage : null,
             'bottom_banner' => $request->hasFile('bottom_banner')
-                ? $this->upload(dir: 'shop/banner/', format: 'webp', image: $request->file('bottom_banner'))
+                ? \App\Utils\ImageManager::uploadPublicRegistrationImage('shop/banner/', $request->file('bottom_banner'))
                 : null,
             'bottom_banner_storage_type' => $request->hasFile('bottom_banner') ? $storage : null,
             'tax_identification_number' => $request->input('tax_identification_number'),
