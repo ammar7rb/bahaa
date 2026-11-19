@@ -133,7 +133,7 @@ class VendorAccountAndInboxTest extends TestCase
         DB::table('vendor_inbox_reads')->insert(['seller_id' => 8, 'kind' => 'message', 'record_id' => 1]);
         $service = app(VendorInboxService::class);
         $snapshot = $service->snapshot($this->seller);
-        $this->assertSame(['orders' => 1, 'notifications' => 1, 'messages' => 1], $snapshot['counts']);
+        $this->assertSame(['orders' => 1, 'notifications' => 1, 'order_notifications' => 1, 'messages' => 1], $snapshot['counts']);
         $this->assertSame('***321', $snapshot['notifications'][0]['order_reference']);
         $this->assertStringNotContainsString('Admin message', json_encode($snapshot));
         $this->assertCount(1, $snapshot['threads']);
@@ -141,7 +141,7 @@ class VendorAccountAndInboxTest extends TestCase
         $this->assertStringNotContainsString('123321', json_encode($snapshot));
         $service->read($this->seller, 'order_alert', 'secret-order-token');
         $service->read($this->seller, 'message', '1');
-        $this->assertSame(['orders' => 1, 'notifications' => 0, 'messages' => 0], $service->snapshot($this->seller)['counts']);
+        $this->assertSame(['orders' => 1, 'notifications' => 0, 'order_notifications' => 0, 'messages' => 0], $service->snapshot($this->seller)['counts']);
         $this->assertSame('pending', DB::table('orders')->value('order_status'));
         $this->assertSame('unpaid', DB::table('seller_order_insurances')->value('payment_status'));
     }

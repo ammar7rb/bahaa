@@ -37,7 +37,31 @@
                     <td>
                         @if($deposit->status === 'pending' && $deposit->source === 'offline')
                             <div class="d-flex flex-wrap gap-2">
-                                <form method="post" action="{{ route('admin.vendors.balance-deposits.approve', $deposit->id) }}">@csrf<input class="form-control form-control-sm mb-1" name="payment_reference" placeholder="مرجع التحويل (اختياري)"><button class="btn btn-sm btn-success">تأكيد الإيداع</button></form>
+                                @php
+                                    $debtService = app(\App\Services\VendorDebtService::class);
+                                    $openCharges = $target !== 'رصيد التأمين' && $debtService->available()
+                                        ? collect($debtService->presentation((int) $deposit->seller_id)['charges'])->filter(fn ($c) => (float) $c['outstanding'] > 0)->values()
+                                        : collect();
+                                @endphp
+                                <form method="post" action="{{ route('admin.vendors.balance-deposits.approve', $deposit->id) }}" class="deposit-approve-form">@csrf
+                                    <input class="form-control form-control-sm mb-1" name="payment_reference" placeholder="مرجع التحويل (اختياري)">
+                                    @if($openCharges->isNotEmpty())
+                                        <div class="border rounded p-2 mb-1 small">
+                                            <div class="fw-semibold text-danger mb-1">على التاجر مديونيات بإجمالي {{ number_format($openCharges->sum(fn ($c) => (float) $c['outstanding']), 2) }} ج.م</div>
+                                            <select name="debt_mode" class="form-select form-select-sm mb-1" onchange="this.closest('form').querySelector('.debt-pick').classList.toggle('d-none', this.value !== 'selected')">
+                                                <option value="all">خصم كل المديونيات من الإيداع</option>
+                                                <option value="selected">خصم مديونيات محددة</option>
+                                                <option value="none">عدم خصم أي مديونية</option>
+                                            </select>
+                                            <div class="debt-pick d-none">
+                                                @foreach($openCharges as $charge)
+                                                    <label class="d-flex gap-1 align-items-center"><input type="checkbox" name="debt_charge_ids[]" value="{{ $charge['id'] }}"> <bdi>{{ $charge['reference'] }}</bdi> · {{ number_format((float) $charge['outstanding'], 2) }} ج.م</label>
+                                                @endforeach
+                                            </div>
+                                        </div>
+                                    @endif
+                                    <button class="btn btn-sm btn-success">تأكيد الإيداع</button>
+                                </form>
                                 <form method="post" action="{{ route('admin.vendors.balance-deposits.reject', $deposit->id) }}">@csrf<input class="form-control form-control-sm mb-1" name="review_note" required placeholder="سبب الرفض"><button class="btn btn-sm btn-outline-danger">رفض</button></form>
                             </div>
                         @elseif($deposit->status === 'paid')

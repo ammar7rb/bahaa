@@ -12,7 +12,8 @@ class SellerPayoutController extends Controller
 {
     public function index()
     {
-        return view('admin-views.vendor.payouts', ['withdrawals' => WithdrawRequest::whereNotNull('seller_id')->whereNull('delivery_man_id')->latest('id')->paginate(30)]);
+        // The payout workspace lives on the vendor withdrawal list and its detail page.
+        return redirect()->route('admin.vendors.withdraw_list');
     }
 
     public function review(Request $request, int $id, SellerWithdrawalService $service)

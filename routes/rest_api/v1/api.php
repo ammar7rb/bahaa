@@ -73,6 +73,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api_lang']], function () {
     Route::post('customer/wallet/withdrawals', [\App\Http\Controllers\Customer\WalletWithdrawalController::class, 'store'])->middleware(['auth:api', 'throttle:5,1']);
 
     Route::prefix('customer/account-deletion')->middleware('auth:api')->controller('\App\Http\Controllers\Customer\AccountDeletionController')->group(function () {
+        Route::post('confirm', 'confirm')->middleware('throttle:5,1,customer-deletion-confirm:');
         Route::post('begin', 'begin')->middleware('throttle:5,1,customer-deletion-password:');
         Route::post('reason', 'reason')->middleware('throttle:10,1,customer-deletion-reason:');
         Route::post('finish', 'finish')->middleware('throttle:5,1,customer-deletion-password:');
@@ -314,7 +315,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api_lang']], function () {
             Route::group(['prefix' => 'order'], function () {
                 Route::controller(OrderController::class)->group(function () {
                     Route::get('insurance-quote', 'insuranceQuote');
-                    Route::get('place', 'place_order');
+                    Route::match(['get', 'post'], 'place', 'place_order');
                     Route::get('offline-payment-method-list', 'offline_payment_method_list');
                     Route::post('place-by-offline-payment', 'placeOrderByOfflinePayment');
                 });

@@ -14,9 +14,17 @@ class MobileApplicationsSynchronizationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $workspace = rtrim((string) env('MOBILE_APPS_WORKSPACE', dirname(base_path(), 3).'\project'), '\\/');
-        $this->vendorApp = $workspace.'\vendor-app-main';
-        $this->customerApp = $workspace.'\user-app-main';
+        // The unified workspace keeps the apps beside the site (vendor-app, customer-app);
+        // older checkouts used vendor-app-main and user-app-main under E:\project.
+        $workspace = rtrim((string) env('MOBILE_APPS_WORKSPACE', dirname(base_path())), '\\/');
+        $pick = function (array $names) use ($workspace): string {
+            foreach ($names as $name) {
+                if (is_dir($workspace.DIRECTORY_SEPARATOR.$name)) return $workspace.DIRECTORY_SEPARATOR.$name;
+            }
+            return $workspace.DIRECTORY_SEPARATOR.$names[0];
+        };
+        $this->vendorApp = $pick(['vendor-app', 'vendor-app-main']);
+        $this->customerApp = $pick(['customer-app', 'user-app-main']);
 
         if (!is_dir($this->vendorApp) || !is_dir($this->customerApp)) {
             $this->markTestSkipped('Mobile application sources are not available in this environment.');
@@ -51,7 +59,8 @@ class MobileApplicationsSynchronizationTest extends TestCase
 
     private function assertVendorApplicationContract(): void
     {
-        $this->assertDartContains($this->vendorApp.'\lib', "sellerOrderInsuranceSuffix = '/insurance'");
+        // Seller order insurance was retired from the vendor app (vendor-app ad143b7, 2026-10-15).
+        $this->assertDartDoesNotContain($this->vendorApp.'\lib', "sellerOrderInsuranceSuffix = '/insurance'");
         $this->assertDartContains($this->vendorApp.'\lib', "'production_date'");
         $this->assertDartContains($this->vendorApp.'\lib', "'expiry_date'");
         $this->assertDartContains($this->vendorApp.'\lib', "policy_version_ids[");

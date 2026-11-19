@@ -31,7 +31,7 @@ class WithdrawRequest extends Model
         return $this->seller_id ? \App\Services\AdministrativeReferenceService::format('seller_payment', (int) $this->id) : (string) $this->id;
     }
 
-    protected $appends = ['transaction_number'];
+    protected $appends = ['transaction_number', 'has_payout_proof'];
 
 
     /**
@@ -63,9 +63,17 @@ class WithdrawRequest extends Model
     protected $casts = [
         'withdrawal_method_fields' => 'array',
         'approved' => 'integer',
-        'reviewed_at' => 'datetime', 'payout_due_at' => 'datetime',
+        'reviewed_at' => 'datetime', 'payout_due_at' => 'datetime', 'paid_at' => 'datetime',
         'request_method_type' => 'string',
     ];
+
+    /** The receipt path stays private; clients receive has_payout_proof and use the proof endpoint. */
+    protected $hidden = ['payout_proof'];
+
+    public function getHasPayoutProofAttribute(): bool
+    {
+        return filled($this->attributes['payout_proof'] ?? null);
+    }
 
     public function seller(): BelongsTo
     {

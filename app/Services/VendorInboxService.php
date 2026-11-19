@@ -106,6 +106,8 @@ class VendorInboxService
         return ['subscription' => ['publishing_requires_subscription' => app(VendorAdvertisingAccessService::class)->requiresSubscription((int) $seller->id)], 'counts' => [
             'orders' => $orders->count(),
             'notifications' => collect($general)->where('unread', true)->count(),
+            // Unread order alerts only; the app shows them behind their own button.
+            'order_notifications' => collect($general)->where('kind', 'order_alert')->where('unread', true)->count(),
             'messages' => collect($messages)->where('unread', true)->count(),
         ], 'notifications' => $general, 'messages' => $messages, 'threads' => $threads];
     }

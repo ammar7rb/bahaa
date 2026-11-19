@@ -174,7 +174,9 @@ class CustomerPurchaseEligibilityService
             'origin' => json_decode($operation->origin_snapshot ?? 'null', true),
             'stage' => $next['stage'],
             'next_action' => (($paymentApproved && $groupApproved) || in_array($next['action'], ['resubmit_payment_proof', 'contact_support'], true)) ? $next['action'] : null,
-            'package_request_sent' => Schema::hasColumn('notifications', 'customer_event_key') && DB::table('notifications')->where('customer_id', $order->customer_id)->where('customer_event_key', 'initial-order-'.$order->id.'-requirements')->exists(),
+            'package_request_sent' => $initial && Schema::hasColumn('notifications', 'customer_event_key')
+                && DB::table('notifications')->where('customer_id', $order->customer_id)
+                    ->where('customer_event_key', 'initial-order-'.$this->packageNoticeOrderId($order).'-requirements')->exists(),
             'eligible_at' => $order->customer_eligible_at, 'fulfillment_status' => $order->customer_fulfillment_status,
             'payment_review_status' => $order->payment_status === 'paid' ? ($order->customer_initial_payment_review_status ?: 'approved') : ($order->activation_status === 'offline_payment_rejected' ? 'rejected' : (in_array($order->payment_method,['cash_on_delivery','cash'],true) ? 'awaiting_collection' : 'pending')),
             'pending_reasons' => $reasons, 'message' => (!$order->customer_checkout_operation_id || !in_array($order->order_status,['pending','confirmed','processing'],true)) ? $statusLabel : $next['message'], 'customer' => $state];
@@ -256,7 +258,8 @@ class CustomerPurchaseEligibilityService
             $order = Order::lockForUpdate()->findOrFail($orderId);
             if ($order->payment_status === 'paid') {
                 if ($order->customer_initial_payment_review_status === 'pending') $this->reviewInitialConfirmedPayment($orderId, true, (int) auth('admin')->id());
-                $this->reevaluateCustomer($customerId); return;
+                $this->reevaluateCustomer($customerId);
+                $this->notifyAwaitingPackage($orderId); return;
             }
             if (in_array($order->order_status, ['canceled', 'failed', 'returned'], true)) $this->deny(['order_canceled']);
             $updates = ['payment_status' => 'paid', 'transaction_ref' => $reference];
@@ -268,6 +271,7 @@ class CustomerPurchaseEligibilityService
             ]);
             app(PostPurchaseInvoiceService::class)->createForPaidOrderGroup([$orderId]);
             $this->reevaluateCustomer($customerId);
+            $this->notifyAwaitingPackage($orderId);
         }, 3);
     }
 
@@ -316,6 +320,7 @@ class CustomerPurchaseEligibilityService
                 'customer_initial_payment_review_note' => $note, 'updated_at' => now(),
             ]);
             $this->reevaluateCustomer($customerId);
+            if ($approve) $this->notifyAwaitingPackage($orderId);
             if (!$approve) app(CustomerPaymentNotificationService::class)->notify($customerId, 'initial-order-'.$orderId.'-review-rejected',
                 'تعذرت الموافقة على طلبك #'.$orderId.'. '.$note.'. الدفع المسجل محفوظ؛ تواصل مع الدعم للمراجعة.');
         }, 3);
@@ -353,9 +358,36 @@ class CustomerPurchaseEligibilityService
             $this->reevaluateCustomer($customerId);
             $order = Order::lockForUpdate()->findOrFail($orderId);
             if (!$this->orderPayload($order)['can_request_package']) $this->deny(['package_request_unavailable']);
-            app(CustomerPaymentNotificationService::class)->notify($customerId, 'initial-order-'.$orderId.'-requirements',
-                'تمت مراجعة عملية الدفع لطلبك #'.$orderId.' واعتمادها. برجاء اختيار إحدى الباقات للاشتراك واستكمال طلبك. لو احتجت مساعدة، تواصل مع الدعم الفني من حسابك.');
+            $this->sendAwaitingPackageNotice($order);
         }, 3);
+    }
+
+    /**
+     * After administration approves a first-order payment (checkout-first guest or a new
+     * standard account) the customer is told automatically that the payment is accepted
+     * and the order waits for a package. The event key matches the manual admin action,
+     * so the customer receives it once.
+     */
+    private function notifyAwaitingPackage(int $orderId): void
+    {
+        $order = Order::find($orderId);
+        if (!$order || $order->is_guest || !$order->customer_checkout_operation_id) return;
+        if (!$this->orderPayload($order)['can_request_package']) return;
+        $this->sendAwaitingPackageNotice($order);
+    }
+
+    private function packageNoticeOrderId(Order $order): int
+    {
+        return (int) Order::where('customer_id', $order->customer_id)
+            ->where('customer_checkout_operation_id', $order->customer_checkout_operation_id)->min('id');
+    }
+
+    private function sendAwaitingPackageNotice(Order $order): void
+    {
+        $orderId = $this->packageNoticeOrderId($order);
+        app(CustomerPaymentNotificationService::class)->notify((int) $order->customer_id, 'initial-order-'.$orderId.'-requirements',
+            'تم قبول عملية الدفع لطلبك #'.$orderId.'، لكن الطلب معلق لحين الاشتراك في باقة. برجاء اختيار إحدى الباقات للاشتراك واستكمال طلبك؛ قيمة المشتريات مدفوعة بالفعل.',
+            'customer_package');
     }
 
     public function message(array $reasons): string

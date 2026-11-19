@@ -226,12 +226,16 @@ class CustomerPurchaseEligibilityTest extends TestCase
             $this->assertArrayHasKey('customer_eligibility',$exception->errors());
         }
         $this->service()->reviewInitialConfirmedPayment(1, true, 7);
+        $this->assertSame(0, DB::table('notifications')->count());
         $this->service()->reviewInitialConfirmedPayment(2, true, 7);
+        $this->assertSame(1, DB::table('notifications')->count());
+        $this->assertSame('initial-order-1-requirements', DB::table('notifications')->value('customer_event_key'));
         $this->assertTrue($this->service()->orderPayload(\App\Models\Order::find(1))['can_request_package']);
         DB::table('users')->where('id', 1)->update(['activation_status' => 'active']);
         $this->service()->reevaluateCustomer(1);
         $this->service()->requestPackageForOrder(1);
-        $this->service()->requestPackageForOrder(1);
+        $this->service()->requestPackageForOrder(2);
+        $this->assertTrue($this->service()->orderPayload(\App\Models\Order::find(2))['package_request_sent']);
         $this->assertSame(1, DB::table('notifications')->count());
         $this->assertStringContainsString('برجاء اختيار إحدى الباقات للاشتراك واستكمال طلبك', DB::table('notifications')->value('description'));
         $this->assertSame('paid', DB::table('orders')->where('id',1)->value('payment_status'));

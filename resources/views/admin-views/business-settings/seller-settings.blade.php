@@ -262,7 +262,7 @@
 
             <div class="card" id="seller-settlement-settings">
                 <div class="card-body d-flex flex-column gap-3 gap-sm-20">
-                    @php($settlementHoldDays = getWebConfig(name: 'seller_settlement_hold_days') ?? 45)
+                    @php($settlementHoldDays = getWebConfig(name: 'seller_settlement_hold_days') ?? 15)
                     @php($settlementWorkingDays = getWebConfig(name: 'seller_settlement_working_days'))
                     @php($settlementWorkingDays = is_string($settlementWorkingDays) ? json_decode($settlementWorkingDays, true) : $settlementWorkingDays)
                     @php($settlementWorkingDays = is_array($settlementWorkingDays) ? $settlementWorkingDays : [0, 1, 2, 3, 4])

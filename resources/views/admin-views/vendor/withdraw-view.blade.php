@@ -41,19 +41,93 @@
                             </div>
                             <div class="col-md-4">
                                 @if ($withdrawRequest->approved == 0)
-                                    <button type="button" class="btn btn-success" data-bs-toggle="modal"
-                                            data-bs-target="#exampleModal">{{translate('proceed')}}
-                                            <i class="fi fi-rr-angle-double-small-right"></i>
-                                    </button>
+                                    <div class="d-flex flex-wrap gap-2 justify-content-md-end">
+                                        @if(!$withdrawRequest->reviewed_at)
+                                            <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#withdrawApproveModal">اعتماد الطلب</button>
+                                        @endif
+                                        @if(($withdrawRequest->source_bucket ?: 'available') !== 'operating' || $withdrawRequest->reviewed_at)
+                                            <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#withdrawPayModal">تم التحويل</button>
+                                        @endif
+                                        <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#withdrawRejectModal">رفض الطلب</button>
+                                    </div>
+                                    @if($withdrawRequest->reviewed_at)
+                                        <p class="text-muted fs-12 mt-2 mb-0 text-md-end">تم الاعتماد {{ $withdrawRequest->reviewed_at }} · موعد أقصى للتحويل {{ $withdrawRequest->payout_due_at }}</p>
+                                    @endif
                                 @else
                                     <div class="text-center float-end">
                                         <label class="badge badge-{{$withdrawRequest?->approved == 1 ? 'success' : 'danger'}} text-bg-{{$withdrawRequest?->approved == 1 ? 'success' : 'danger'}}">
-                                            {{translate($withdrawRequest?->approved == 1 ? 'approved' : 'denied')}}
+                                            {{ $withdrawRequest?->approved == 1 ? 'تم التحويل' : 'مرفوض' }}
                                         </label>
+                                        @if($withdrawRequest->payout_reference)
+                                            <div class="fs-12 mt-1">مرجع التحويل: <bdi>{{ $withdrawRequest->payout_reference }}</bdi></div>
+                                        @endif
+                                        @if($withdrawRequest->has_payout_proof)
+                                            <a class="btn btn-sm btn-outline-primary mt-2" target="_blank" rel="noopener" href="{{ route('admin.vendors.withdraw_proof', $withdrawRequest->id) }}">عرض إثبات التحويل</a>
+                                        @endif
                                     </div>
+                                @endif
+                                @if($errors->any())
+                                    <div class="alert alert-danger mt-2 mb-0">{{ $errors->first() }}</div>
                                 @endif
                             </div>
                         </div>
+                    </div>
+                </div>
+            </div>
+            @php
+                $sellerId = (int) $withdrawRequest->seller_id;
+                $ledgerSummary = app(\App\Services\SellerLedgerService::class)->summary($sellerId);
+                $debtView = app(\App\Services\VendorDebtService::class)->presentation($sellerId);
+                $usd = fn ($v) => setCurrencySymbol(amount: usdToDefaultCurrency(amount: (float) ($v ?? 0)), currencyCode: getCurrencyCode(type: 'default'));
+                $debtKinds = ['cancellation_penalty' => 'رسوم إلغاء طلب بعد القبول', 'extra_ad' => 'مساحة إعلانية إضافية', 'administrative' => 'مديونية إدارية'];
+            @endphp
+            <div class="col-md-12 mb-3">
+                <div class="card">
+                    <div class="card-body text-start">
+                        <div class="d-flex align-items-center justify-content-between gap-2 border-bottom pb-2 mb-3">
+                            <h3 class="mb-0">إجمالي حساب التاجر ومستحقاته</h3>
+                            <i class="fi fi-rr-chart-pie fs-3"></i>
+                        </div>
+                        <div class="row g-3">
+                            @foreach([
+                                ['رصيد المبيعات المتاح للسحب', $ledgerSummary['available'] ?? 0],
+                                ['مبيعات معلقة لم تستحق بعد', $ledgerSummary['pending'] ?? 0],
+                                ['رصيد المدفوعات', $ledgerSummary['operating'] ?? 0],
+                                ['طلبات سحب قيد التنفيذ', $ledgerSummary['pending_withdraw'] ?? 0],
+                                ['إجمالي ما تم تحويله', $ledgerSummary['withdrawn'] ?? 0],
+                            ] as [$label, $value])
+                                <div class="col-sm-6 col-lg">
+                                    <div class="border rounded p-3 h-100">
+                                        <div class="text-muted fs-12">{{ $label }}</div>
+                                        <div class="h4 mb-0 mt-1">{{ $usd($value) }}</div>
+                                    </div>
+                                </div>
+                            @endforeach
+                            <div class="col-sm-6 col-lg">
+                                <div class="border border-danger rounded p-3 h-100">
+                                    <div class="text-danger fs-12">إجمالي المديونيات المستحقة</div>
+                                    <div class="h4 mb-0 mt-1 text-danger">{{ number_format((float) $debtView['outstanding_debt'], 2) }} ج.م</div>
+                                </div>
+                            </div>
+                        </div>
+                        @if(!empty($debtView['charges']))
+                            <div class="table-responsive mt-3">
+                                <table class="table table-sm align-middle mb-0">
+                                    <thead><tr><th>المرجع</th><th>النوع</th><th>القيمة</th><th>المتبقي</th><th>التاريخ</th></tr></thead>
+                                    <tbody>
+                                    @foreach($debtView['charges'] as $charge)
+                                        <tr>
+                                            <td><bdi>{{ $charge['reference'] }}</bdi></td>
+                                            <td>{{ $debtKinds[$charge['kind']] ?? $charge['kind'] }}</td>
+                                            <td>{{ number_format((float) $charge['amount'], 2) }}</td>
+                                            <td class="{{ (float) $charge['outstanding'] > 0 ? 'text-danger fw-semibold' : 'text-success' }}">{{ number_format((float) $charge['outstanding'], 2) }}</td>
+                                            <td class="fs-12">{{ $charge['assessed_at'] }}</td>
+                                        </tr>
+                                    @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -160,36 +234,49 @@
             </div>
 
 
-            <div class="modal fade" id="exampleModal" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel" aria-hidden="true">
-                <div class="modal-dialog" role="document">
-                    <div class="modal-content">
-                        <div class="modal-header">
-                            <h3 class="modal-title" id="exampleModalLabel">{{translate('withdraw_request_process')}}</h3>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            @foreach([
+                'withdrawApproveModal' => ['approve', 'اعتماد طلب السحب', 'سيصل للتاجر إشعار بأن الطلب معتمد وجارٍ التحويل.'],
+                'withdrawPayModal' => ['pay', 'تسجيل التحويل', 'سيتم خصم المبلغ نهائيًا وإبلاغ التاجر بإتمام التحويل. المرجع وصورة التحويل اختياريان.'],
+                'withdrawRejectModal' => ['reject', 'رفض طلب السحب', 'سيعود المبلغ كاملًا إلى رصيد التاجر ويصله إشعار بالرفض والسبب.'],
+            ] as $modalId => [$decision, $modalTitle, $modalHint])
+                <div class="modal fade" id="{{ $modalId }}" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h3 class="modal-title">{{ $modalTitle }}</h3>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <form action="{{ route('admin.vendors.withdraw_status', [$withdrawRequest['id']]) }}" method="POST" enctype="multipart/form-data">
+                                @csrf
+                                <input type="hidden" name="decision" value="{{ $decision }}">
+                                <div class="modal-body">
+                                    <p class="text-muted">{{ $modalHint }}</p>
+                                    <p class="fw-semibold">المبلغ: {{ setCurrencySymbol(amount: usdToDefaultCurrency(amount: $withdrawRequest->amount), currencyCode: getCurrencyCode(type: 'default')) }}</p>
+                                    @if($decision === 'pay')
+                                        <div class="form-group mb-3">
+                                            @php($referenceRequired = ($withdrawRequest->source_bucket ?: 'available') === 'operating')
+                                            <label class="form-label">مرجع التحويل {{ $referenceRequired ? '(مطلوب لاسترداد رصيد المدفوعات)' : '(اختياري)' }}</label>
+                                            <input type="text" name="reference" maxlength="191" class="form-control" @required($referenceRequired)>
+                                        </div>
+                                        <div class="form-group mb-3">
+                                            <label class="form-label">صورة إثبات التحويل (اختياري)</label>
+                                            <input type="file" name="payout_proof" accept="image/jpeg,image/png,image/webp,application/pdf" class="form-control">
+                                        </div>
+                                    @endif
+                                    <div class="form-group">
+                                        <label class="form-label">{{ $decision === 'reject' ? 'سبب الرفض (مطلوب)' : 'ملاحظة (اختياري)' }}</label>
+                                        <textarea class="form-control" name="note" maxlength="1000" @if($decision === 'reject') required @endif></textarea>
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ translate('close') }}</button>
+                                    <button type="submit" class="btn {{ $decision === 'reject' ? 'btn-danger' : 'btn-primary' }}">تأكيد</button>
+                                </div>
+                            </form>
                         </div>
-                        <form action="{{route('admin.vendors.withdraw_status',[$withdrawRequest['id']])}}" method="POST">
-                            @csrf
-                            <div class="modal-body">
-                                <div class="form-group">
-                                    <label for="recipient-name" class="col-form-label">{{translate('request')}}:</label>
-                                    <select name="approved" class="custom-select" id="inputGroupSelect02">
-                                        <option value="1">{{translate('approve')}}</option>
-                                        <option value="2">{{translate('deny')}}</option>
-                                    </select>
-                                </div>
-                                <div class="form-group">
-                                    <label for="message-text" class="col-form-label">{{translate('note_about_transaction_or_request')}}:</label>
-                                    <textarea class="form-control" name="note" id="message-text"></textarea>
-                                </div>
-                            </div>
-                            <div class="modal-footer">
-                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{translate('close')}}</button>
-                                <button type="submit" class="btn btn-primary">{{translate('submit')}}</button>
-                            </div>
-                        </form>
                     </div>
                 </div>
-            </div>
+            @endforeach
         </div>
     </div>
 @endsection

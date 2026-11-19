@@ -107,7 +107,7 @@ class VendorSettingsController extends BaseController
         }
         $this->businessSettingRepo->updateOrInsert(
             type: 'seller_settlement_hold_days',
-            value: $request->integer('seller_settlement_hold_days', 45)
+            value: $request->integer('seller_settlement_hold_days', 15)
         );
         $this->businessSettingRepo->updateOrInsert(
             type: 'seller_settlement_working_days',

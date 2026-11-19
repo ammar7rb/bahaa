@@ -439,7 +439,7 @@ class SellerSettlementService
     public function holdDays(): int
     {
         $value = getWebConfig(name: 'seller_settlement_hold_days');
-        return max(0, min(45, is_numeric($value) ? (int) $value : 45));
+        return max(0, min(45, is_numeric($value) ? (int) $value : 15));
     }
 
     public function workingDays(): array

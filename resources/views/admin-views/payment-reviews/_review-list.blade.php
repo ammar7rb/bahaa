@@ -16,7 +16,10 @@
                         <td>{{ $loop->iteration + (($reviews->currentPage() - 1) * $reviews->perPage()) }}</td>
                         <td>{{ translate($review['audience']) }}
                             @if($review['customer_state']['is_urgent_order'] ?? false)
-                                <div class="badge badge-soft-warning mt-1">حساب استعجالي</div>
+                                <div class="badge badge-soft-warning mt-1">{{ ($review['customer_state']['customer']['onboarding_journey'] ?? null) === 'checkout_first' ? 'حساب زائر — سجّل عند الدفع' : 'حساب جديد — أول طلب' }}</div>
+                            @endif
+                            @if(!empty($review['customer_state']['customer']) && !($review['customer_state']['customer']['subscription']['active'] ?? false))
+                                <div class="badge badge-soft-danger mt-1">غير مشترك في باقة</div>
                             @endif
                         </td>
                         <td><div class="fw-semibold">{{ trim(($review['actor']?->f_name ?? '') . ' ' . ($review['actor']?->l_name ?? '')) ?: '—' }}</div><small>{{ $review['actor']?->email }}</small><br><small>{{ $review['actor']?->phone }}</small></td>

@@ -176,16 +176,22 @@ class VendorDebtService
     }
 
     /** Called only by the confirmed deposit processor, inside its transaction, before marking paid. */
-    public function allocateDeposit(SellerBalanceDeposit $deposit): array
+    /**
+     * @param array<int>|null $chargeIds null recovers every open debt (oldest first);
+     *        [] recovers nothing; a list recovers only those charges, oldest first.
+     */
+    public function allocateDeposit(SellerBalanceDeposit $deposit, ?array $chargeIds = null): array
     {
         if (!$this->available()) return $this->preview($deposit->seller_id, $deposit->amount);
-        return DB::transaction(function () use ($deposit) {
+        $chargeIds = $chargeIds === null ? null : array_values(array_unique(array_map('intval', $chargeIds)));
+        return DB::transaction(function () use ($deposit, $chargeIds) {
             $this->ledger->lockSellerFinancialState($deposit->seller_id);
             $deposit = SellerBalanceDeposit::lockForUpdate()->findOrFail($deposit->id);
             if ($receipt = DB::table('vendor_deposit_allocations')->where('deposit_id', $deposit->id)->first()) return (array) $receipt;
             if ($deposit->status !== 'pending' || data_get($deposit->metadata, 'wallet_target', 'operating') !== 'operating') throw new DomainException('الإيداع غير مؤهل لتوزيع الدين.');
             $gross = $this->amount($deposit->amount); $remaining = $gross;
-            $charges = DB::table('vendor_debt_charges')->where('seller_id', $deposit->seller_id)->where('outstanding', '>', 0)
+            $charges = $chargeIds === [] ? collect() : DB::table('vendor_debt_charges')->where('seller_id', $deposit->seller_id)->where('outstanding', '>', 0)
+                ->when($chargeIds !== null, fn ($q) => $q->whereIn('id', $chargeIds))
                 ->orderBy('assessed_at')->orderBy('id')->lockForUpdate()->get();
             if ($charges->isNotEmpty() && strtoupper($deposit->currency_code) !== 'EGP') throw new DomainException('يلزم تأكيد قيمة الإيداع بالجنيه قبل سداد الدين.');
             foreach ($charges as $charge) {

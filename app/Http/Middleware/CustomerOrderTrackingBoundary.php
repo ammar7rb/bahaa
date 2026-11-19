@@ -1,7 +1,9 @@
 <?php
 namespace App\Http\Middleware;
 
+use App\Models\GuestUser;
 use App\Models\Order;
+use Illuminate\Support\Facades\Schema;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,7 +18,8 @@ class CustomerOrderTrackingBoundary
         $customer = auth('api')->user() ?? auth('customer')->user();
         $owner = $customer && !$order->is_guest && (int)$order->customer_id === (int)$customer->id;
         if ($order->is_guest && $request->filled('guest_id') && (string)$order->customer_id !== '0') {
-            $owner = hash_equals((string)$order->customer_id,(string)$request->input('guest_id'));
+            $owner = hash_equals((string)$order->customer_id,(string)$request->input('guest_id'))
+                && $this->guestTokenMatches((int)$order->customer_id, (string)$request->input('guest_token'));
         }
         $method = $request->route()?->getActionMethod();
         $phone = preg_replace('/\D/', '', (string)$request->input('phone_number'));
@@ -50,6 +53,18 @@ class CustomerOrderTrackingBoundary
         if ($response instanceof JsonResponse) $response->setData($this->sanitize($response->getData(true)));
         return $response;
     }
+    /**
+     * Guests issued a token by get-guest-id must present it. Guests created
+     * before tokens existed have no hash and keep the guest_id-only check.
+     */
+    private function guestTokenMatches(int $guestId, string $token): bool
+    {
+        if (!Schema::hasColumn('guest_users', 'access_token_hash')) return true;
+        $hash = GuestUser::whereKey($guestId)->value('access_token_hash');
+        if ($hash === null || $hash === '') return true;
+        return $token !== '' && hash_equals((string)$hash, hash('sha256', $token));
+    }
+
     private function sanitize(mixed $value): mixed
     {
         if (!is_array($value)) return $value;

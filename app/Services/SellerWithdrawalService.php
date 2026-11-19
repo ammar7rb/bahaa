@@ -73,10 +73,15 @@ class SellerWithdrawalService
         });
     }
 
-    public function finish(int $id, int $status, ?int $sellerId = null, ?string $note = null, ?string $payoutReference = null): WithdrawRequest
+    /**
+     * Status 1 without $payNow records the administrative approval only. Status 1 with
+     * $payNow (or on an already approved request) records the transfer: the reference
+     * and the receipt image are both optional, and administration decides when to pay.
+     */
+    public function finish(int $id, int $status, ?int $sellerId = null, ?string $note = null, ?string $payoutReference = null, bool $payNow = false, ?string $payoutProof = null): WithdrawRequest
     {
         if (!in_array($status, [1, 2, 3], true)) throw new DomainException('invalid_withdraw_request');
-        return DB::transaction(function () use ($id, $status, $sellerId, $note, $payoutReference) {
+        return DB::transaction(function () use ($id, $status, $sellerId, $note, $payoutReference, $payNow, $payoutProof) {
             // Seller lock is always acquired before the request lock, as in submit.
             $identity = WithdrawRequest::whereKey($id)->whereNull('delivery_man_id')->when($sellerId !== null, fn ($q) => $q->where('seller_id', $sellerId))->firstOrFail();
             $this->ledger->lockSellerFinancialState((int) $identity->seller_id);
@@ -85,16 +90,25 @@ class SellerWithdrawalService
             if ($withdrawal->approved !== 0) throw new DomainException('withdrawal_already_processed');
             $source = $withdrawal->source_bucket ?: SellerLedgerService::AVAILABLE;
             if (!in_array($source, [SellerLedgerService::AVAILABLE, SellerLedgerService::OPERATING], true)) throw new DomainException('invalid_withdraw_request');
+            $payoutReference = trim((string) $payoutReference) ?: null;
             if ($status === 1 && Schema::hasColumn('withdraw_requests', 'payout_due_at')) {
-                if (!$withdrawal->reviewed_at) {
+                if (!$withdrawal->reviewed_at && !$payNow) {
                     $withdrawal->update(['reviewed_at' => now(), 'reviewed_by_admin_id' => auth('admin')->id(), 'payout_due_at' => now()->addDays($this->payoutDays($source)), 'transaction_note' => $note]);
-                    $this->notify($withdrawal, 'تم اعتماد طلب صرف الأموال. موعد الصرف '.$withdrawal->payout_due_at->format('Y-m-d').'. ستتواصل الإدارة لتنسيق وسيلة الصرف.');
+                    $this->notify($withdrawal, 'تم اعتماد طلب صرف الأموال، وجارٍ تحويل المبلغ. يصلك التحويل في موعد أقصاه '.$withdrawal->payout_due_at->format('Y-m-d').'.');
                     return $withdrawal->refresh();
                 }
-                if (!$withdrawal->payout_due_at || $withdrawal->payout_due_at->isFuture()) throw new DomainException('موعد صرف أموال التاجر لم يحِن بعد.');
-                if (!trim((string) $payoutReference)) throw new DomainException('سجل الصرف الفعلي ومرجع التحويل من قسم العمليات.');
-                if (WithdrawRequest::where('payout_reference', trim($payoutReference))->whereKeyNot($id)->exists()) throw new DomainException('مرجع الصرف مسجل بالفعل.');
-                $withdrawal->payout_reference = trim($payoutReference);
+                if ($source === SellerLedgerService::OPERATING) {
+                    // Operating refunds keep their mandatory waiting period and transfer reference.
+                    if (!$withdrawal->reviewed_at || !$withdrawal->payout_due_at || $withdrawal->payout_due_at->isFuture()) throw new DomainException('موعد صرف أموال التاجر لم يحِن بعد.');
+                    if (!$payoutReference) throw new DomainException('سجل الصرف الفعلي ومرجع التحويل من قسم العمليات.');
+                } elseif (!$withdrawal->reviewed_at) {
+                    $withdrawal->forceFill(['reviewed_at' => now(), 'reviewed_by_admin_id' => auth('admin')->id(), 'payout_due_at' => now()]);
+                }
+                if ($payoutReference && WithdrawRequest::where('payout_reference', $payoutReference)->whereKeyNot($id)->exists()) throw new DomainException('مرجع الصرف مسجل بالفعل.');
+                $withdrawal->payout_reference = $payoutReference;
+                if (Schema::hasColumn('withdraw_requests', 'payout_proof')) {
+                    $withdrawal->forceFill(['payout_proof' => $payoutProof, 'paid_at' => now()]);
+                }
             }
             $amount = (float) $withdrawal->amount;
             $this->ledger->assertSufficient((int) $withdrawal->seller_id, SellerLedgerService::PENDING_WITHDRAW, $amount);
@@ -106,7 +120,10 @@ class SellerWithdrawalService
             $withdrawal->update(['approved' => $status, 'transaction_note' => $note]);
             if (Schema::hasColumn('withdraw_requests', 'payout_due_at')) {
                 $withdrawal->update(['processed_by_admin_id' => auth('admin')->id()]);
-                $this->notify($withdrawal, $status === 1 ? 'تم تسجيل صرف الأموال. مرجع العملية '.$payoutReference : 'تم رفض أو إغلاق طلب صرف الأموال وإعادة المبلغ كاملًا إلى رصيده الأصلي. '.$note);
+                $amountText = number_format($amount, 2);
+                $this->notify($withdrawal, $status === 1
+                    ? 'تم تحويل '.$amountText.' من رصيد مبيعاتك بنجاح.'.($payoutReference ? ' مرجع العملية '.$payoutReference.'.' : '').($payoutProof ? ' يمكنك عرض إثبات التحويل من تفاصيل الطلب.' : '')
+                    : 'تم رفض طلب سحب '.$amountText.'، وأُعيد المبلغ كاملًا إلى رصيدك.'.($note ? ' السبب: '.$note : ''));
             }
             if (in_array($status, [1, 2], true)) {
                 DB::afterCommit(function () use ($withdrawal, $status) {

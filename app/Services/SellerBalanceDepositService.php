@@ -93,9 +93,10 @@ class SellerBalanceDepositService
         return $deposit->fresh();
     }
 
-    public function markPaid(SellerBalanceDeposit $deposit, array $paymentData = [], ?int $adminId = null, ?string $note = null): SellerBalanceDeposit
+    /** @param array<int>|null $debtChargeIds see VendorDebtService::allocateDeposit(); null recovers all debts. */
+    public function markPaid(SellerBalanceDeposit $deposit, array $paymentData = [], ?int $adminId = null, ?string $note = null, ?array $debtChargeIds = null): SellerBalanceDeposit
     {
-        return DB::transaction(function () use ($deposit, $paymentData, $adminId, $note) {
+        return DB::transaction(function () use ($deposit, $paymentData, $adminId, $note, $debtChargeIds) {
             $this->ledger->lockSellerFinancialState((int) $deposit->seller_id);
             $deposit = SellerBalanceDeposit::query()->lockForUpdate()->findOrFail($deposit->id);
             if ($deposit->status === SellerBalanceDeposit::STATUS_PAID) {
@@ -115,7 +116,7 @@ class SellerBalanceDepositService
                 : 'operating_deposit';
             $debtAllocation = null;
             if ($bucket === SellerLedgerService::OPERATING && app(VendorDebtService::class)->available()) {
-                $debtAllocation = app(VendorDebtService::class)->allocateDeposit($deposit);
+                $debtAllocation = app(VendorDebtService::class)->allocateDeposit($deposit, $debtChargeIds);
             } else {
             $this->ledger->post(
                 sellerId: (int) $deposit->seller_id,
@@ -145,7 +146,9 @@ class SellerBalanceDepositService
             if (\Illuminate\Support\Facades\Schema::hasColumn('notifications', 'customer_event_key')) {
                 $balance = $this->ledger->summary((int) $deposit->seller_id)[$bucket] ?? 0;
                 $formatted = number_format(\App\Utils\Convert::default($balance), 2).' '.getCurrencyCode(type: 'default');
-                $allocationMessage = $debtAllocation ? 'تم تأكيد الإيداع: إجمالي '.number_format((float)$debtAllocation['gross_amount'],2).'، سداد دين '.number_format((float)$debtAllocation['debt_recovered'],2).'، وصافي مدفوعات '.number_format((float)$debtAllocation['net_wallet_credit'],2).' ج.م. ' : 'تمت إضافة الرصيد بنجاح. ';
+                $allocationMessage = $debtAllocation && (float) $debtAllocation['debt_recovered'] > 0
+                    ? 'تم قبول طلب إيداعك للمحفظة بمبلغ '.number_format((float)$debtAllocation['gross_amount'],2).' ج.م، وتم خصم '.number_format((float)$debtAllocation['debt_recovered'],2).' ج.م كمديونية مسجلة على حسابك، وأُضيف '.number_format((float)$debtAllocation['net_wallet_credit'],2).' ج.م إلى رصيد المدفوعات. '
+                    : 'تم قبول طلب إيداعك للمحفظة وإضافة الرصيد بنجاح. ';
                 $this->notifyDeposit($deposit, 'approve', $allocationMessage.'رصيدك الحالي: '.$formatted);
             }
             return $deposit->fresh();

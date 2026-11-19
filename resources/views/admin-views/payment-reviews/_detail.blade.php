@@ -52,6 +52,24 @@
             <form method="post" action="{{ $extra ? route('admin.vendors.extra-ads.approve',$review['id']) : route('admin.payment-reviews.approve',[$review['type'],$review['id']]) }}" data-pr-decision>
                 @csrf
                 @if($review['type'] !== 'customer_balance_deposit')<label for="{{ $detailId }}-reference">{{ __('payments.transfer_reference') }}</label><input id="{{ $detailId }}-reference" name="payment_reference" maxlength="191" class="form-control" @required($extra)>@endif
+                @if($review['type'] === 'vendor_balance_deposit' && $review['actor'] && app(\App\Services\VendorDebtService::class)->available())
+                    @php($openCharges = collect(app(\App\Services\VendorDebtService::class)->presentation((int) $review['actor']->id)['charges'])->filter(fn ($c) => (float) $c['outstanding'] > 0)->values())
+                    @if($openCharges->isNotEmpty())
+                        <div dir="rtl">
+                            <label for="{{ $detailId }}-debt">خصم المديونيات من هذا الإيداع</label>
+                            <select id="{{ $detailId }}-debt" name="debt_mode" class="form-control" onchange="this.closest('form').querySelector('.debt-pick').hidden = this.value !== 'selected'">
+                                <option value="all">خصم كل المديونيات ({{ number_format($openCharges->sum(fn ($c) => (float) $c['outstanding']), 2) }} ج.م)</option>
+                                <option value="selected">خصم مديونيات محددة</option>
+                                <option value="none">عدم خصم أي مديونية</option>
+                            </select>
+                            <div class="debt-pick" hidden>
+                                @foreach($openCharges as $charge)
+                                    <label class="d-block"><input type="checkbox" name="debt_charge_ids[]" value="{{ $charge['id'] }}"> <bdi>{{ $charge['reference'] }}</bdi> · {{ number_format((float) $charge['outstanding'], 2) }} ج.م</label>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+                @endif
                 <label for="{{ $detailId }}-note">{{ __('payments.note') }}</label><textarea id="{{ $detailId }}-note" name="review_note" maxlength="1000" class="form-control" rows="2"></textarea>
                 <button class="btn btn--primary" data-loading-label="{{ __('payments.loading') }}">{{ __('payments.'.($review['kind'] === 'balance_deposit' ? 'approve_deposit' : 'approve')) }}</button>
             </form>

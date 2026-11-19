@@ -37,13 +37,30 @@ class SellerBalanceDepositController extends Controller
     public function approve(Request $request, int|string $id): RedirectResponse
     {
         $request->validate(['payment_reference' => 'nullable|string|max:191', 'review_note' => 'nullable|string|max:1000']);
+        $debtChargeIds = self::debtChoice($request);
         $deposit = SellerBalanceDeposit::query()->where('source', SellerBalanceDeposit::SOURCE_OFFLINE)->where('status', SellerBalanceDeposit::STATUS_PENDING)->find($id);
         if (!$deposit) { ToastMagic::error(translate('seller_balance_deposit_review_not_found')); return back(); }
         try {
-            $this->depositService->markPaid($deposit, ['payment_method' => 'offline_payment', 'transaction_id' => $request->get('payment_reference') ?: 'seller-balance-offline-'.$deposit->id, 'payment_amount' => $deposit->amount, 'currency_code' => $deposit->currency_code], auth('admin')->id(), $request->get('review_note'));
+            $this->depositService->markPaid($deposit, ['payment_method' => 'offline_payment', 'transaction_id' => $request->get('payment_reference') ?: 'seller-balance-offline-'.$deposit->id, 'payment_amount' => $deposit->amount, 'currency_code' => $deposit->currency_code], auth('admin')->id(), $request->get('review_note'), $debtChargeIds);
             ToastMagic::success(translate('seller_balance_deposit_approved'));
         } catch (DomainException $exception) { ToastMagic::error(translate($exception->getMessage())); }
         return back();
+    }
+
+    /**
+     * Administration's choice of which recorded debts a deposit settles:
+     * all (default, oldest first), none, or the selected charges only.
+     *
+     * @return array<int>|null
+     */
+    public static function debtChoice(Request $request): ?array
+    {
+        $request->validate(['debt_mode' => 'nullable|in:all,none,selected', 'debt_charge_ids' => 'nullable|array|max:200', 'debt_charge_ids.*' => 'integer|min:1']);
+        return match ($request->input('debt_mode', 'all')) {
+            'none' => [],
+            'selected' => array_map('intval', (array) $request->input('debt_charge_ids', [])),
+            default => null,
+        };
     }
 
     public function reject(Request $request, int|string $id): RedirectResponse

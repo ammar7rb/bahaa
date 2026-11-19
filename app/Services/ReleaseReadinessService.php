@@ -111,8 +111,12 @@ class ReleaseReadinessService
     private function inspectMobileSources(string $workspace): array
     {
         $checks = [];
-        foreach (['vendor' => 'Vendor app', 'customer' => 'user-app'] as $key => $folder) {
-            $root = rtrim($workspace, '\\/') . DIRECTORY_SEPARATOR . $folder;
+        // Folder names used by the original local checkouts and by the unified workspace.
+        $folders = ['vendor' => ['Vendor app', 'vendor-app', 'vendor-app-main'], 'customer' => ['user-app', 'customer-app', 'user-app-main']];
+        foreach ($folders as $key => $names) {
+            $base = rtrim($workspace, '\\/') . DIRECTORY_SEPARATOR;
+            $folder = collect($names)->first(fn (string $name) => is_dir($base . $name)) ?? $names[0];
+            $root = $base . $folder;
             $constants = $root . DIRECTORY_SEPARATOR . 'lib' . DIRECTORY_SEPARATOR . 'utill' . DIRECTORY_SEPARATOR . 'app_constants.dart';
             $test = $root . DIRECTORY_SEPARATOR . 'test' . DIRECTORY_SEPARATOR . 'widget_test.dart';
             $en = $root . DIRECTORY_SEPARATOR . 'assets' . DIRECTORY_SEPARATOR . 'language' . DIRECTORY_SEPARATOR . 'en.json';

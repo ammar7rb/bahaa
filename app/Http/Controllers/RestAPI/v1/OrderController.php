@@ -242,6 +242,10 @@ class OrderController extends Controller
 
     public function place_order(Request $request): JsonResponse
     {
+        if (Helpers::getCustomerInformation($request) === 'offline') {
+            return $this->validateCustomerPurchaseLimitForApiOrder($request, 'offline', []);
+        }
+
         // Orders are prepaid only. Keep the legacy endpoint from being used by
         // an old client or a manually crafted request.
         return response()->json([
@@ -367,6 +371,10 @@ class OrderController extends Controller
     public function placeOrderByOfflinePayment(Request $request): JsonResponse
     {
         $user = Helpers::getCustomerInformation($request);
+        if ($user === 'offline') {
+            return $this->validateCustomerPurchaseLimitForApiOrder($request, $user, [], true);
+        }
+
         $newCustomerRegister = null;
         $cartGroupIds = CartManager::get_cart_group_ids(request: $request, type: 'checked');
         $carts = Cart::whereHas('product', function ($query) {

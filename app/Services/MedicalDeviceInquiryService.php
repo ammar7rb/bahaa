@@ -11,7 +11,7 @@ class MedicalDeviceInquiryService
 {
     public function submit(int $deviceId, int $customerId, ?string $note = null): MedicalDeviceInquiry
     {
-        return DB::transaction(function () use ($deviceId, $customerId) {
+        return DB::transaction(function () use ($deviceId, $customerId, $note) {
             // Serialize requests for this device, including concurrent taps in different tabs.
             $device = CompanyMedicalDevice::where('is_published', true)->lockForUpdate()->findOrFail($deviceId);
             $existing = MedicalDeviceInquiry::where('customer_id', $customerId)->where('device_id', $deviceId)->first();

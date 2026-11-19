@@ -330,7 +330,11 @@ class CustomerPackageWalletPolicyTest extends TestCase
         $start=strpos($source,"@section('content')")+strlen("@section('content')");$end=strrpos($source,'@endsection');
         $render=fn($rows)=>\Illuminate\Support\Facades\Blade::render(substr($source,$start,$end-$start),['reviews'=>new \Illuminate\Pagination\LengthAwarePaginator($rows,count($rows),20)]);
         $html=$render([$row]);
-        $this->assertStringContainsString('حساب استعجالي',$html);
+        $this->assertStringContainsString('حساب جديد — أول طلب',$html);
+        $this->assertStringContainsString('غير مشترك في باقة',$html);
+        $checkoutFirstRow = $row;
+        $checkoutFirstRow['customer_state']['customer']['onboarding_journey'] = 'checkout_first';
+        $this->assertStringContainsString('حساب زائر — سجّل عند الدفع',$render([$checkoutFirstRow]));
         $this->assertStringContainsString(route('admin.payment-reviews.request-package',501),$html);
         $pendingRow=$row;
         $row['id']=502;$row['reference']='QA-502';$row['customer_state']['package_request_sent']=true;

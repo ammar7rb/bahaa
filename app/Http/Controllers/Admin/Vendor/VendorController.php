@@ -881,12 +881,40 @@ class VendorController extends BaseController
 
     public function withdrawStatus(Request $request, $id): RedirectResponse
     {
-        $input = $request->validate(['approved' => 'required|integer|in:1,2', 'note' => 'nullable|string|max:1000']);
+        // decision: approve (record approval), pay (record the transfer), reject.
+        // The legacy "approved" field (1/2) is still accepted from older forms.
+        $request->merge(['decision' => $request->input('decision') ?? match ((string) $request->input('approved')) { '1' => 'approve', '2' => 'reject', default => null }]);
+        $input = $request->validate([
+            'decision' => 'required|in:approve,pay,reject',
+            'note' => 'nullable|string|max:1000|required_if:decision,reject',
+            'reference' => 'nullable|string|max:191',
+            'payout_proof' => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|extensions:jpg,jpeg,png,webp,pdf|max:5120',
+        ]);
+        $proof = null;
         try {
-            $withdraw = app(\App\Services\SellerWithdrawalService::class)->finish((int) $id, (int) $input['approved'], note: $input['note'] ?? null);
+            if ($input['decision'] === 'pay' && $request->hasFile('payout_proof')) {
+                $proof = $request->file('payout_proof')->store('withdrawal-proofs', 'local');
+                if (!$proof) {
+                    return back()->withErrors(['payout_proof' => translate('upload_failed')]);
+                }
+            }
+            app(\App\Services\SellerWithdrawalService::class)->finish((int) $id, $input['decision'] === 'reject' ? 2 : 1,
+                note: $input['note'] ?? null, payoutReference: $input['reference'] ?? null,
+                payNow: $input['decision'] === 'pay', payoutProof: $proof);
             ToastMagic::success(translate('withdraw_request_updated'));
-        } catch (\DomainException | \InvalidArgumentException $exception) { return back()->withErrors(['approved' => translate($exception->getMessage())]); }
-        return redirect()->route('admin.vendors.withdraw_list');
+        } catch (\DomainException | \InvalidArgumentException $exception) {
+            if ($proof) Storage::disk('local')->delete($proof);
+            return back()->withErrors(['approved' => translate($exception->getMessage())]);
+        }
+        return back();
+    }
+
+    public function withdrawProof(int $id)
+    {
+        $row = \App\Models\WithdrawRequest::whereNull('delivery_man_id')->findOrFail($id);
+        $path = $row->getRawOriginal('payout_proof');
+        abort_unless($path && Storage::disk('local')->exists($path), 404);
+        return Storage::disk('local')->response($path, headers: ['Cache-Control' => 'private, no-store']);
     }
 
 

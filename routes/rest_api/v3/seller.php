@@ -99,6 +99,7 @@ Route::group(['namespace' => 'RestAPI\v3\seller', 'prefix' => 'v3/seller', 'midd
             Route::post('withdrawal-methods', 'saveMethod');
             Route::post('withdrawal-methods/{method}/disable', 'disableMethod');
             Route::post('balance/withdraw', 'withdraw');
+            Route::get('balance/withdrawals/{withdrawal}/proof', 'withdrawalProof')->whereNumber('withdrawal');
             Route::get('balance/operating-refunds', 'operatingRefunds');
             Route::post('balance/operating-refunds', 'operatingRefund')->middleware('throttle:6,1');
         });

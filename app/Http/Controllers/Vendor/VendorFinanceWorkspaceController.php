@@ -138,6 +138,14 @@ class VendorFinanceWorkspaceController extends Controller
         return $request->is('api/*') ? response()->json(['request' => $result]) : back()->with('success', translate('withdraw_request_has_been_sent'));
     }
 
+    public function withdrawalProof(Request $request, int $withdrawal)
+    {
+        $row = WithdrawRequest::where('seller_id', $this->seller($request)->id)->whereNull('delivery_man_id')->findOrFail($withdrawal);
+        $path = $row->getRawOriginal('payout_proof');
+        abort_unless($path && \Illuminate\Support\Facades\Storage::disk('local')->exists($path), 404);
+        return \Illuminate\Support\Facades\Storage::disk('local')->response($path, headers: ['Cache-Control' => 'private, no-store']);
+    }
+
     public function operatingRefunds(Request $request)
     {
         $seller = $this->seller($request);
