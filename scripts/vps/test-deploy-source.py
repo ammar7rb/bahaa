@@ -38,4 +38,25 @@ class DeployTests(unittest.TestCase):
   d=self.work/'database/migrations';d.mkdir(parents=True);(d/'new.php').write_text('<?php');target=self.commit('migration')
   with self.assertRaisesRegex(RuntimeError,'Migrations require'):deploy.deploy(target)
   self.assertEqual([],self.events)
+ def theme_release(self):
+  # The release changes a theme script; the served copy under public/themes is stale.
+  src=self.work/'resources/themes/theme_x/public/assets/app.js';src.parent.mkdir(parents=True);src.write_text('new();')
+  src.with_name('new.css').write_text('body{}')
+  served=self.site/'public/themes/theme_x/public/assets/app.js';served.parent.mkdir(parents=True);served.write_text('old();')
+  return self.commit('theme'),served
+ def test_theme_assets_are_mirrored_to_the_served_copy(self):
+  target,served=self.theme_release();result=deploy.deploy(target)
+  self.assertEqual('new();',served.read_text());self.assertEqual('body{}',served.with_name('new.css').read_text())
+  self.assertEqual(2,result['theme_assets_mirrored'])
+ def test_failed_release_restores_served_theme_assets(self):
+  target,served=self.theme_release()
+  def artisan(*args):
+   self.events.append(args[0])
+   if args[0]=='view:cache':raise RuntimeError('synthetic rendering failure')
+   return b''
+  deploy.artisan=artisan
+  with self.assertRaisesRegex(RuntimeError,'synthetic'):deploy.deploy(target)
+  self.assertEqual('old();',served.read_text())
+  self.assertFalse(served.with_name('new.css').exists())
+  self.assertEqual(self.old,(self.site/'.deploy-current').read_text().strip())
 if __name__=='__main__':unittest.main()

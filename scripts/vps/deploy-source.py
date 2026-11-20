@@ -7,6 +7,33 @@ def git(*args):return run('git','--git-dir='+str(REPO),*args)
 def protected(p):
  name=pathlib.PurePosixPath(p).name.lower()
  return p.startswith(('storage/','vendor/','node_modules/','bootstrap/cache/','public/storage/','.well-known/')) or name.startswith('.env') and name!='.env.example' or name.endswith(('.key','.pem','.p12','.pfx','.sql','.log','.sqlite')) or 'apple-authkey' in name or p.startswith('.deploy-')
+def theme_asset_mirror(stage):
+ # With the web root at public/, theme assets are served from the ignored copy
+ # public/themes/<theme>/public. Mirror every differing file from the release so
+ # deployed CSS/JS actually reach browsers (the copy was never refreshed before).
+ pairs=[]
+ for src in sorted((stage/'resources/themes').glob('*/public/**/*')):
+  if not src.is_file():continue
+  rel=src.relative_to(stage/'resources/themes')
+  theme=rel.parts[0]
+  if not (SITE/'public/themes'/theme).is_dir():continue
+  dest=SITE/'public/themes'/rel
+  if dest.is_symlink() or dest.resolve()!=SITE.resolve()/'public/themes'/rel:
+   raise RuntimeError('Unsafe theme mirror destination: '+rel.as_posix())
+  if dest.is_file() and dest.read_bytes()==src.read_bytes():continue
+  pairs.append((src,dest,'public/themes/'+rel.as_posix()))
+ return pairs
+def replace_theme_asset(src,dest,mode=None):
+ dest.parent.mkdir(parents=True,exist_ok=True)
+ fd,name=tempfile.mkstemp(prefix='.'+dest.name+'.',suffix='.deploy-next',dir=dest.parent)
+ os.close(fd)
+ tmp=pathlib.Path(name)
+ try:
+  shutil.copy2(src,tmp)
+  if mode is not None:os.chmod(tmp,mode)
+  os.replace(tmp,dest)
+ finally:
+  tmp.unlink(missing_ok=True)
 def normalized(data):return data if b'\0' in data else data.replace(b'\r\n',b'\n')
 def verify(rev):
  paths=[p for p in git('ls-tree','-r','--name-only','-z',rev).decode().rstrip('\0').split('\0') if not protected(p)]
@@ -69,7 +96,10 @@ def deploy(target):
  for p in changes:
   f=SITE/p
   if f.is_file():dest=backup/p;dest.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(f,dest);existed.append(p)
- (release/'previous.json').write_text(json.dumps({'commit':current,'files':existed,'changes':changes},indent=2))
+ mirrors=theme_asset_mirror(stage);mirrored_existing=set();mirrored_applied=[]
+ for src,dest,rel in mirrors:
+  if dest.is_file():bk=backup/rel;bk.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(dest,bk);mirrored_existing.add(rel)
+ (release/'previous.json').write_text(json.dumps({'commit':current,'files':existed,'changes':changes,'theme_assets':[m[2] for m in mirrors]},indent=2))
  if migrations:backup_database(backup)
  copied=False;down=False;old_vendor_saved=False
  try:
@@ -79,6 +109,8 @@ def deploy(target):
    if f.is_file():
     dest.parent.mkdir(parents=True,exist_ok=True);tmp=dest.with_name(dest.name+'.deploy-next');shutil.copy2(f,tmp);os.chmod(tmp,0o755 if p.endswith('.sh') else 0o644);os.replace(tmp,dest)
    elif dest.is_file():dest.unlink()
+  for src,dest,rel in mirrors:
+   replace_theme_asset(src,dest,0o644);mirrored_applied.append((dest,rel))
   if dependencies_changed:
    os.replace(SITE/'vendor',backup/'vendor')
    old_vendor_saved=True
@@ -94,7 +126,7 @@ def deploy(target):
   if migrations:
    database_backup={'path':str(backup/'database-before.sql'),'bytes':(backup/'database-before.sql').stat().st_size,'sha256':hashlib.sha256((backup/'database-before.sql').read_bytes()).hexdigest()}
    (release/'database-backup-verification.json').write_text(json.dumps(database_backup,indent=2))
-  result={'commit':target,'previous':current,'verified_source_files':count,'changed_files':changes,'deployed_at_utc':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),'health':'200','schema_changes':migrations,'dependency_release':dependencies_changed};(release/'verification.json').write_text(json.dumps(result,indent=2));(REPO/'last-source-deploy.json').write_text(json.dumps(result,indent=2));return result
+  result={'commit':target,'previous':current,'verified_source_files':count,'changed_files':changes,'deployed_at_utc':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),'health':'200','schema_changes':migrations,'dependency_release':dependencies_changed,'theme_assets_mirrored':len(mirrors)};(release/'verification.json').write_text(json.dumps(result,indent=2));(REPO/'last-source-deploy.json').write_text(json.dumps(result,indent=2));return result
  except BaseException:
   if old_vendor_saved:
    if (SITE/'vendor').exists():os.replace(SITE/'vendor',release/'failed-vendor')
@@ -104,6 +136,9 @@ def deploy(target):
     dest=SITE/p
     if p in existed:shutil.copy2(backup/p,dest)
     elif dest.is_file():dest.unlink()
+   for dest,rel in reversed(mirrored_applied):
+    if rel in mirrored_existing:replace_theme_asset(backup/rel,dest)
+    else:dest.unlink(missing_ok=True)
    with contextlib.suppress(Exception):
     artisan('optimize:clear')
     if old_vendor_saved:artisan('package:discover')

@@ -28,24 +28,31 @@
         if (section.dataset.bulkSelectReady) return;
         section.dataset.bulkSelectReady = '1';
         var form = section.closest('form') || document;
-        var thumb = form.querySelector('input[type="file"][name="image"]');
+        // Looked up when images are chosen: the thumbnail field may come later in the page.
+        var findThumb = function () { return form.querySelector('input[type="file"][name="image"]'); };
         var picker = section.querySelector('.multi_image_picker');
         var slots = Array.prototype.slice.call(section.querySelectorAll('[data-vendor-extra-image]'));
 
-        var bar = document.createElement('div');
-        bar.className = 'd-flex flex-wrap align-items-center gap-2 mb-3';
-        bar.setAttribute('dir', 'rtl');
-        bar.innerHTML = '<button type="button" class="btn btn-primary btn-sm" data-bulk-image-btn>' +
-            '<i class="fi fi-rr-images"></i> اختيار كل الصور مرة واحدة</button>' +
-            '<span class="fs-12 text-muted">حتى 6 صور: الأولى صورة رئيسية (لو مش موجودة) والباقي صور إضافية (حد أقصى 5).</span>';
-        var input = document.createElement('input');
-        input.type = 'file';
-        input.multiple = true;
-        input.accept = 'image/jpeg,image/png,image/webp';
-        input.hidden = true;
-        bar.appendChild(input);
-        section.parentNode.insertBefore(bar, section);
-        bar.querySelector('[data-bulk-image-btn]').addEventListener('click', function () { input.click(); });
+        // The vendor add page renders its own picker tile in Blade (instant); other pages get the injected bar.
+        var input = section.querySelector('[data-bulk-image-input]');
+        var trigger = section.querySelector('[data-bulk-image-btn]');
+        if (!input || !trigger) {
+            var bar = document.createElement('div');
+            bar.className = 'd-flex flex-wrap align-items-center gap-2 mb-3';
+            bar.setAttribute('dir', 'rtl');
+            bar.innerHTML = '<button type="button" class="btn btn-primary btn-sm" data-bulk-image-btn>' +
+                '<i class="fi fi-rr-images"></i> اختيار كل الصور مرة واحدة</button>' +
+                '<span class="fs-12 text-muted">حتى 6 صور: الأولى صورة رئيسية (لو مش موجودة) والباقي صور إضافية (حد أقصى 5).</span>';
+            input = document.createElement('input');
+            input.type = 'file';
+            input.multiple = true;
+            input.accept = 'image/jpeg,image/png,image/webp';
+            input.hidden = true;
+            bar.appendChild(input);
+            section.parentNode.insertBefore(bar, section);
+            trigger = bar.querySelector('[data-bulk-image-btn]');
+        }
+        trigger.addEventListener('click', function () { input.click(); });
 
         input.addEventListener('change', async function () {
             var files = Array.prototype.slice.call(input.files || []);
@@ -54,6 +61,7 @@
             if (typeof DataTransfer === 'undefined') { toast('المتصفح لا يدعم اختيار عدة صور مرة واحدة.'); return; }
             if (files.length > 6) { toast('الحد الأقصى 6 صور في المرة الواحدة؛ تم أخذ أول 6 فقط.'); files = files.slice(0, 6); }
 
+            var thumb = findThumb();
             if (thumb && thumbnailIsEmpty(thumb)) {
                 setFile(thumb, files.shift());
                 fire(thumb);
@@ -98,6 +106,8 @@
     function boot() {
         document.querySelectorAll('#additional_Image_Section').forEach(init);
     }
+    // The script tag sits right after the section, so attach at once (init is idempotent),
+    // and again after load for pages that render the section later.
+    boot();
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(boot, 0); });
-    else setTimeout(boot, 0);
 })();

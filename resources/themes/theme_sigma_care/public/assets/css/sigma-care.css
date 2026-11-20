@@ -500,28 +500,26 @@ html[dir] .care-bnpl-page .care-bnpl-banner{aspect-ratio:3.4/1;max-height:400px}
 /* Account dialogs and wallet notifications */
 .sigma-care .settings-forgot{display:inline-block;margin:-4px 0 18px;color:#1a428a;font-size:14px;font-weight:700;text-decoration:underline;text-underline-offset:3px}.settings-dialog{width:min(92vw,520px);max-width:520px;max-height:90vh;overflow:auto;border:0;border-radius:16px;padding:24px;background:#fff;color:#172942;box-shadow:0 20px 70px rgba(17,37,70,.22)}.settings-dialog::backdrop{background:rgba(15,30,54,.42);backdrop-filter:blur(5px)}.settings-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:16px}.settings-dialog h2{font-size:22px;font-weight:750;margin:0}.settings-dialog p{color:#52627a;line-height:1.8;margin:12px 0 20px}.settings-dialog label{display:block;font-weight:650;margin-bottom:8px}.settings-dialog .form-control{min-height:48px;border:1px solid #b9c8de;border-radius:10px}.settings-dialog-close{display:inline-grid;place-items:center;width:40px;height:40px;border:0;border-radius:10px;background:#edf2fb;color:#1a428a;font-size:28px;line-height:1;cursor:pointer}.settings-dialog-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}.settings-dialog-actions .btn{min-height:44px;border-radius:10px}.settings-dialog-frame{padding:10px;overflow:hidden}.settings-dialog-frame>.settings-dialog-close{display:flex;margin-inline-start:auto}.settings-dialog-frame iframe{display:block;width:100%;height:min(60vh,480px);border:0}.wallet-package-notice{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 12px;padding:14px 16px;background:#edf2fb;border-radius:10px;color:#172942}.wallet-package-notice a{color:#1a428a;font-weight:700;white-space:nowrap}.customer-communication-list .customer-communication-empty{padding:36px 24px;min-height:150px}.customer-communication-list .customer-communication-empty h2{font-size:19px;margin:0 0 10px}.customer-communication-list .customer-communication-empty p{font-size:14px;line-height:1.8;color:#52627a;margin:0}
 
-/* Homepage product card: smaller and cleaner. Six per row on wide screens, 4 / 3 / 2 below. */
-.care-home-product{flex:0 0 calc((100% - 80px)/6)}
-@media(max-width:1399px){.care-home-product{flex-basis:calc((100% - 64px)/5)}}
-@media(max-width:1199px){.care-home-product{flex-basis:calc((100% - 48px)/4)}}
-@media(max-width:991px){.care-home-product{flex-basis:calc((100% - 32px)/3)}}
-@media(max-width:767px){.care-home-product,.is-continuous .care-home-product{flex-basis:calc((100% - 12px)/2.2)}}
-@media(min-width:768px){.care-product-track,.care-product-rail{gap:16px}}
+/* Homepage product card: marketplace-style fixed width (like Amazon / noon), not a fraction of the row. */
+.care-home-product,.is-continuous .care-home-product{flex:0 0 196px;width:196px;min-width:0}
+@media(max-width:991px){.care-home-product,.is-continuous .care-home-product{flex-basis:176px;width:176px}}
+@media(max-width:767px){.care-home-product,.is-continuous .care-home-product{flex-basis:156px;width:156px}}
+@media(min-width:768px){.care-product-track,.care-product-rail{gap:14px}}
 .sigma-care .care-home-product .product{position:relative;border:1px solid #e3eaf4!important;border-radius:16px!important;padding:8px!important;gap:10px!important;background:#fff;box-shadow:0 1px 2px rgb(23 41 66 / 4%);transition:box-shadow .2s ease,transform .2s ease,border-color .2s ease}
 .sigma-care .care-home-product .product:hover{background:#fff;border-color:#c5d6f0!important;box-shadow:0 10px 24px rgb(23 41 66 / 10%);transform:translateY(-3px)}
 .sigma-care .care-home-product .product__top{width:100%!important;margin:0!important;border:0!important;border-radius:12px!important;background:#f5f8fc}
-.sigma-care .care-home-product .product__thumbnail img{padding:14px;object-fit:contain!important;transition:transform .3s ease}
+.sigma-care .care-home-product .product__thumbnail img{padding:10px;object-fit:contain!important;transition:transform .3s ease}
 .sigma-care .care-home-product .product:hover .product__thumbnail img{transform:scale(1.04)}
 .sigma-care .care-home-product .product__actions{top:8px;inset-inline-end:8px;opacity:.95}
 .sigma-care .care-home-product .product__actions a{width:30px;height:30px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgb(23 41 66 / 12%);display:grid;place-items:center}
 .sigma-care .care-home-product .discount-badge{z-index:2;top:14px;inset-inline-start:14px}
 .sigma-care .care-home-product .product__summary{padding:0 4px 2px!important;gap:6px!important}
-.sigma-care .care-home-product .product__title{font-size:13px!important;font-weight:600;line-height:1.6;height:42px;min-height:42px;white-space:normal!important;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;text-overflow:ellipsis}
+.sigma-care .care-home-product .product__title{font-size:12.5px!important;font-weight:600;line-height:1.55;height:39px;min-height:39px;white-space:normal!important;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;text-overflow:ellipsis}
 .sigma-care .care-home-product .product__title a{color:#172942}
 .sigma-care .care-home-product .product__price{min-height:24px;gap:6px}
 .sigma-care .care-home-product .product__new-price{font-size:15px!important;color:#1a428a;font-weight:800}
 .sigma-care .care-home-product .product__old-price{font-size:12px!important;color:#8a97ab}
 .sigma-care .care-home-product .star-rating{font-size:11px!important}
-.sigma-care .care-home-product .care-add-cart{width:100%;min-height:38px;padding:7px 10px;border-radius:10px;font-size:12px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.sigma-care .care-home-product .care-add-cart{width:100%;min-height:36px;padding:7px 10px;border-radius:10px;font-size:12px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .sigma-care .care-home-product .care-add-cart .care-icon{width:16px;height:16px}
 @media(prefers-reduced-motion:reduce){.sigma-care .care-home-product .product,.sigma-care .care-home-product .product__thumbnail img{transition:none}.sigma-care .care-home-product .product:hover{transform:none}.sigma-care .care-home-product .product:hover .product__thumbnail img{transform:none}}

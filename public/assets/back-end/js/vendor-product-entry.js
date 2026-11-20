@@ -3,7 +3,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const count = document.querySelector('[data-vendor-image-count]');
     inputs.forEach((input) => {
         let previewUrl;
-        input.addEventListener('change', () => {
+        const remove = input.parentElement.querySelector('[data-vendor-image-remove]');
+        const updatePreview = () => {
             const image = input.parentElement.querySelector('[data-vendor-image-preview]');
             const placeholder = input.parentElement.querySelector('[data-vendor-image-placeholder]');
             if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -11,7 +12,18 @@ document.addEventListener('DOMContentLoaded', () => {
             image.hidden = !previewUrl;
             placeholder.hidden = !!previewUrl;
             image.style.backgroundImage = previewUrl ? `url("${previewUrl}")` : '';
+            // Empty slots stay hidden; the picker tile adds images. Filled slots show a remove button.
+            input.parentElement.classList.toggle('is-filled', !!previewUrl);
+            if (remove) remove.hidden = !previewUrl;
             if (count) count.textContent = inputs.filter((field) => field.files.length).length;
+        };
+        input.addEventListener('change', updatePreview);
+        updatePreview();
+        if (remove) remove.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            input.value = '';
+            input.dispatchEvent(new Event('change', { bubbles: true }));
         });
     });
     const form = document.getElementById('product_form');

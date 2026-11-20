@@ -5,7 +5,6 @@
         const rail = row.querySelector('.care-product-rail');
         const prev = row.querySelector('[data-care-row-prev]');
         const next = row.querySelector('[data-care-row-next]');
-        const pause = row.querySelector('[data-care-row-pause]');
         if (!rail || !prev || !next || !rail.children.length) return;
         const track = document.createElement('div');
         track.className = 'care-product-track';
@@ -14,8 +13,8 @@
         rail.classList.add('is-continuous');
         const rtl = getComputedStyle(rail).direction === 'rtl';
         let position = 0, step = 0, cardWidth = 0, viewportWidth = 0;
-        let visible = false, hovering = false, paused = false, lastTime = 0, frame = 0;
-        let interactionUntil = 0, manual = null, drag = null, suppressClick = false, centered = null;
+        let visible = false, lastTime = 0, frame = 0;
+        let manual = null, drag = null, suppressClick = false, centered = null;
         const draw = () => {
             if (!step) return;
             while (position >= step) {track.appendChild(track.firstElementChild); position -= step; if (manual) {manual.from -= step; manual.to -= step;}}
@@ -32,8 +31,8 @@
         const originals = Array.from(track.children);
         let copyCount = 0;
         const fill = () => {
-            const rounds = reduceMotion.matches || !step
-                ? 0 : Math.max(0, Math.ceil((viewportWidth + step * 2) / (step * originals.length)) - 1);
+            // Always repeat the products until the row overflows, so every section keeps moving.
+            const rounds = !step ? 0 : Math.max(1, Math.ceil((viewportWidth + step * 2) / (step * originals.length)) - 1);
             const needed = rounds * originals.length;
             if (needed === copyCount) return;
 
@@ -92,7 +91,6 @@
             const fits = track.children.length * step - (step - cardWidth) <= viewportWidth + 2;
             rail.classList.toggle('is-static', fits);
             prev.hidden = next.hidden = fits;
-            if (pause) pause.hidden = fits || reduceMotion.matches;
             draw();
         };
         const tick = time => {
@@ -104,7 +102,8 @@
                 position = manual.from + (manual.to - manual.from) * (1 - Math.pow(1 - progress, 3));
                 if (progress === 1) manual = null;
                 draw();
-            } else if (!paused && !hovering && !drag && !reduceMotion.matches && !row.contains(document.activeElement) && Date.now() >= interactionUntil && !rail.classList.contains('is-static')) {
+            } else if (!drag) {
+                // Continuous by design: no pause on hover, focus or reduced-motion preference.
                 position += elapsed * 0.022;
                 draw();
             }
@@ -112,7 +111,6 @@
         };
         const wake = () => {if (!frame && visible && !document.hidden) {lastTime = 0; frame = requestAnimationFrame(tick);}};
         const move = (direction, keyboard) => {
-            interactionUntil = Date.now() + 1200;
             if (keyboard || reduceMotion.matches) {manual = null; position += direction * step; draw();}
             else {manual = {from: position, to: position + direction * step, start: performance.now()}; wake();}
         };
@@ -122,10 +120,7 @@
             if (event.target !== rail || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
             event.preventDefault(); move((event.key === 'ArrowLeft') === rtl ? 1 : -1, true);
         });
-        rail.addEventListener('pointerenter', event => {if (event.pointerType === 'mouse') {hovering = true; manual = null;}});
-        rail.addEventListener('pointerleave', () => {hovering = false; wake();});
         rail.addEventListener('pointerdown', event => {
-            interactionUntil = Date.now() + 1200;
             if (event.pointerType !== 'mouse') drag = {id: event.pointerId, x: event.clientX, moved: false};
         });
         rail.addEventListener('pointermove', event => {
@@ -136,21 +131,13 @@
             drag.moved = true; suppressClick = true; manual = null;
             position += delta * (rtl ? 1 : -1); drag.x = event.clientX; draw();
         });
-        const endDrag = () => {drag = null; interactionUntil = Date.now() + 1200; wake();};
+        const endDrag = () => {drag = null; wake();};
         rail.addEventListener('pointerup', endDrag);
         rail.addEventListener('pointercancel', endDrag);
         rail.addEventListener('click', event => {if (suppressClick) {event.preventDefault(); event.stopPropagation(); suppressClick = false;}}, true);
-        if (pause) pause.addEventListener('click', () => {
-            paused = !paused;
-            pause.setAttribute('aria-pressed', String(paused));
-            pause.setAttribute('aria-label', paused ? pause.dataset.playLabel : pause.dataset.pauseLabel);
-            pause.querySelector('i').className = paused ? 'bi bi-play' : 'bi bi-pause';
-            wake();
-        });
         new ResizeObserver(measure).observe(rail);
         new IntersectionObserver(entries => {visible = entries[0].isIntersecting; if (!visible) {cancelAnimationFrame(frame); frame = 0;} else wake();}, {threshold: 0}).observe(rail);
         document.addEventListener('visibilitychange', () => {if (document.hidden) {cancelAnimationFrame(frame); frame = 0;} else wake();});
-        reduceMotion.addEventListener('change', () => {measure(); wake();});
         measure();
     });
     const panel = document.getElementById('careSupportPanel');
