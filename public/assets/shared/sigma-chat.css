@@ -47,3 +47,6 @@
 :root[data-ba-admin-theme="dark"] .sigma-chat__log{background:#0f1a30}
 :root[data-ba-admin-theme="dark"] .sigma-msg.is-theirs .sigma-msg__bubble{background:#1b2a48;border-color:#2b3d5d;color:#e7eefc}
 :root[data-ba-admin-theme="dark"] .sigma-chat__composer textarea{background:#0f1a30;border-color:#2b3d5d;color:#e7eefc}
+
+.sigma-chat__attach{position:relative;flex-shrink:0;width:46px;height:46px;display:grid;place-items:center;border:1px solid var(--sc-line);border-radius:14px;background:var(--sc-soft);cursor:pointer;font-size:20px}
+.sigma-chat__attach b{position:absolute;top:-6px;inset-inline-end:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--sc-blue);color:#fff;font-size:11px;display:grid;place-items:center}

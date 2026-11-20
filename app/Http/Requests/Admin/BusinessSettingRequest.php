@@ -22,7 +22,7 @@ class BusinessSettingRequest extends FormRequest
             'shop_address' => 'required|string',
             'company_email' => 'required|email',
             'pagination_limit' => 'required|decimal:0,2|min:5|max:100',
-            'decimal_point_settings' => 'required|integer|min:0',
+            'decimal_point_settings' => 'required|integer|min:0|max:2',
             'sales_commission' => 'required|decimal:0,2|min:0|max:100',
             'company_copyright_text' => 'required|string',
             'cookie_text' => [

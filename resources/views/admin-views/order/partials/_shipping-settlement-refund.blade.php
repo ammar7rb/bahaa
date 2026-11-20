@@ -18,7 +18,7 @@
 
             <form method="post" action="{{ route('admin.orders.shipping-allocation', $order->id) }}" class="row g-3 align-items-end mb-4">
                 @csrf
-                <div class="col-md-3"><label class="form-label">{{ translate('customer_shipping_paid') }}</label><input class="form-control" value="{{ $order->shipping_cost }}" disabled></div>
+                <div class="col-md-3"><label class="form-label">{{ translate('customer_shipping_paid') }}</label><input class="form-control" value="{{ number_format((float) $order->shipping_cost, 2) }}" disabled></div>
                 <div class="col-md-3"><label class="form-label">{{ translate('seller_shipping_allocation') }}</label><input type="number" min="0" max="{{ $order->shipping_cost }}" step="0.01" class="form-control" name="seller_shipping_allocation" value="{{ $order->seller_shipping_allocation ?? $order->shipping_seller_cost }}" required></div>
                 <div class="col-md-3"><label class="form-label">{{ translate('shipping_settlement_due_at') }}</label><input type="date" class="form-control" name="shipping_settlement_due_at" value="{{ optional($order->shipping_settlement_due_at ?: $order->sales_settlement_due_at)->format('Y-m-d') }}" required></div>
                 <div class="col-md-3"><label class="form-label">{{ translate('change_reason') }}</label><input class="form-control" name="reason" required><button class="btn btn-primary mt-2 w-100">{{ translate('save_shipping_allocation') }}</button></div>
@@ -27,7 +27,7 @@
             <div class="border-top pt-4">
                 <h4 class="fs-14">{{ translate('Post-payment_stock-out_refund') }}</h4>
                 @if($refundLedger)
-                    <div class="alert alert-info mb-0">{{ translate('Refund_already_recorded') }}: {{ $refundLedger->purchase_amount }} — {{ translate($refundLedger->status) }}</div>
+                    <div class="alert alert-info mb-0">{{ translate('Refund_already_recorded') }}: {{ number_format((float) $refundLedger->purchase_amount, 2) }} ج.م — {{ translate($refundLedger->status) }}</div>
                 @elseif($order->payment_status === 'paid')
                     <form method="post" action="{{ route('admin.orders.stock-out-refund', $order->id) }}" class="row g-3 align-items-end">
                         @csrf

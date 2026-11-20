@@ -15,17 +15,18 @@ class AdminWorkspaceController extends Controller
     public function snapshot(AdminWorkspaceService $workspace)
     {
         $snapshot = $workspace->snapshot();
-        request()->validate(['category'=>'nullable|in:'.implode(',', \App\Services\AdminNotificationInbox::CATEGORIES)]);
-        $snapshot['categories']['inbox'] = app(\App\Services\AdminNotificationInbox::class)->snapshot(request('category'));
+        request()->validate(['category'=>'nullable|in:'.implode(',', [...\App\Services\AdminNotificationInbox::CATEGORIES, ...array_keys(\App\Services\AdminNotificationInbox::CHANNELS)])]);
+        $inbox = app(\App\Services\AdminNotificationInbox::class);
+        $snapshot['categories'] += $inbox->headerSnapshots();
+        if (request()->filled('category')) $snapshot['categories']['inbox'] = $inbox->snapshot(request('category'));
         return response()->json($snapshot)->header('Cache-Control', 'private, no-store');
     }
 
     public function notifications(Request $request, \App\Services\AdminNotificationInbox $inbox)
     {
-        $filters = $request->validate(['category'=>'nullable|in:'.implode(',', $inbox::CATEGORIES), 'page'=>'nullable|integer|min:1']);
+        $filters = $request->validate(['category'=>'nullable|in:'.implode(',', [...$inbox::CATEGORIES, ...array_keys($inbox::CHANNELS)]), 'page'=>'nullable|integer|min:1']);
         $category = $filters['category'] ?? null;
-        $items = $inbox->items();
-        if ($category) $items = $items->where('category', $category)->values();
+        $items = $inbox->filter($inbox->items(), $category);
         $page = $request->integer('page', 1);
         $items = new \Illuminate\Pagination\LengthAwarePaginator($items->forPage($page, 25), $items->count(), 25, $page, ['path'=>$request->url(), 'query'=>$request->query()]);
         return response()->view('admin-views.system.notifications', compact('items', 'category'))->header('Cache-Control', 'private, no-store');

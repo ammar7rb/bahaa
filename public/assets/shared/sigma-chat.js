@@ -153,13 +153,13 @@
                         return r.json().catch(function () { return null; }).then(function (data) { return { ok: r.ok, data: data }; });
                     })
                     .then(function (res) {
-                        if (!res.ok) {
+                        if (!res.ok || !res.data) {
                             var msg = (res.data && (res.data.message || (res.data.errors && Object.values(res.data.errors)[0][0]))) || 'تعذر إرسال الرسالة. حاول مرة أخرى.';
                             throw new Error(msg);
                         }
                         pending.remove();
                         input.value = ''; autosize();
-                        if (fileInput) fileInput.value = '';
+                        if (fileInput) { fileInput.value = ''; fileInput.dispatchEvent(new Event('change')); }
                         var d = extract(res.data);
                         if (!render(d.messages, true)) poll();
                     })
@@ -176,6 +176,13 @@
         // Initial history is embedded as JSON so the page and live updates share one renderer.
         var initial = chat.querySelector('script[data-chat-initial]');
         if (initial) { try { var first = extract(JSON.parse(initial.textContent || '{}')); render(first.messages, true); applyStatus(first.status); } catch (e) {} }
+        var filesInput = form ? form.querySelector('[data-chat-files]') : null;
+        var filesCount = form ? form.querySelector('[data-chat-files-count]') : null;
+        if (filesInput && filesCount) filesInput.addEventListener('change', function () {
+            var n = filesInput.files ? filesInput.files.length : 0;
+            filesCount.textContent = String(n); filesCount.hidden = !n;
+        });
+        if (form) form.addEventListener('submit', function () { setTimeout(function () { if (filesCount && filesInput && !filesInput.value) filesCount.hidden = true; }, 0); });
         if (jump) jump.addEventListener('click', toBottom);
         log.addEventListener('scroll', function () { if (jump && nearBottom()) jump.hidden = true; });
         toBottom();

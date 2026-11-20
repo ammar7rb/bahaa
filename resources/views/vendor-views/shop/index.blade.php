@@ -169,11 +169,7 @@
                                         </p>
                                     </div>
                                 </div>
-                                <a class="btn btn-outline-primary text-capitalize" target="_blank"
-                                href="{{ route('vendor-shop',['slug' => $shop['slug']]) }}">
-                                    {{ translate('Visit_Website') }}
-                                    <i class="fi fi-rr-exit"></i>
-                                </a>
+                                {{-- The public store page is not linked from the vendor panel. --}}
                             </div>
 
                             <div class="row gy-1">

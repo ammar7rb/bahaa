@@ -16,7 +16,9 @@
                 <div class="col-lg-9">
                     <div class="card h-100">
                         <div class="card-body p-lg-4">
-                            @include('customer-account.order-summary')
+                            @section('order-summary-panel')
+                                @include('customer-account.order-summary')
+                            @show
                             @include('customer-checkout.order-state')
                             @include('theme-views.users-profile.account-order-details._order-details-head',['order'=>$order])
                             @if($order->insurance && in_array($order->insurance->purchase_refund_status, ['scheduled', 'completed'], true))

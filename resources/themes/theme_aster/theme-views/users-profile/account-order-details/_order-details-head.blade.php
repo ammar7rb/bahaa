@@ -1,3 +1,4 @@
+<?php $paymentPresentation = $paymentPresentation ?? app(\App\Services\OrderPaymentSummaryService::class)->forCustomerDetails($order); /* tab pages do not pass it */ ?>
 
 <?php
 $isOrderOnlyDigital = true;

@@ -9,7 +9,7 @@
     <section class="fin-panel">
         <div class="fin-entry-summary">
             @foreach($entry['source'] === 'wallet' ? ['credit'=>'credit','debit'=>'amount','admin_bonus'=>'bonus','balance'=>'balance'] : ['amount'=>'amount'] as $label=>$column)
-                <div><span>{{ __('financials.'.$label) }}</span><strong><bdi>{{ number_format((float)$entry[$column],3) }}</bdi> <small>{{ $entry['currency'] }}</small></strong></div>
+                <div><span>{{ __('financials.'.$label) }}</span><strong><bdi>{{ number_format((float)$entry[$column], 2) }}</bdi> <small>{{ $entry['currency'] }}</small></strong></div>
             @endforeach
             <div><span>{{ __('financials.original_status') }}</span><strong>{{ $financialLabel($entry['status']) }}</strong><small><bdi>{{ $entry['status'] }}</bdi></small></div><div><span>{{ __('financials.method') }}</span><strong>{{ $financialLabel($entry['method']) }}</strong></div>
         </div>

@@ -27,6 +27,10 @@ if (!function_exists('getWebConfig')) {
             $data = $settings?->firstWhere('type', $name);
             $config = isset($data) ? setWebConfigCache($name, $data) : $config;
         }
+        // Egyptian pounds have two decimals; never show amounts like 90.000 even if a larger value is saved.
+        if ($name === 'decimal_point_settings') {
+            return (string) min(2, max(0, (int) ($config ?? 2)));
+        }
         return $config;
     }
 }

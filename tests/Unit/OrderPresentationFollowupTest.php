@@ -54,10 +54,30 @@ class OrderPresentationFollowupTest extends TestCase
         $refund = new RefundRequest(['status' => 'refunded', 'amount' => 25]);
         $order->setRelation('details', collect([$line->setRelation('refundRequest', collect([$refund]))]));
         $service = app(OrderPaymentSummaryService::class);
-        $this->assertEquals(['status' => 'partially_refunded', 'refunded_amount' => 25], $service->forCustomerDetails($order));
+        $this->assertEquals(['status' => 'partially_refunded', 'refunded_amount' => 25, 'refund_pending' => false], $service->forCustomerDetails($order));
         $refund->amount = 100;
-        $this->assertEquals(['status' => 'refunded', 'refunded_amount' => 100], $service->forCustomerDetails($order));
+        $this->assertEquals(['status' => 'refunded', 'refunded_amount' => 100, 'refund_pending' => false], $service->forCustomerDetails($order));
         $this->assertSame('paid', $order->payment_status);
+        $refund->status = 'approved';
+        $this->assertEquals(['status' => 'paid', 'refunded_amount' => 0, 'refund_pending' => true], $service->forCustomerDetails($order));
+    }
+
+    public function test_care_overview_renders_payment_and_refunds_in_both_locales(): void
+    {
+        $order = (new Order())->forceFill([
+            'id' => 52, 'payment_status' => 'paid', 'payment_method' => 'offline_payment',
+            'order_status' => 'canceled', 'order_amount' => 100, 'created_at' => now(),
+        ]);
+        $line = new OrderDetail();
+        $line->setRelation('refundRequest', collect([new RefundRequest(['status' => 'refunded', 'amount' => 25])]));
+        $order->setRelation('details', collect([$line]));
+        $view = resource_path('themes/theme_sigma_care/theme-views/users-profile/account-order-details/_care-overview.blade.php');
+
+        foreach (['ar' => ['طلب #52', 'تم رد جزء من المبلغ', '25.00 ج.م'], 'en' => ['Order #52', 'Partially refunded', '25.00 EGP']] as $locale => $expected) {
+            app()->setLocale($locale);
+            $html = view()->file($view, compact('order'))->render();
+            foreach ($expected as $text) $this->assertStringContainsString($text, $html);
+        }
     }
 
     public function test_shipping_timeline_keeps_state_changes_and_merges_tracking_updates(): void

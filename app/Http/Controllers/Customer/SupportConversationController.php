@@ -10,9 +10,11 @@ class SupportConversationController extends Controller
         return view('customer-support.index', ['conversations' => app(\App\Services\CustomerCommunicationService::class)->messages((int) auth('customer')->id())->paginate(20)]);
     }
     public function report(Request $request) {
-        $data = $request->validate(['message' => 'required|string|min:3|max:5000']);
+        // The app may not send a subject yet; the website form always does.
+        $data = $request->validate(['message' => 'required|string|min:3|max:5000', 'subject' => 'nullable|string|max:100']);
         $id = $request->is('api/*') ? $request->user('api')->id : auth('customer')->id();
-        $record = SupportTicket::create(['customer_id' => $id, 'subject' => mb_substr(trim($data['message']), 0, 100),
+        $subject = trim((string) ($data['subject'] ?? '')) ?: mb_substr(trim($data['message']), 0, 100);
+        $record = SupportTicket::create(['customer_id' => $id, 'subject' => $subject,
             'type' => 'problem_report', 'priority' => 'normal', 'description' => trim($data['message']), 'status' => 'open', 'attachment' => []]);
         return $request->is('api/*') ? response()->json(['conversation' => $record], 201) : redirect()->route('support-ticket.index', $record->id);
     }

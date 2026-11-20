@@ -23,6 +23,7 @@ class ThemeServiceProvider extends ServiceProvider
             view()->addLocation($path);
             if ($theme === 'theme_sigma_care') {
                 view()->addLocation(base_path('resources/themes/theme_aster'));
+                view()->addNamespace('aster-order', base_path('resources/themes/theme_aster/theme-views/users-profile/account-order-details'));
                 // Some shared account, refund and support controllers still use Default's view names.
                 // Care bridges their layout and assets while retaining those existing forms and actions.
                 view()->addLocation(base_path('resources/themes/default'));

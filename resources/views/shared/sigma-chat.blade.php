@@ -30,7 +30,10 @@
         @csrf
         @foreach(($hidden ?? []) as $hiddenName => $hiddenValue)<input type="hidden" name="{{ $hiddenName }}" value="{{ $hiddenValue }}">@endforeach
         <label class="visually-hidden sr-only" for="{{ $chatId }}-input">رسالتك</label>
-        <textarea id="{{ $chatId }}-input" name="{{ $field }}" rows="1" maxlength="{{ $maxlength ?? 5000 }}" placeholder="{{ $placeholder ?? 'اكتب رسالتك…' }}" required></textarea>
+        @if(!empty($files))
+            <label class="sigma-chat__attach" title="إرفاق صور"><input type="file" name="{{ $files }}" multiple accept="image/jpeg,image/png,image/webp,image/gif" data-chat-files hidden><span aria-hidden="true">📎</span><span class="sr-only visually-hidden">إرفاق صور</span><b data-chat-files-count hidden></b></label>
+        @endif
+        <textarea id="{{ $chatId }}-input" name="{{ $field }}" rows="1" maxlength="{{ $maxlength ?? 5000 }}" placeholder="{{ $placeholder ?? 'اكتب رسالتك…' }}" @if(empty($files)) required @endif></textarea>
         <button class="sigma-chat__send" type="submit">إرسال</button>
     </form>
     <div class="sigma-chat__hint" @if($chatClosed) hidden @endif><span>Enter للإرسال · Shift+Enter لسطر جديد</span><span data-chat-count></span></div>

@@ -554,12 +554,17 @@ class WebController extends Controller
         if (auth('customer')->check() && getWebConfig(name: 'wallet_status')) {
             $availablePaymentMethod = ['wallet_status'];
         }
+        // Online gateways follow the administration's "digital payment" setting and the
+        // gateways it activated; checkout-first and first orders are prepaid anyway.
+        $digitalPaymentStatus = getWebConfig(name: 'digital_payment');
+        $paymentGateways = ($digitalPaymentStatus['status'] ?? 0) == 1 ? collect(payment_gateways()) : collect();
+        if ($paymentGateways->isNotEmpty()) $availablePaymentMethod[] = 'digital_payment';
 
         if (session()->has('address_id') && session()->has('billing_address_id')) {
             return view(VIEW_FILE_NAMES['payment_details'], [
                 'cashOnDeliveryBtnShow' => $cashOnDeliveryBtnShow,
                 'cash_on_delivery' => $cashOnDeliveryStatus,
-                'digital_payment' => ['status' => 0],
+                'digital_payment' => $paymentGateways->isNotEmpty() ? $digitalPaymentStatus : ['status' => 0],
                 'wallet_status' => getWebConfig(name: 'wallet_status'),
                 'offline_payment' => $offlinePaymentStatus,
                 'coupon_discount' => $couponDiscount,
@@ -568,7 +573,7 @@ class WebController extends Controller
                 'usd' => $usd,
                 'myr' => $myr,
                 'paymentGatewayPublishedStatus' => $paymentGatewayPublishedStatus,
-                'payment_gateways_list' => collect(),
+                'payment_gateways_list' => $paymentGateways,
                 'offline_payment_methods' => $offlinePaymentMethods,
                 'activeMinimumMethods' => count($availablePaymentMethod) > 0,
             ]);
@@ -1374,33 +1379,27 @@ class WebController extends Controller
             Toastr::error($result['message']);
             return back();
         }
+        if (is_string($request->input('mobile_number'))) {
+            $request->merge(['mobile_number' => app(\App\Services\EgyptPhoneService::class)->normalizeLocal($request->input('mobile_number')) ?: null]);
+        }
+        // A phone number OR an email is enough (e.g. "forgot password"): never force both.
         $request->validate([
-            'mobile_number' => 'required|max:20',
+            'mobile_number' => 'required_without:email|nullable|string|regex:/^01[0125][0-9]{8}$/',
             'subject' => 'required',
             'message' => 'required',
-            'email' => 'email',
+            'email' => 'required_without:mobile_number|nullable|email',
         ], [
-            'mobile_number.required' => translate('phone_number_is_required'),
-            'mobile_number.max' => translate('The_phone_number_may_not_be_greater_than_20_characters'),
+            'mobile_number.required_without' => 'أدخل رقم الموبايل أو البريد الإلكتروني للتواصل معك.',
+            'email.required_without' => 'أدخل رقم الموبايل أو البريد الإلكتروني للتواصل معك.',
+            'mobile_number.regex' => 'أدخل رقم موبايل مصري صحيح من 11 رقمًا.',
             'subject.required' => translate('Subject_is_Empty'),
             'message.required' => translate('Message_is_Empty'),
         ]);
 
-        $numericPhoneValue = preg_replace('/[^0-9]/', '', $request['mobile_number']);
-        $numericLength = strlen($numericPhoneValue);
-        if ($numericLength < 4 || $numericLength > 20) {
-            $request->validate([
-                'mobile_number' => 'min:5|max:20',
-            ], [
-                'mobile_number.min' => translate('The_phone_number_must_be_at_least_4_characters'),
-                'mobile_number.max' => translate('The_phone_number_may_not_be_greater_than_20_characters'),
-            ]);
-        }
-
         $contact = new Contact;
         $contact->name = $request['name'];
-        $contact->email = $request['email'];
-        $contact->mobile_number = $request['mobile_number'];
+        $contact->email = $request['email'] ?? '';
+        $contact->mobile_number = $request['mobile_number'] ?? '';
         $contact->subject = $request['subject'];
         $contact->message = $request['message'];
         $contact->save();

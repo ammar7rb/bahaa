@@ -36,7 +36,11 @@
                     @endforeach
                     @if($order->details->count() > 3)<p>و{{ $order->details->count() - 3 }} منتجات أخرى</p>@endif
                 </div>
-                <footer><div><small>إجمالي الطلب</small><strong>{{ webCurrencyConverter(amount:App\Utils\OrderManager::getOrderTotalPriceSummary(order:$order)['totalAmount']) }}</strong></div><span class="customer-order-payment">{{ $order->customer_initial_payment_review_status === 'rejected' ? 'رُفض إثبات الدفع' : ($order->payment_status === 'paid' && in_array($order->customer_initial_payment_review_status, [null, 'approved'], true) ? 'تم اعتماد الدفع' : 'الدفع قيد مراجعة الإدارة') }}</span><a class="customer-order-details" href="{{ route('account-order-details',['id'=>$order->id]) }}">تفاصيل الطلب ←</a></footer>
+                <footer><div><small>إجمالي الطلب</small><strong>{{ webCurrencyConverter(amount:App\Utils\OrderManager::getOrderTotalPriceSummary(order:$order)['totalAmount']) }}</strong></div>@php($orderClosed = in_array($order->order_status, ['canceled', 'failed', 'returned'], true))
+                @php($payment = app(\App\Services\OrderPaymentSummaryService::class)->forCustomerDetails($order))
+                <span class="customer-order-payment {{ $orderClosed ? 'is-closed' : '' }}">{{ $payment['refunded_amount'] > 0
+                    ? orderUiText('refund_amount_display', ['amount' => formatOrderMoney($payment['refunded_amount'])])
+                    : ($orderClosed ? ($payment['refund_pending'] ? orderUiText('canceled_refund_pending') : orderUiLabel('states', $order->order_status)) : orderUiLabel('states', $payment['status'])) }}</span><a class="customer-order-details" href="{{ route('account-order-details',['id'=>$order->id]) }}">تفاصيل الطلب ←</a></footer>
                 @if($state && !$order->customer_eligible_at && !in_array($order->order_status,['canceled','failed','delivered','returned']))
                     <div class="customer-order-help"><span>{{ $state['message'] }}</span>
                         @include('customer-checkout.next-action', ['purchaseState' => $state, 'actionClass' => ''])

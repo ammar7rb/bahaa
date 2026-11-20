@@ -91,21 +91,34 @@ class SupportTicketController extends BaseController
         return redirect()->route('admin.support-ticket.singleTicket', $ticket->id);
     }
 
+    /**
+     * One payload for the page and the live chat. The ticket's own description is the
+     * customer's first message, so it is shown as the first bubble with its attachments.
+     */
+    public function chatPayload(SupportTicket $ticket): array
+    {
+        $ticket->loadMissing(['conversations' => fn ($query) => $query->orderBy('id')]);
+        $files = fn ($urls) => collect($urls ?? [])->map(fn ($file) => ['url' => is_array($file) ? ($file['path'] ?? null) : null,
+            'name' => is_array($file) ? ($file['key'] ?? null) : null])->filter(fn ($file) => $file['url'])->values()->all();
+        $messages = collect();
+        if (trim((string) $ticket->description) !== '' && $ticket->type !== 'admin_message') {
+            $messages->push(['id' => 'ticket-'.$ticket->id, 'sender_type' => 'customer', 'body' => \App\Models\Contact::humanize($ticket->description),
+                'created_at' => $ticket->created_at?->toIso8601String(), 'attachments' => $files($ticket->attachment_full_url ?? [])]);
+        }
+        foreach ($ticket->conversations as $conversation) {
+            $messages->push(['id' => $conversation->id, 'sender_type' => $conversation->admin_id ? 'admin' : 'customer',
+                'body' => $conversation->admin_message ?: $conversation->customer_message,
+                'created_at' => $conversation->created_at?->toIso8601String(), 'attachments' => $files($conversation->attachment_full_url ?? [])]);
+        }
+        return ['ticket_id' => $ticket->id, 'status' => $ticket->status === 'close' ? 'open' : $ticket->status, 'messages' => $messages->values()->all()];
+    }
+
     public function messages(int $id): JsonResponse
     {
         $ticket = SupportTicket::query()->with(['conversations' => fn ($query) => $query->orderBy('id')])->findOrFail($id);
         app(\App\Services\AdminWorkspaceService::class)->markTicketRead((int) $ticket->id, (int) ($ticket->conversations->max('id') ?? 0));
 
-        return response()->json([
-            'ticket_id' => $ticket->id,
-            'status' => $ticket->status,
-            'messages' => $ticket->conversations->map(fn ($conversation) => [
-                'id' => $conversation->id,
-                'sender_type' => $conversation->admin_id ? 'admin' : 'customer',
-                'body' => $conversation->admin_message ?: $conversation->customer_message,
-                'created_at' => optional($conversation->created_at)->format('Y-m-d H:i'),
-            ])->values(),
-        ]);
+        return response()->json($this->chatPayload($ticket));
     }
 
     public function print(int $id): View
@@ -121,14 +134,17 @@ class SupportTicketController extends BaseController
     {
         $ticket = $this->supportTicketRepo->getFirstWhere(params: ['id' => $request['id']]);
         if (!$ticket || $ticket->archived_at) {
+            if ($request->expectsJson()) return response()->json(['message' => translate('Invalid_ticket')], 404);
             ToastMagic::warning(translate('Invalid_ticket'));
             return back();
         }
         if ($request['media'] == null && $request['replay'] == null) {
+            if ($request->expectsJson()) return response()->json(['message' => translate('type_something')], 422);
             ToastMagic::warning(translate('type_something').'!');
             return back();
         }
         if ($request['replay'] && mb_strlen($request['replay']) > 189) {
+            if ($request->expectsJson()) return response()->json(['message' => translate('you_cannot_send_more_than_189_characters_text_!')], 422);
             ToastMagic::warning(translate('you_cannot_send_more_than_189_characters_text_!'));
             return back();
         }

@@ -102,15 +102,12 @@
     async function refresh() {
         if (refreshing || document.hidden) return;
         refreshing = true;
-        const activeFilter = document.querySelector('[data-inbox-filter]')?.value || '';
         try {
             const snapshotUrl = new URL(config.snapshot, window.location.origin);
-            if (activeFilter) snapshotUrl.searchParams.set('category', activeFilter);
             const response = await fetch(snapshotUrl, {credentials:'same-origin', headers:{Accept:'application/json'}});
             if (!response.ok) throw new Error('snapshot');
             const data = await response.json();
-            if ((document.querySelector('[data-inbox-filter]')?.value || '') !== activeFilter) return;
-            const status=document.querySelector('[data-inbox-status]'); if(status) status.hidden=true;
+            document.querySelectorAll('[data-inbox-status]').forEach(status => status.hidden = true);
             Object.entries(data.totals).forEach(([key, total]) => { const el = document.querySelector('[data-workspace-total="' + key + '"]'); if (el && total !== null) el.textContent = new Intl.NumberFormat(document.documentElement.lang).format(total); });
             Object.entries(data.categories).forEach(([key, category]) => {
                 document.querySelectorAll('[data-nav-workspace-count="'+key+'"]').forEach(badge => {
@@ -124,23 +121,15 @@
                 const previewCount=document.querySelector('[data-workspace-preview-count="'+key+'"]'); if(previewCount) previewCount.textContent=category.count;
                 const list = document.querySelector('[data-workspace-items="' + key + '"]');
                 if (!list) return;
-                // Preserve keyboard focus during polling, but apply a newly selected filter.
-                if (list.contains(document.activeElement) && list.dataset.appliedFilter === activeFilter) return;
-                list.dataset.appliedFilter = activeFilter;
+                if (list.contains(document.activeElement)) return;
                 list.replaceChildren(...category.items.map(item => notification(item, key)));
                 if (!category.items.length) { const p = document.createElement('p'); p.className = 'admin-empty'; p.textContent = config.notificationEmpty || config.pendingEmpty; list.append(p); }
             });
             updateTimes();
-        } catch (_) { const status=document.querySelector('[data-inbox-status]'); if(status) {status.hidden=false; status.textContent=config.notificationError || config.error;} }
-        finally { refreshing = false; if ((document.querySelector('[data-inbox-filter]')?.value || '') !== activeFilter) refresh(); }
+        } catch (_) { document.querySelectorAll('[data-inbox-status]').forEach(status => {status.hidden=false; status.textContent=config.notificationError || config.error;}); }
+        finally { refreshing = false; }
     }
-    document.querySelector('[data-inbox-filter]')?.addEventListener('change', event => {
-        const filter=event.target.value;
-        const status=document.querySelector('[data-inbox-status]'); if(status) {status.hidden=false;status.textContent=config.notificationLoading || config.loading;}
-        const all=document.querySelector('.admin-inbox-view-all');
-        if(all) all.href=config.notifications+(filter?'?category='+encodeURIComponent(filter):'');
-        refresh();
-    });
+
     document.addEventListener('click', async event => {
         const toggle=event.target.closest('[data-notice-toggle]');
         const notice=event.target.closest('a[data-notice-key]');

@@ -67,30 +67,6 @@
                     <button class="btn-collapse d-flex gap-3 align-items-center bg-transparent border-0 p-0"
                             type="button"
                             data-toggle="collapse"
-                            data-target="#showInfoSettings_03"
-                            aria-expanded="false">
-                        <div class="btn-collapse-icon border bg-light icon-btn rounded-circle text-dark">
-                            <i class="fi fi-sr-angle-right"></i>
-                        </div>
-                        <span class="fw-bold text-start">{{ translate('Visit_Website') }}</span>
-                    </button>
-                </div>
-
-                <div class="collapse mt-3" id="showInfoSettings_03">
-                    <div class="card card-body">
-                        <p class="fs-12">
-                            {{ translate('selecting_the_visit_website_option_will_redirect_you_to_the_store_details_page_on_the_customer_website_where_your_stores_information_can_be_viewed.') }}.
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-    
-            <div class="p-12 p-sm-20 bg-section rounded mb-3 mb-sm-20">
-                <div class="d-flex gap-3 align-items-center justify-content-between overflow-hidden">
-                    <button class="btn-collapse d-flex gap-3 align-items-center bg-transparent border-0 p-0"
-                            type="button"
-                            data-toggle="collapse"
                             data-target="#showInfoSettings_04"
                             aria-expanded="false">
                         <div class="btn-collapse-icon border bg-light icon-btn rounded-circle text-dark">

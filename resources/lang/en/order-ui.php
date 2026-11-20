@@ -8,6 +8,8 @@ return [
     'payment_method' => 'Payment method',
     'order_total' => 'Order total',
     'refund_amount' => 'Refunded amount',
+    'refund_amount_display' => 'Refunded :amount',
+    'canceled_refund_pending' => 'Canceled · refund pending',
     'states' => [
         'paid' => 'Paid', 'unpaid' => 'Unpaid', 'cash_on_delivery' => 'Cash on delivery',
         'pending' => 'Awaiting review', 'confirmed' => 'Confirmed', 'sent_to_vendor' => 'Sent to the vendor',

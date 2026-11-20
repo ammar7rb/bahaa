@@ -9,7 +9,7 @@
 @php
     $tr = static fn ($key) => __('company-financials.'.$key);
     $label = static fn ($value) => $value === null || $value === '' ? '—' : (\Illuminate\Support\Facades\Lang::has('financials.labels.'.$value) ? __('financials.labels.'.$value) : $value);
-    $money = static fn ($value, $currency) => $value === null ? '—' : number_format((float)$value,3).' '.($currency ?: '—');
+    $money = static fn ($value, $currency) => $value === null ? '—' : number_format((float)$value, 2).' '.($currency ?: '—');
     $icons = ['incoming'=>'tio-receipt','sales'=>'tio-receipt','packages'=>'tio-cube','shipping'=>'tio-truck','invoice_dues'=>'tio-document-text','shipping_dues'=>'tio-time','returns'=>'tio-replay','vendor_accounts'=>'tio-wallet','settlements'=>'tio-time'];
     $columns = match($tab) {
         'vendor_debts'=>[],

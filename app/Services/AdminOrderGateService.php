@@ -457,6 +457,10 @@ class AdminOrderGateService
                         ['financial_before'=>['refund_status'=>'scheduled','customer_wallet'=>$walletBefore],
                             'financial_after'=>['refund_status'=>'completed','customer_wallet'=>(float)$customer->fresh()->wallet_balance],
                             'amount'=>(float)$locked->amount,'reference'=>$reference]);
+                    DB::afterCommit(fn () => app(CustomerCommunicationService::class)->recordRefund(
+                        (int) $locked->customer_id, (int) $locked->order_id, 'investigation-'.$locked->id,
+                        (float) $locked->amount, 'purchase_wallet'
+                    ));
                     return true;
                 }, 3);
                 $count += $done ? 1 : 0;

@@ -78,6 +78,10 @@ class CustomerCommunicationService
             return ['id' => $notice->id, 'title' => $notice->title, 'description' => $description,
                 'created_at' => $notice->created_at?->toIso8601String(), 'target' => $target, 'url' => $url,
                 'current' => $latestId === (int) $notice->id];
+        } elseif (preg_match('/^order-refund-(\d+)-/', $key, $match)
+            && Order::whereKey($match[1])->where('customer_id', $customerId)->where('is_guest', 0)->exists()) {
+            $target = ['type' => 'order', 'id' => (int) $match[1]];
+            $url = route('account-order-details', ['id' => (int) $match[1]]);
         } elseif (preg_match('/^support-reply-(\d+)-/', $key, $match)
             && SupportTicket::visibleToSubject()->whereKey($match[1])->where('customer_id', $customerId)->exists()) {
             $target = ['type' => 'message', 'id' => (int) $match[1]];
@@ -135,6 +139,15 @@ class CustomerCommunicationService
      * Milestones that do not change the order status column (order received, payment
      * accepted, order ready for shipping) still reach the customer, once each.
      */
+    /** A completed refund for an order, shown in the customer's notifications. */
+    public function recordRefund(int $customerId, int $orderId, int|string $refundId, float $amount, ?string $method = null): void
+    {
+        if ($amount <= 0 || !$customerId || !Order::whereKey($orderId)->where('customer_id', $customerId)->where('is_guest', 0)->exists()) return;
+        $destination = in_array($method, ['purchase_wallet', 'customer_wallet'], true) ? ' في رصيد محفظتك' : '';
+        $this->record($customerId, 'order-refund-'.$orderId.'-'.$refundId, 'استرداد مبلغ الطلب #'.$orderId,
+            'تم رد '.number_format($amount, 2).' ج.م'.$destination.' عن طلبك #'.$orderId.'.');
+    }
+
     public function recordOrderStage(object|array $order, string $stage): void
     {
         $customerId = (int) data_get($order, 'customer_id');

@@ -5,10 +5,13 @@
     $v2Local = session('local', app()->getLocale());
     $v2Languages = getWebConfig(name: 'language') ?? [];
     $v2LocalFlag = getLanguageFlagCode($v2Local);
-    $inboxFilter = request()->routeIs('admin.workspace.notifications') ? request()->query('category') : null;
-    $inboxFilter = in_array($inboxFilter, \App\Services\AdminNotificationInbox::CATEGORIES, true) ? $inboxFilter : null;
-    $workspaceSnapshot = ['categories'=>['inbox'=>app(\App\Services\AdminNotificationInbox::class)->snapshot($inboxFilter)]];
-    $workspaceMenus = ['inbox'=>['inbox_title', 'bell', route('admin.workspace.notifications', $inboxFilter ? ['category'=>$inboxFilter] : [])]];
+    $workspaceSnapshot = app(\App\Services\AdminNotificationInbox::class)->headerSnapshots();
+    $workspaceMenus = [
+        'payments' => 'credit-card',
+        'customer_orders' => 'shopping-cart',
+        'products' => 'box',
+        'other' => 'bell',
+    ];
 @endphp
 <header class="v2-header">
     <div class="v2-header-brand">
@@ -46,10 +49,13 @@
         <div id="admin-search-results" class="admin-search-results" role="listbox" hidden></div>
     </div>
     <div class="v2-header-right">
-        @foreach($workspaceMenus as $kind => [$label, $icon, $url])
-            @if(isset($workspaceSnapshot['categories'][$kind]) && ($kind !== 'payments' || Helpers::module_permission_check('orders') || Helpers::module_permission_check('people')))
+        <div class="admin-inbox-channels">
+        @foreach($workspaceMenus as $channel => $icon)
                 @php
-                    $category = $workspaceSnapshot['categories'][$kind];
+                    $kind = 'inbox_'.$channel;
+                    $label = 'inbox_channel_'.$channel;
+                    $url = route('admin.workspace.notifications', ['category' => $channel]);
+                    $category = $workspaceSnapshot[$kind];
                 @endphp
                 <div class="v2-dropdown">
                     <button class="v2-icon-btn admin-inbox-toggle" type="button" data-v2-dropdown-toggle data-workspace-label="{{ translate($label) }}" aria-expanded="false" aria-label="{{ translate($label) }} ({{ $category['count'] }})" title="{{ translate($label) }}">
@@ -58,7 +64,7 @@
                     </button>
                     <div class="v2-dropdown-menu admin-inbox">
                         <div class="admin-inbox-heading"><span class="admin-inbox-heading-icon"><i class="fi fi-rr-{{ $icon }}" aria-hidden="true"></i></span><div><h4>{{ translate($label) }}</h4><span>{{ translate('workspace_notifications_hint') }}</span></div><span class="admin-inbox-total" data-workspace-preview-count="{{ $kind }}">{{ $category['count'] }}</span></div>
-                        <label class="admin-inbox-filter">{{ translate('inbox_filter') }}<select data-inbox-filter class="form-control"><option value="">{{ translate('all') }}</option>@foreach(\App\Services\AdminNotificationInbox::CATEGORIES as $filter)<option value="{{ $filter }}" @selected($inboxFilter === $filter)>{{ translate('inbox_'.$filter) }}</option>@endforeach</select></label><p class="admin-empty" data-inbox-status role="status" hidden></p>
+                        <p class="admin-empty" data-inbox-status role="status" hidden></p>
                         <div class="v2-pop-scroll" data-workspace-items="{{ $kind }}">
                             @forelse($category['items'] as $item)
                                 @include('layouts.admin.partials.v2._notification-item', ['item'=>$item, 'kind'=>$kind])
@@ -69,8 +75,8 @@
                         <a class="admin-inbox-view-all" href="{{ $url }}">{{ translate('view_all') }}<i class="fi fi-rr-arrow-small-left" aria-hidden="true"></i></a>
                     </div>
                 </div>
-            @endif
         @endforeach
+        </div>
         {{-- Language switcher --}}
         <div class="v2-dropdown">
             <button class="v2-lang-btn" type="button" data-v2-dropdown-toggle

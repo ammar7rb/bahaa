@@ -147,7 +147,7 @@
                                         <label class="form-label" for="">{{ translate('Phone') }}
                                             <span class="text-danger">*</span>
                                         </label>
-                                        <input class="form-control" type="tel" name="company_phone"
+                                        <input class="form-control" type="tel" name="company_phone" data-international-phone
                                             value="{{ $businessSetting['company_phone'] }}"
                                             placeholder="{{ translate('01xxxxxxxx') }}">
                                     </div>

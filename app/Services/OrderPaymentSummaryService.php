@@ -12,13 +12,16 @@ class OrderPaymentSummaryService
     {
         $lineAmount = $order->details->sum(fn ($line) => $line->refundRequest->where('status', 'refunded')->max('amount') ?? 0);
         $completedRefund = (float) $lineAmount;
+        $pendingRefund = $order->details->contains(fn ($line) => $line->refundRequest->whereIn('status', ['pending', 'approved'])->isNotEmpty());
         // Older flows have their own payment records. Use the largest recorded total if legacy records overlap.
-        foreach ([['order_refund_ledgers', 'purchase_amount', 'available'], ['order_admin_purchase_refunds', 'amount', 'completed'],
-            ['order_insurances', 'order_amount', 'completed', 'purchase_refund_status']] as $record) {
-            [$table, $amount, $status] = $record;
-            $statusColumn = $record[3] ?? 'status';
+        foreach ([['order_refund_ledgers', 'purchase_amount', 'available', 'held'], ['order_admin_purchase_refunds', 'amount', 'completed', ['scheduled', 'customer_requested', 'wallet_approved']],
+            ['order_insurances', 'order_amount', 'completed', 'scheduled', 'purchase_refund_status']] as $record) {
+            [$table, $amount, $status, $pendingStatus] = $record;
+            $statusColumn = $record[4] ?? 'status';
             if (Schema::hasColumn($table, $statusColumn)) {
-                $completedRefund = max($completedRefund, (float) DB::table($table)->where('order_id', $order->id)->where($statusColumn, $status)->sum($amount));
+                $refund = DB::table($table)->where('order_id', $order->id);
+                $completedRefund = max($completedRefund, (float) (clone $refund)->where($statusColumn, $status)->sum($amount));
+                $pendingRefund = $pendingRefund || $refund->whereIn($statusColumn, (array) $pendingStatus)->where($amount, '>', 0)->exists();
             }
         }
 
@@ -31,7 +34,7 @@ class OrderPaymentSummaryService
             $order->payment_method === 'cash_on_delivery' => 'cash_on_delivery',
             default => 'unpaid',
         };
-        return ['status' => $status, 'refunded_amount' => $completedRefund];
+        return ['status' => $status, 'refunded_amount' => $completedRefund, 'refund_pending' => $pendingRefund];
     }
 
     public function forOrder(Order $order): array

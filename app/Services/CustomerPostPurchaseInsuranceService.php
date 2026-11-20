@@ -366,6 +366,10 @@ class CustomerPostPurchaseInsuranceService
                         'operational_blocked_by' => null,
                         'operational_block_reason' => 'purchase_refund_completed',
                     ]);
+                    DB::afterCommit(fn () => app(CustomerCommunicationService::class)->recordRefund(
+                        (int) $locked->customer_id, (int) $locked->order_id, 'insurance-'.$locked->id,
+                        (float) $locked->order_amount, 'purchase_wallet'
+                    ));
                     event(new OrderStatusEvent(
                         key: 'customer_purchase_refund_completed',
                         type: 'customer',

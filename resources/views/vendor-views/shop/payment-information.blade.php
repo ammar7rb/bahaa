@@ -43,7 +43,7 @@
                                 @csrf
                                 <div class="input-group">
                                     <input type="search" name="search" value="{{ request('search') }}"
-                                        class="form-control" placeholder="Search By Method Name">
+                                        class="form-control" placeholder="ابحث باسم الطريقة">
                                     <div class="input-group-append">
                                         <button type="submit" class="input-group-text bg-light">
                                             <i class="fi fi-rr-search"></i>
@@ -82,7 +82,7 @@
                                     <td>
                                         <div class="d-flex g-2 align-items-center">
                                             <span class="max-w-150px text-truncate d-block">
-                                                {{ $method->method_name ?? 'N/A' }}
+                                                {{ translatePaymentText($method->method_name ?? '') ?: '—' }}
                                             </span>
                                             @if ($method->is_default == 1)
                                                 <small class="badge--primary-2 p-1">{{ translate('Default') }}</small>
@@ -91,7 +91,7 @@
                                         </div>
                                     </td>
 
-                                    <td>{{ $method->withdraw_method->method_name ?? 'N/A' }}</td>
+                                    <td>{{ translatePaymentText($method->withdraw_method->method_name ?? '') ?: '—' }}</td>
                                     <td>
                                         <table class="table-borderless" role="presentation">
                                             <tbody>
@@ -244,7 +244,7 @@
                                     @foreach ($withdrawalMethods as $method)
                                         <option value="{{ $method->id }}"
                                             {{ $method['is_default'] ? 'selected' : '' }}>
-                                            {{ $method?->method_name ?? '' }}
+                                            {{ translatePaymentText($method?->method_name ?? '') }}
                                         </option>
                                     @endforeach
                                 </select>
@@ -268,11 +268,11 @@
                                         @foreach ($method['method_fields'] as $item)
                                             <div class="form-group">
                                                 <label class="form-label text-dark">
-                                                    {{ translate($item['input_name']) }}
+                                                    {{ translatePaymentText($item['input_name']) }}
                                                     <span class="text-danger">{{ $item['is_required'] ? '*' : '' }}</span>
                                                 </label>
                                                 <input type="{{ $item['input_type'] == 'phone' ? 'tel' : $item['input_type'] }}" class="form-control"
-                                                    placeholder="{{ translate($item['placeholder']) }}"
+                                                    placeholder="{{ translatePaymentText($item['placeholder']) }}"
                                                     name="method_info[{{ $item['input_name'] }}]"
                                                     {{ $item['is_required'] ? 'required' : '' }}>
                                             </div>

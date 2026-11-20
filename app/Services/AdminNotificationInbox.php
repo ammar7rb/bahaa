@@ -9,7 +9,14 @@ use Illuminate\Support\Facades\Schema;
 /** Read existing events directly. Rendering and polling never insert notifications. */
 class AdminNotificationInbox
 {
-    public const CATEGORIES = ['orders', 'vendor_orders', 'vendor_products', 'vendor_deposits', 'customer_deposits', 'medical', 'vendor_messages', 'customer_messages', 'support'];
+    public const CATEGORIES = ['orders', 'order_payments', 'vendor_orders', 'vendor_products', 'vendor_deposits', 'customer_deposits', 'medical', 'vendor_messages', 'customer_messages', 'support'];
+    public const CHANNELS = [
+        'payments' => ['order_payments', 'vendor_deposits', 'customer_deposits'],
+        'customer_orders' => ['orders', 'vendor_orders'],
+        'products' => ['vendor_products'],
+        'other' => ['medical', 'vendor_messages', 'customer_messages', 'support'],
+    ];
+
     public const WINDOW_DAYS = 14;
 
     public static function recordVendorAlert(string $key, array $attributes): void
@@ -123,7 +130,7 @@ class AdminNotificationInbox
             }
             if (!$productId && !$orderId) continue;
             // Customer-side order alerts (e.g. paid without a package) sit with new orders, not vendor alerts.
-            $category = $productId ? 'vendor_products' : (str_ends_with($key, ':paid-without-package') ? 'orders' : 'vendor_orders');
+            $category = $productId ? 'vendor_products' : (preg_match('/:(paid-without-package|ready-after-package)$/', $key) ? 'orders' : 'vendor_orders');
             if (($category === 'vendor_products' && !$catalog) || ($category !== 'vendor_products' && !$orders)) continue;
             $seller = $row->seller_id ? $sellers->get($row->seller_id) : null;
             $url = $productId ? route('admin.products.view', ['addedBy' => 'vendor', 'id' => $productId])
@@ -164,7 +171,7 @@ class AdminNotificationInbox
         foreach ($proofs as $proof) {
             $order = $proofOrders->get($proof->order_id);
             if (!$order) continue;
-            $items->push($this->item('order:payment:'.$proof->id, 'orders', 'إثبات دفع لطلب #'.$order->id, $subject($order),
+            $items->push($this->item('order:payment:'.$proof->id, 'order_payments', 'إثبات دفع لطلب #'.$order->id, $subject($order),
                 number_format((float) $order->order_amount, 2).' ج.م · '.($order->payment_status === 'paid' ? 'تم اعتماد الدفع' : 'بانتظار مراجعة الدفع'),
                 $proof->created_at, route('admin.orders.details', $order->id), 'credit-card'));
         }
@@ -179,8 +186,26 @@ class AdminNotificationInbox
 
     public function snapshot(?string $category = null): array
     {
+        return $this->preview($this->filter($this->items(), $category));
+    }
+
+    public function filter(\Illuminate\Support\Collection $items, ?string $category): \Illuminate\Support\Collection
+    {
+        return $category ? $items->whereIn('category', self::CHANNELS[$category] ?? [$category])->values() : $items;
+    }
+
+    public function headerSnapshots(): array
+    {
         $items = $this->items();
-        $filtered = $category ? $items->where('category', $category) : $items;
+        $channels = ['inbox' => $this->preview($items)];
+        foreach (self::CHANNELS as $channel => $categories) {
+            $channels['inbox_'.$channel] = $this->preview($items->whereIn('category', $categories));
+        }
+        return $channels;
+    }
+
+    private function preview(\Illuminate\Support\Collection $filtered): array
+    {
         return ['count' => $filtered->where('unread', true)->count(),
             'items' => $filtered->take(20)->values()->all()];
     }

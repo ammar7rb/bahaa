@@ -3,6 +3,8 @@
 namespace App\Listeners;
 
 use App\Events\RefundEvent;
+use App\Services\CustomerCommunicationService;
+use Illuminate\Support\Facades\DB;
 use App\Traits\PushNotificationTrait;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Queue\InteractsWithQueue;
@@ -53,7 +55,11 @@ class RefundListener
             return;
         }
 
-        if ($status == 'refunded') {
+        if ($status === 'refunded') {
+            DB::afterCommit(fn () => app(CustomerCommunicationService::class)->recordRefund(
+                (int) data_get($order, 'customer_id'), (int) data_get($order, 'id'),
+                (int) data_get($event->refund, 'id'), (float) data_get($event->refund, 'amount')
+            ));
             $this->sendOrderNotification(key: 'order_refunded_message', type: 'customer', order: $order, data: $data);
         } elseif ($status == 'rejected') {
             $this->sendOrderNotification(key: 'refund_request_canceled_message', type: 'customer', order: $order, data: $data);

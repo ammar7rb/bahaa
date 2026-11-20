@@ -1,4 +1,4 @@
-<script src="{{ dynamicAsset(path: 'public/assets/front-end/js/egypt-phone-validation.js') }}" defer></script>
+<script src="{{ dynamicAsset(path: 'public/assets/front-end/js/egypt-phone-validation.js') }}?v=20261121" defer></script>
 @guest('customer')
 <script>
 document.addEventListener('click', function (event) {

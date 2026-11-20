@@ -8,6 +8,8 @@ return [
     'payment_method' => 'طريقة الدفع',
     'order_total' => 'إجمالي الطلب',
     'refund_amount' => 'المبلغ المسترد',
+    'refund_amount_display' => 'تم رد :amount',
+    'canceled_refund_pending' => 'ملغي · جارٍ رد المبلغ',
     'states' => [
         'paid' => 'تم الدفع', 'unpaid' => 'لم يتم الدفع', 'cash_on_delivery' => 'الدفع عند الاستلام',
         'pending' => 'بانتظار المراجعة', 'confirmed' => 'تم تأكيد الطلب', 'sent_to_vendor' => 'تم الإرسال للتاجر',

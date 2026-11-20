@@ -6,7 +6,7 @@
 @section('content')
 @php
     $titles=['list'=>'قائمة العملاء','payments'=>'مدفوعات','debts'=>'الديون','subscriptions'=>'الاشتراكات'];
-    $money=fn($amount)=>number_format((float)$amount,3).' '.$currency;
+    $money=fn($amount)=>number_format((float)$amount, 2).' '.$currency;
     $can=fn($permission)=>\App\Services\CustomerAccountAccess::allows($permission);
     $accountLink=fn($id)=>route('admin.customer.accounts.index',['page'=>$page,'customer_id'=>$id]);
     $identity=function($account){return \App\Services\AdministrativeReferenceService::format('customer',(int)$account->id);};

@@ -697,7 +697,7 @@ class Product extends Model
                 if ($workspace->enabled() && $workspace->sellerId() && ($workspace->state($model)?->publication_suspended || in_array($workspace->state($model)?->review_state, ['suspended', 'rejected', 'deleted'], true))) {
                     throw \Illuminate\Validation\ValidationException::withMessages(['publication' => 'يلزم اعتماد الإدارة قبل إعادة نشر هذا الإعلان.']);
                 }
-                if ((int) $model->request_status !== 1 || !app(\App\Services\VendorAdvertisingAccessService::class)->visible($model)) {
+                if ((int) $model->request_status !== 1 || !app(\App\Services\VendorAdvertisingAccessService::class)->visible($model, productGroups: false)) {
                     throw \Illuminate\Validation\ValidationException::withMessages(['publication' => 'يلزم اعتماد الإدارة ومساحة إعلانية سارية لنشر المنتج.']);
                 }
             }

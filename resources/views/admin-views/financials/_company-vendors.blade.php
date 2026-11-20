@@ -27,7 +27,7 @@
         @elseif($flow !== 'withdrawals')<a class="cf-record-link" href="{{ route('admin.report.financials.entry',[$flow === 'deposits' ? 'vendor_deposits' : 'vendor_ledger',$entry->id]) }}">{{ __('company-financials.view') }}</a>
         @elseif(\App\Utils\Helpers::module_permission_check('people'))<a class="cf-record-link" href="{{ route('admin.vendors.withdraw_view',[$entry->id,$entry->seller_id]) }}">{{ __('company-financials.view') }}</a>@endif</td>
         <td>{{ $name ? trim($name->f_name.' '.$name->l_name) : __('financials.vendor') }} <small><bdi>#{{ $entry->seller_id }}</bdi></small></td>
-        <td class="cf-numeric"><bdi>{{ number_format((float)$entry->amount,3) }} {{ $flow === 'deposits' ? ($entry->currency_code ?: '—') : $baseCurrency }}</bdi></td>
+        <td class="cf-numeric"><bdi>{{ number_format((float)$entry->amount, 2) }} {{ $flow === 'deposits' ? ($entry->currency_code ?: '—') : $baseCurrency }}</bdi></td>
         <td><span class="fin-badge">{{ $flow === 'withdrawals' ? __('financial-registers.cards.withdrawals_'.$entry->approved) : $label($entry->status ?? $entry->direction) }}</span></td>
         <td>@if($flow === 'settlements')<span>{{ __('company-financials.columns.due_at') }}: <bdi>{{ $entry->due_at ?: '—' }}</bdi></span>@if($entry->released_at)<small>{{ __('company-financials.released') }}: <bdi>{{ $entry->released_at }}</bdi></small>@endif
         @elseif($flow === 'deposits'){{ $label($entry->payment_method) }}<small><bdi>{{ $entry->transaction_reference ?: '—' }}</bdi></small>

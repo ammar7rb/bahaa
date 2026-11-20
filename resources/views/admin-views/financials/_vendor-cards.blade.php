@@ -4,8 +4,8 @@
 <div class="cf-metrics">
 @foreach($vendorCards as $card) @continue(!in_array($card['key'],$keys))
 <div class="cf-metric"><span>{{ __('financial-registers.cards.'.$card['key']) }}</span>
-    @if(array_key_exists('values',$card))<strong>@forelse($card['values'] as $value)<bdi>{{ number_format((float)$value->amount,3) }} {{ $value->currency ?: '—' }}</bdi>@empty — @endforelse</strong>
-    @elseif($card['value'] !== null)<strong><bdi>{{ number_format((float)$card['value'],3) }} {{ $card['currency'] }}</bdi></strong>
+    @if(array_key_exists('values',$card))<strong>@forelse($card['values'] as $value)<bdi>{{ number_format((float)$value->amount, 2) }} {{ $value->currency ?: '—' }}</bdi>@empty — @endforelse</strong>
+    @elseif($card['value'] !== null)<strong><bdi>{{ number_format((float)$card['value'], 2) }} {{ $card['currency'] }}</bdi></strong>
     @elseif(isset($card['currency']))<strong>—</strong>
     @else<strong><bdi>{{ number_format($card['count']) }}</bdi></strong>@endif
     <small>{{ number_format($card['count']) }} {{ __('company-financials.count') }}</small>

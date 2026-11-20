@@ -1,3 +1,5 @@
+{{-- Every order tab (details, tracking, vendor, reviews, delivery) renders this summary; compute the payment view when the tab controller did not pass it. --}}
+@php($paymentPresentation = $paymentPresentation ?? app(\App\Services\OrderPaymentSummaryService::class)->forCustomerDetails($order))
 <section class="customer-order-overview border rounded-3 p-3 p-lg-4 mb-3 bg-light" aria-labelledby="customer-order-overview">
     <h1 id="customer-order-overview" class="h4 fw-bold mb-3">{{ orderUiText('order_number', ['id' => $order->id]) }}</h1>
     <dl class="row g-3 mb-0">

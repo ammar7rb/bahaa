@@ -43,13 +43,18 @@ class VendorAdvertisingAccessService
     /** Correlated SQL also protects direct product details and checkout checks. */
     private static ?bool $productGroupsReady = null;
 
-    public function constrain($query): void
+    /**
+     * @param bool $productGroups hide grouped products that are not their group's public leader.
+     *        Publication decisions (approval, republish) pass false: a hidden group member must
+     *        still be approvable so it can take over when it becomes the leader.
+     */
+    public function constrain($query, bool $productGroups = true): void
     {
         // Same product from several vendors: only the group's leader is listed publicly.
         // Only a positive answer is cached, so the tables are picked up as soon as they exist.
         $groupsReady = app()->runningUnitTests() ? app(ProductGroupService::class)->available()
             : (self::$productGroupsReady === true || (self::$productGroupsReady = app(ProductGroupService::class)->available()));
-        if ($groupsReady) {
+        if ($productGroups && $groupsReady) {
             $query->whereNotExists(function ($grouped) {
                 $grouped->selectRaw('1')->from('product_group_items as grouped_item')
                     ->join('product_groups as grouped_group', 'grouped_group.id', '=', 'grouped_item.product_group_id')
@@ -71,14 +76,14 @@ class VendorAdvertisingAccessService
         return;
     }
 
-    public function visible(?Product $product, bool $requireApproval = false): bool
+    public function visible(?Product $product, bool $requireApproval = false, bool $productGroups = true): bool
     {
         if (! $product) return false;
         if ($product->added_by === 'admin') return true;
         if ($requireApproval && (config('vendor_advertising.enabled') || config('vendor_product_workspace.enabled'))
             && ((int) $product->request_status !== 1 || (int) $product->status !== 1)) return false;
         $query = Product::withoutGlobalScopes()->whereKey($product->id);
-        $this->constrain($query);
+        $this->constrain($query, $productGroups);
         return $query->exists();
     }
 }

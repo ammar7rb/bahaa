@@ -10,8 +10,8 @@
             <td><span class="fin-status" data-tone="{{ in_array($entry['status'],['paid','approved']) ? 'success' : (in_array($entry['status'],['pending','pending_review','held','disputed','legacy_review']) ? 'pending' : 'neutral') }}">{{ $financialLabel($entry['status']) }}</span>
                 @if($entry['review'])<small>{{ __('financials.review') }}: {{ $financialLabel($entry['review']) }}</small>@endif
             </td><td>{{ $financialLabel($entry['method']) }}</td>
-            @if($walletSource) @foreach(['credit','amount','bonus','balance'] as $column)<td class="fin-number"><bdi>{{ number_format((float)$entry[$column],3) }}</bdi><small>{{ $entry['currency'] }}</small></td>@endforeach
-            @else<td class="fin-number"><bdi>{{ number_format((float)$entry['amount'],3) }}</bdi><small>{{ $entry['currency'] }}</small></td>@endif
+            @if($walletSource) @foreach(['credit','amount','bonus','balance'] as $column)<td class="fin-number"><bdi>{{ number_format((float)$entry[$column], 2) }}</bdi><small>{{ $entry['currency'] }}</small></td>@endforeach
+            @else<td class="fin-number"><bdi>{{ number_format((float)$entry['amount'], 2) }}</bdi><small>{{ $entry['currency'] }}</small></td>@endif
             <td><time><bdi>{{ $entry['date'] }}</bdi></time></td><td><a class="fin-row-link" href="{{ route('admin.report.financials.entry',[$entry['source'],$entry['id']]) }}" aria-label="{{ __('financials.view') }} #{{ $entry['id'] }}"><i class="tio-visible-outlined" aria-hidden="true"></i></a></td></tr>
     @empty<tr><td colspan="{{ $walletSource ? 11 : 8 }}" class="fin-empty"><i class="tio-search" aria-hidden="true"></i><strong>{{ __('financials.empty') }}</strong><span>{{ __('financials.empty_help') }}</span></td></tr>@endforelse</tbody></table>
 </div>

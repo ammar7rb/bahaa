@@ -68,7 +68,7 @@ class SellerProductReviewService
             if (config('vendor_product_workspace.enabled')) {
                 app(\App\Services\VendorProductWorkspaceService::class)->approve($product);
             }
-            if ((config('vendor_advertising.enabled') || config('vendor_product_workspace.enabled')) && !app(VendorAdvertisingAccessService::class)->visible($product)) {
+            if ((config('vendor_advertising.enabled') || config('vendor_product_workspace.enabled')) && !app(VendorAdvertisingAccessService::class)->visible($product, productGroups: false)) {
                 throw new DomainException('يلزم ربط المنتج بمساحة إعلانية سارية قبل اعتماد النشر.');
             }
             if ($product->category_review_required) throw new DomainException('category_assignment_required_before_publish');
@@ -154,6 +154,12 @@ class SellerProductReviewService
         }
         if (in_array($status, [self::APPROVED_PUBLISHED, self::SUSPENDED, self::REJECTED], true)) {
             $this->notifySeller($product->fresh(['seller']), $status);
+        }
+        // A review decision can change which group member is publishable: recompute its public leader now.
+        $groupService = app(ProductGroupService::class);
+        if ($groupService->available()) {
+            $groupId = \Illuminate\Support\Facades\DB::table('product_group_items')->where('product_id', $product->id)->value('product_group_id');
+            if ($groupId) $groupService->refresh((int) $groupId);
         }
 
         return $product->fresh();

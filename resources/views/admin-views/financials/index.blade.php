@@ -54,7 +54,7 @@
                                 <dd>
                                     @if($metric['value'] === null)<span class="fin-help">{{ __('financials.not_available') }}</span>
                                     @elseif(!$metric['value'])<span>—</span>
-                                    @else @foreach($metric['value'] as $value)<span class="fin-money"><bdi>{{ number_format((float)$value['amount'],3) }}</bdi> <small>{{ $value['currency'] }}</small></span>@endforeach
+                                    @else @foreach($metric['value'] as $value)<span class="fin-money"><bdi>{{ number_format((float)$value['amount'], 2) }}</bdi> <small>{{ $value['currency'] }}</small></span>@endforeach
                                     @endif
                                 </dd>
                             </div>

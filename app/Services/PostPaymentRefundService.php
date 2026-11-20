@@ -140,6 +140,10 @@ class PostPaymentRefundService
                             $amount = min((float) $purchase->held_amount, (float) $locked->purchase_amount);
                             $purchase->decrement('held_amount', $amount);
                             $purchase->increment('available_amount', $amount);
+                            DB::afterCommit(fn () => app(CustomerCommunicationService::class)->recordRefund(
+                                (int) $locked->customer_id, (int) $locked->order_id, 'balance-'.$locked->id,
+                                $amount, 'purchase_wallet'
+                            ));
                         }
 
                         if ($locked->insurance_available_at?->lte(now()) && Schema::hasTable('customer_insurance_balances')) {

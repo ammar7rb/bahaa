@@ -347,7 +347,23 @@ class CustomerPurchaseEligibilityService
         $updates = ['customer_pending_reasons' => json_encode($reasons), 'customer_fulfillment_status' => $reasons ? 'pending_requirements' : 'preparing'];
         if (!$reasons) $updates['customer_eligible_at'] = now();
         // Keep vendor assignment, access restrictions and fulfillment routing intact.
-        DB::table('orders')->where('id', $order->id)->whereNull('customer_eligible_at')->update($updates);
+        $changed = DB::table('orders')->where('id', $order->id)->whereNull('customer_eligible_at')->update($updates);
+        $before = json_decode((string) $order->getRawOriginal('customer_pending_reasons'), true) ?: [];
+        if ($changed && !$reasons && array_intersect($before, ['monthly_subscription', 'purchasing_limit'])) {
+            // The order was waiting for a package and now continues on its own: tell both sides.
+            $orderId = (int) $order->id; $customerId = (int) $order->customer_id;
+            DB::afterCommit(function () use ($orderId, $customerId, $customer) {
+                $name = trim(($customer->f_name ?? '').' '.($customer->l_name ?? '')) ?: ('#'.$customerId);
+                AdminNotificationInbox::recordVendorAlert('admin-order:'.$orderId.':ready-after-package', [
+                    'sent_by' => 'system', 'sent_to' => 'admin', 'customer_id' => $customerId,
+                    'title' => 'طلب جاهز بعد اشتراك العميل',
+                    'description' => 'طلب #'.$orderId.' — اشترك العميل '.$name.' في باقة واستوفى الطلب شروطه. راجع الطلب واختر التاجر ثم أرسله للتنفيذ.',
+                    'notification_count' => 1, 'status' => 1,
+                ]);
+                app(CustomerPaymentNotificationService::class)->notify($customerId, 'order-'.$orderId.'-package-activated',
+                    'تم تفعيل باقتك، وطلبك #'.$orderId.' استوفى الشروط وانتقل للمراجعة والتنفيذ. سنبلغك بكل خطوة.');
+            });
+        }
     }
 
     /**

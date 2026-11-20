@@ -13,12 +13,18 @@
             <div><h1>{{ 'محادثة الدعم' }}</h1></div>
             <span class="support-chat-status" data-chat-status role="status" hidden></span>
         </header>
-        <div class="support-chat-intro"><p>{{ $conversation->description }}</p>
-            @foreach($conversation->attachment_full_url ?? [] as $file)
-                @include('customer-support.attachment',['file'=>$file,'messageId'=>'initial','attachmentIndex'=>$loop->index])
-            @endforeach
-        </div>
         <div class="support-chat-log" role="log" aria-label="رسائل المحادثة" aria-live="polite" aria-relevant="additions" tabindex="0" data-chat-log>
+            {{-- The ticket's opening message is part of the conversation, shown as the first bubble. --}}
+            @if(trim((string) $conversation->description) !== '')
+                <article class="support-chat-message {{ $conversation->type === 'admin_message' ? 'is-support' : 'is-own' }}">
+                    <strong>{{ $conversation->type === 'admin_message' ? 'فريق الدعم' : 'أنت' }}</strong>
+                    <p>{{ \App\Models\Contact::humanize($conversation->description) }}</p>
+                    @foreach($conversation->attachment_full_url ?? [] as $file)
+                        @include('customer-support.attachment',['file'=>$file,'messageId'=>'initial','attachmentIndex'=>$loop->index])
+                    @endforeach
+                    <time datetime="{{ $conversation->created_at?->toIso8601String() }}">{{ $conversation->created_at?->format('Y/m/d · H:i') }}</time>
+                </article>
+            @endif
             @foreach($conversation->conversations->sortBy('id') as $message)
                 <article class="support-chat-message {{ $message->admin_id ? 'is-support' : 'is-own' }}" data-message-id="{{ $message->id }}">
                     <strong>{{ $message->admin_id ? 'فريق الدعم' : 'أنت' }}</strong>
@@ -29,7 +35,7 @@
                     <time datetime="{{ $message->created_at?->toIso8601String() }}">{{ $message->created_at?->format('Y/m/d · H:i') }}</time>
                 </article>
             @endforeach
-            <p class="support-chat-empty" data-chat-empty @if($conversation->conversations->isNotEmpty()) hidden @endif>ابدأ المحادثة بإرسال رسالة أو مرفق. ستظهر ردود الإدارة هنا تلقائيًا.</p>
+            <p class="support-chat-empty" data-chat-empty @if($conversation->conversations->isNotEmpty() || trim((string) $conversation->description) !== "") hidden @endif>ابدأ المحادثة بإرسال رسالة أو مرفق. ستظهر ردود الإدارة هنا تلقائيًا.</p>
         </div>
         <button type="button" class="support-chat-new" data-chat-new hidden>رسائل جديدة · الانتقال لآخر رسالة</button>
         <form class="support-chat-composer" method="post" action="{{ route('support-ticket.comment',$conversation->id) }}" enctype="multipart/form-data" data-chat-form>

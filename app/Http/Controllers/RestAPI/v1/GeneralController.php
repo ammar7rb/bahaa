@@ -38,18 +38,24 @@ class GeneralController extends Controller
 
     public function contact_store(Request $request): JsonResponse
     {
+        if (is_string($request->input('mobile_number'))) {
+            $request->merge(['mobile_number' => app(\App\Services\EgyptPhoneService::class)->normalizeLocal($request->input('mobile_number')) ?: null]);
+        }
         $validator = Validator::make($request->all(), [
-            'mobile_number' => 'required',
+            // A phone number OR an email is enough (e.g. password reset support).
+            'mobile_number' => 'required_without:email|nullable|string|regex:/^01[0125][0-9]{8}$/',
             'subject' => 'required',
             'message' => 'required',
-            'email' => 'required',
+            'email' => 'required_without:mobile_number|nullable|email',
             'name' => 'required',
         ], [
-            'name.required' => 'Name is Empty!',
-            'mobile_number.required' => 'Mobile Number is Empty!',
-            'subject.required' => ' Subject is Empty!',
-            'message.required' => 'Message is Empty!',
-            'email.required' => 'Email is Empty!',
+            'name.required' => 'اكتب الاسم.',
+            'mobile_number.required_without' => 'أدخل رقم الموبايل أو البريد الإلكتروني.',
+            'email.required_without' => 'أدخل رقم الموبايل أو البريد الإلكتروني.',
+            'mobile_number.regex' => 'أدخل رقم موبايل مصري صحيح من 11 رقمًا.',
+            'email.email' => 'البريد الإلكتروني غير صحيح.',
+            'subject.required' => 'اكتب عنوان الرسالة.',
+            'message.required' => 'اكتب الرسالة.',
         ]);
 
         if ($validator->fails()) {
@@ -58,8 +64,8 @@ class GeneralController extends Controller
 
         $contact = Contact::create([
             'name' => $request['name'],
-            'email' => $request['email'],
-            'mobile_number' => $request['mobile_number'],
+            'email' => $request['email'] ?? '',
+            'mobile_number' => $request['mobile_number'] ?? '',
             'subject' => $request['subject'],
             'message' => $request['message']
         ]);

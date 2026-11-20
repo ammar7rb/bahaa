@@ -154,7 +154,7 @@ class CustomerPackageCancellationService
             $order->forceFill(['commerce_flow_status' => 'cancelled', 'commerce_flow_status_updated_at' => now(),
                 'operational_blocked_by' => null, 'operational_block_reason' => 'purchase_refund_completed'])->save();
             app(CustomerPaymentNotificationService::class)->notify((int) $row->customer_id, 'order-status-'.$order->id.'-package-refund-completed',
-                'تم تسجيل رد ثمن الطلب #'.$order->id.'.');
+                'تم رد '.formatOrderMoney($row->amount).' عن طلبك #'.$order->id.'.');
             return $row->fresh();
         }, 3);
     }
