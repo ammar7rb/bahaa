@@ -65,7 +65,8 @@ class RefundController extends Controller
                 'auth-001' => translate('Your existing session token does not authorize you any more')
             ], 401);
         }
-        $order_details = OrderDetail::find($request->order_details_id);
+        $request->validate(['order_details_id' => 'required|integer|min:1']);
+        $order_details = OrderDetail::forSeller((int) $seller->id)->findOrFail($request->integer('order_details_id'));
         $refund_request = RefundRequest::with('refund_status')->where('order_details_id',$request->order_details_id)->get();
 
             $order = Order::find($order_details->order_id);

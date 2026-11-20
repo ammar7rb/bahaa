@@ -11,6 +11,7 @@
 @endpush
 
 @section('content')
+    @include('vendor-views.product.partials._delete-image-form')
     <div class="content container-fluid">
         @include('vendor-views.product.partials._workspace-notice')
         <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
@@ -113,6 +114,7 @@
     <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/file-upload/multiple-document-upload.js') }}"></script>
 
     <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/vendor/product-add-update.js') }}"></script>
+    <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/vendor/product-add-colors-img.js') }}?v={{ filemtime(public_path('assets/back-end/js/vendor/product-add-colors-img.js')) }}"></script>
 
     <script>
         "use strict";
@@ -269,8 +271,8 @@
                                 <div class="position-relative p-2 border-dashed-2">
                                     <div class="upload--icon-btns d-flex gap-2 position-absolute z-index-2 p-2" >
                                         <button type="button" class="btn btn-square text-white btn-sm" style="background: #${color_value['color']}"><i class="tio-done"></i></button>
-                                        <a href="` + remove_url + `?id=` + product_id + `&name=` + image_name['key'] + `&color=` + color_value['color'] + `"
-                                    class="btn btn-outline-danger btn-sm square-btn"><i class="tio-delete"></i></a>
+                                        ${vendorProductImageDeleteButton(remove_url, product_id, image_name['key'], color_value['color'],
+                                            'btn btn-outline-danger btn-sm square-btn', 'tio-delete')}
                                     </div>
                                     <img class="w-100 aspect-ratio-1-img" height="auto"
                                         onerror="this.src='{{ dynamicAsset(path: 'public/assets/front-end/img/image-place-holder.png') }}'"
@@ -392,5 +394,7 @@
         updateProductQuantity();
     </script>
 
-    <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/vendor/product-add-colors-img.js') }}?v={{ filemtime(public_path('assets/back-end/js/vendor/product-add-colors-img.js')) }}"></script>
+    {{-- Arabic labels for the image upload boxes built in JavaScript (they fell back to English). --}}
+    <span id="message-click-to-upload" data-text="اضغط للرفع" hidden></span>
+    <span id="message-drag-and-drop" data-text="أو اسحب الصورة وأفلتها هنا" hidden></span>
 @endpush

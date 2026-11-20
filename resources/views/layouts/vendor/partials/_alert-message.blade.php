@@ -1,6 +1,6 @@
 <div class="alert--container active">
-    {{-- Sellers communicate with administration through support tickets only. --}}
-    <a href="{{ route('account-tickets') }}">
+    {{-- Vendors talk to administration through the technical support chat (no tickets). --}}
+    <a href="{{ route('vendor.support') }}">
         <div class="alert alert--message-2 alert-dismissible fade show "  id="chatting-new-notification-check" role="alert">
             <img width="28" src="{{ dynamicAsset(path: 'public/assets/back-end/img/icons/chatting-notification.svg') }}" alt="">
             <div class="w-0">

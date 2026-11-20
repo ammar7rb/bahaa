@@ -82,7 +82,7 @@ class ProductService
 
     }
 
-    public function getProcessedUpdateImages(object $request, object $product): array
+    public function getProcessedUpdateImages(object $request, object $product, bool $preserveFiles = false): array
     {
         $productImages = collect(json_decode($product->images, true))
             ->unique('image_name')
@@ -138,7 +138,9 @@ class ProductService
                     $dbColorFilterImages = [];
                     foreach ($dbColorImage as $colorImage) {
                         if ($colorImage['color'] == $color) {
-                            $this->delete(filePath: 'product/'.$colorImage['image_name']);
+                            if (!$preserveFiles) {
+                                $this->delete(filePath: 'product/'.$colorImage['image_name']);
+                            }
                             $imageName = $this->upload(dir: 'product/', format: 'webp', image: $request->file($image));
 
                             $productImages = collect($productImages)->filter(function ($productImageItem) use ($colorImage) {
@@ -474,16 +476,24 @@ class ProductService
         return true;
     }
 
+    public function hasProductImage(object $product, string $name): bool
+    {
+        return collect(json_decode((string) $product->images, true) ?: [])
+            ->merge(json_decode((string) $product->color_image, true) ?: [])
+            ->contains(fn ($image) => (is_array($image) ? ($image['image_name'] ?? null) : $image) === $name);
+    }
+
     public function deleteImage(object $request, object $product): array
     {
-        $colors = json_decode($product['colors']);
-        $color_image = json_decode($product['color_image']);
+        $colors = json_decode((string) $product['colors']);
+        $color_image = json_decode((string) $product['color_image']);
+        $productImages = json_decode((string) $product['images']) ?: [];
         $images = [];
         $imageNames = [];
         $color_images = [];
         if ($colors && $color_image) {
             foreach ($color_image as $img) {
-                if ($img->color != $request['color'] && $img?->image_name != $request['name']) {
+                if ($img?->image_name !== $request['name']) {
                     $imageNames[] = $img->image_name;
                     $color_images[] = [
                         'color' => $img->color != null ? $img->color : null,
@@ -493,7 +503,7 @@ class ProductService
                 }
             }
 
-            foreach (json_decode($product['images']) as $image) {
+            foreach ($productImages as $image) {
                 $imageName = $image?->image_name ?? $image;
                 if ($imageName != $request['name'] && ! in_array($imageName, $imageNames)) {
                     $color_images[] = [
@@ -505,7 +515,7 @@ class ProductService
             }
         }
 
-        foreach (json_decode($product['images']) as $image) {
+        foreach ($productImages as $image) {
             $imageName = $image?->image_name ?? $image;
             if ($imageName != $request['name']) {
                 $images[] = $image;
@@ -524,6 +534,23 @@ class ProductService
         $contentIndex = array_search($contentLanguage, (array) $request->input('lang', []), true);
         $contentIndex = $contentIndex === false ? 0 : $contentIndex;
         $storage = config('filesystems.disks.default') ?? 'public';
+        if ($addedBy === 'seller') {
+            $media = app(SellerProductMediaService::class);
+            foreach (['existing_thumbnail', 'existing_meta_image', 'existing_preview_file'] as $field) {
+                if ($request->filled($field)) {
+                    $media->requireLinked($request, $request->input($field), [], $field);
+                }
+            }
+            foreach ((array) $request->input('existing_images', []) as $name) {
+                $media->requireLinked($request, $name, [], 'existing_images');
+            }
+            foreach ((array) $request->input('colors', []) as $color) {
+                $field = 'color_image_'.Str::replace('#', '', $color);
+                if (!$request->hasFile($field) && $request->filled($field)) {
+                    $media->requireLinked($request, $request->input($field), [], $field);
+                }
+            }
+        }
         $processedImages = $this->getProcessedImages(request: $request); // once the images are processed do not call this function again just use the variable
         $combinations = $this->getCombinations($this->getOptions(request: $request));
         $variations = $this->getVariations(request: $request, combinations: $combinations);
@@ -605,7 +632,7 @@ class ProductService
             'thumbnail' => $request->hasFile('image') ? $this->upload(dir: 'product/thumbnail/', format: 'webp', image: $request['image']) : $request->existing_thumbnail,
             'thumbnail_storage_type' => $request->hasFile('image') ? $storage : null,
             'preview_file' => $previewFile,
-            'preview_file_storage_type' => $request->has('image') ? $storage : $request->get('existing_preview_file_storage_type', null),
+            'preview_file_storage_type' => $addedBy === 'seller' ? ($previewFile ? $storage : null) : ($request->has('image') ? $storage : $request->get('existing_preview_file_storage_type')),
             'meta_title' => $request->input('meta_title'),
             'meta_description' => $request->input('meta_description'),
             'meta_image' => $request->has('meta_image') ? $this->upload(dir: 'product/meta/', format: 'webp', image: $request['meta_image']) : $request->existing_meta_image,
@@ -618,7 +645,8 @@ class ProductService
         $contentIndex = array_search($contentLanguage, (array) $request->input('lang', []), true);
         $contentIndex = $contentIndex === false ? 0 : $contentIndex;
         $storage = config('filesystems.disks.default') ?? 'public';
-        $processedImages = $this->getProcessedUpdateImages(request: $request, product: $product);
+        $preserveFiles = $updateBy === 'seller';
+        $processedImages = $this->getProcessedUpdateImages(request: $request, product: $product, preserveFiles: $preserveFiles);
         $combinations = $this->getCombinations($this->getOptions(request: $request));
         $variations = $this->getVariations(request: $request, combinations: $combinations);
         $stockCount = isset($combinations[0]) && count($combinations[0]) > 0 ? $this->getTotalQuantity(variations: $variations) : (int) $request['current_stock'];
@@ -630,7 +658,10 @@ class ProductService
         }
         if ($request['product_type'] == 'digital') {
             if ($request['digital_product_type'] == 'ready_product' && $request->hasFile('digital_file_ready')) {
-                $digitalFile = $this->update(dir: 'product/digital-product/', oldImage: $product['digital_file_ready'], format: $request['digital_file_ready']->getClientOriginalExtension(), image: $request['digital_file_ready'], fileType: 'file');
+                $file = $request->file('digital_file_ready');
+                $digitalFile = $preserveFiles
+                    ? $this->fileUpload('product/digital-product/', $file->getClientOriginalExtension(), $file)
+                    : $this->update('product/digital-product/', $product['digital_file_ready'], $file->getClientOriginalExtension(), $file, 'file');
             } elseif (($request['digital_product_type'] == 'ready_after_sell') && $product['digital_file_ready']) {
                 $digitalFile = null;
                 // $this->delete(filePath: 'product/digital-product/' . $product['digital_file_ready']);
@@ -682,7 +713,10 @@ class ProductService
             'digital_file_ready_storage_type' => $request->has('digital_file_ready') ? $storage : $product['digital_file_ready_storage_type'],
             'meta_title' => $request->input('meta_title'),
             'meta_description' => $request->input('meta_description'),
-            'meta_image' => $request->file('meta_image') ? $this->update(dir: 'product/meta/', oldImage: $product['meta_image'], format: 'png', image: $request['meta_image']) : $product['meta_image'],
+            'meta_image' => $request->hasFile('meta_image')
+                ? ($preserveFiles ? $this->upload('product/meta/', 'webp', $request->file('meta_image'))
+                    : $this->update('product/meta/', $product['meta_image'], 'png', $request->file('meta_image')))
+                : $product['meta_image'],
         ];
         $dataArray += app(SellerProductSpecificationService::class)->normalize($request->only([
             'length', 'width', 'height', 'dimension_unit', 'weight', 'weight_unit', 'sale_unit_type', 'pieces_per_unit',
@@ -694,18 +728,24 @@ class ProductService
 
         if ($request->file('image')) {
             $dataArray += [
-                'thumbnail' => $this->update(dir: 'product/thumbnail/', oldImage: $product['thumbnail'], format: 'webp', image: $request['image'], fileType: 'image'),
+                'thumbnail' => $preserveFiles
+                    ? $this->upload('product/thumbnail/', 'webp', $request->file('image'))
+                    : $this->update('product/thumbnail/', $product['thumbnail'], 'webp', $request->file('image')),
                 'thumbnail_storage_type' => $storage,
             ];
         }
-        if ($request->file('preview_file')) {
+        if ($file = $request->file('preview_file')) {
             $dataArray += [
-                'preview_file' => $this->update(dir: 'product/preview/', oldImage: $product['preview_file'], format: $request['preview_file']->getClientOriginalExtension(), image: $request['preview_file'], fileType: 'file'),
+                'preview_file' => $preserveFiles
+                    ? $this->fileUpload('product/preview/', $file->getClientOriginalExtension(), $file)
+                    : $this->update('product/preview/', $product['preview_file'], $file->getClientOriginalExtension(), $file, 'file'),
                 'preview_file_storage_type' => $storage,
             ];
         }
         if ($request['product_type'] == 'physical' && $product['preview_file']) {
-            $this->delete(filePath: '/product/preview/'.$product['preview_file']);
+            if (!$preserveFiles) {
+                $this->delete(filePath: '/product/preview/'.$product['preview_file']);
+            }
             $dataArray += [
                 'preview_file' => null,
             ];
@@ -805,7 +845,10 @@ class ProductService
                     ];
                 }
             }
-            $thumbnail = explode('/', $collection['thumbnail']);
+            if ($addedBy === 'seller' && !empty($collection['thumbnail'])) {
+                app(SellerProductMediaService::class)->requireLinked($request, $collection['thumbnail'], [], 'thumbnail');
+            }
+            $thumbnail = explode('/', (string) ($collection['thumbnail'] ?? ''));
 
             $productCode = self::getUniqueProductSKUCode();
 
@@ -1052,11 +1095,13 @@ class ProductService
         return $result;
     }
 
-    public function getProductSEOData(object $request, ?object $product = null, ?string $action = null): array
+    public function getProductSEOData(object $request, ?object $product = null, ?string $action = null, bool $preserveFiles = false): array
     {
         if ($product) {
             if ($request->file('meta_image')) {
-                $metaImage = $this->update(dir: 'product/meta/', oldImage: $product['meta_image'], format: 'png', image: $request['meta_image']);
+                $metaImage = $preserveFiles
+                    ? $this->upload('product/meta/', 'webp', $request->file('meta_image'))
+                    : $this->update('product/meta/', $product['meta_image'], 'png', $request->file('meta_image'));
             } elseif (! $request->file('meta_image') && $request->file('image') && $action == 'add') {
                 $metaImage = $this->upload(dir: 'product/meta/', format: 'webp', image: $request['image']);
             } else {

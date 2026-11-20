@@ -154,7 +154,8 @@
                                                     <input type="checkbox" class="switcher_input toggle-switch-message"
                                                            name="status"
                                                            id="product-status{{ $product['id'] }}" value="1"
-                                                           {{ $product['status'] == 1 ? 'checked' : '' }}
+                                                           {{-- The vendor sees a product under review as published; customers see it after approval. --}}
+                                                           @checked(!in_array($product->getRawOriginal('seller_review_status'), ['suspended', 'rejected', 'deleted'], true) && ((int) $product['status'] === 1 || (int) $product->request_status === 0))
                                                            data-modal-id="toggle-status-modal"
                                                            data-toggle-id="product-status{{ $product['id'] }}"
                                                            data-on-image="product-status-on.png"

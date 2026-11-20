@@ -10,14 +10,15 @@
     <div class="card rest-part bg-animate">
         <div class="card-body">
             <div class="bg-section rounded-10 p-12 p-sm-20">
-                @if($sellerProduct && ($specPart ?? 'all') !== 'sale')
+                @if(($specPart ?? 'all') !== 'sale')
                 <label class="d-flex align-items-center gap-2 mb-3"><input type="checkbox" name="no_production_expiry_dates" id="no_production_expiry_dates" value="1" @checked(old('no_production_expiry_dates', data_get($sellerProduct,'no_production_expiry_dates',false)))> {{ translate('no_production_expiry_dates') }}</label>
                 @endif
                 <div class="row g-2">
-                    @if($sellerProduct && ($specPart ?? 'all') !== 'sale')
+                    @if(($specPart ?? 'all') !== 'sale')
+                    {{-- Optional on both add and edit (the server accepts an empty date for vendors). --}}
                     <div class="col-md-6 col-lg-4">
-                        <label class="title-color" for="production_date">{{ translate('production_date') }} <span class="input-required-icon">*</span></label>
-                        <input class="form-control" type="date" name="production_date" id="production_date" required
+                        <label class="title-color" for="production_date">{{ translate('production_date') }}</label>
+                        <input class="form-control" type="date" name="production_date" id="production_date" max="{{ now()->format('Y-m-d') }}"
                                value="{{ old('production_date', optional(data_get($sellerProduct, 'production_date'))->format('Y-m-d')) }}">
                         @error('production_date') <div class="text-danger fs-12 mt-1">{{ $message }}</div> @enderror
                     </div>

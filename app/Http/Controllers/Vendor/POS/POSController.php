@@ -210,7 +210,7 @@ class POSController extends BaseController
 
             foreach ($cart as $item) {
                 if (is_array($item)) {
-                    $product = $this->productRepo->getFirstWhere(params: ['id' => $item['id']], relations: ['clearanceSale' => function ($query) {
+                    $product = $this->productRepo->getFirstWhere(params: ['id' => $item['id'], 'added_by' => 'seller', 'user_id' => auth('seller')->id()], relations: ['clearanceSale' => function ($query) {
                         return $query->active();
                     }]);
                     $totalProductPrice += $item['price'] * $item['quantity'];
@@ -298,7 +298,7 @@ class POSController extends BaseController
             if ($carts != null) {
                 foreach ($carts as $cart) {
                     if (is_array($cart)) {
-                        $product = $this->productRepo->getFirstWhere(params: ['id' => $cart['id']], relations: ['clearanceSale' => function ($query) {
+                        $product = $this->productRepo->getFirstWhere(params: ['id' => $cart['id'], 'added_by' => 'seller', 'user_id' => auth('seller')->id()], relations: ['clearanceSale' => function ($query) {
                             return $query->active();
                         }]);
                         $totalProductPrice += $cart['price'] * $cart['quantity'];
@@ -358,7 +358,7 @@ class POSController extends BaseController
     public function getQuickView(Request $request): JsonResponse
     {
         $product = $this->productRepo->getFirstWhereWithCount(
-            params: ['id' => $request['product_id']],
+            params: ['id' => $request['product_id'], 'added_by' => 'seller', 'user_id' => auth('seller')->id()],
             withCount: ['reviews'],
             relations: ['brand', 'category', 'rating', 'tags', 'digitalVariation', 'digitalProductAuthors.author', 'clearanceSale' => function ($query) {
                 return $query->active();
@@ -367,6 +367,7 @@ class POSController extends BaseController
         $cartId = session(SessionKey::CURRENT_USER);
         $cartItems = $this->getCartData(cartName: $cartId);
         $productSubtotal = $cartItems['productSubtotal'] ?? 0;
+        abort_unless($product, 404);
         $productAuthorIds = $this->productService->getProductAuthorsInfo(product: $product)['ids'];
         $digitalProductAuthors = $this->authorRepo->getListWhere(dataLimit: 'all');
         $productPublishingHouseIds = $this->productService->getProductPublishingHouseInfo(product: $product)['ids'];
@@ -437,7 +438,7 @@ class POSController extends BaseController
         $cartListSession = $this->cartService->filterSessionCartList(cart: session($cartName));
 
         if (count($cartListSession) > 0) {
-            $products = $this->productRepo->getListWithScope(whereIn: ['id' => $cartListSession->pluck('id')->toArray()], relations: ['clearanceSale' => function ($query) {
+            $products = $this->productRepo->getListWithScope(filters: ['added_by' => 'seller', 'seller_id' => auth('seller')->id()], whereIn: ['id' => $cartListSession->pluck('id')->toArray()], relations: ['clearanceSale' => function ($query) {
                 return $query->active();
             }], dataLimit: 'all');
             $totalDiscountedPrice = $this->cartService->getCartTotalDiscountPrice(session($cartName), $products, $customerCartData[$cartName]['customerId']);

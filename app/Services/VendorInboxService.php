@@ -114,11 +114,32 @@ class VendorInboxService
         ], 'notifications' => $general, 'messages' => $messages, 'threads' => $threads];
     }
 
+    /**
+     * The panel layout and the 30-second counter poll render the inbox on every page.
+     * A full snapshot evaluates every order, so the panel uses a short per-vendor cache;
+     * any read or new vendor message clears it immediately.
+     */
+    public function cachedSnapshot(Seller $seller): array
+    {
+        return \Illuminate\Support\Facades\Cache::remember(self::cacheKey($seller->id), 20, fn () => $this->snapshot($seller));
+    }
+
+    public static function forget(int $sellerId): void
+    {
+        \Illuminate\Support\Facades\Cache::forget(self::cacheKey($sellerId));
+    }
+
+    private static function cacheKey(int $sellerId): string
+    {
+        return 'vendor-inbox-snapshot:'.$sellerId;
+    }
+
     public function read(Seller $seller, string $kind, string $id): void
     {
         if ($kind === 'notification') {
             $record = $this->notifications($seller)->whereKey($id)->firstOrFail();
             NotificationSeen::updateOrCreate(['seller_id' => $seller->id, 'notification_id' => $record->id], ['created_at' => now()]);
+            self::forget((int) $seller->id);
             return;
         }
         if ($kind === 'message') {
@@ -135,6 +156,7 @@ class VendorInboxService
             }
         }
         DB::table('vendor_inbox_reads')->updateOrInsert(['seller_id' => $seller->id, 'kind' => $kind, 'record_id' => $recordId], ['created_at' => now(), 'updated_at' => now()]);
+        self::forget((int) $seller->id);
     }
 
     public function thread(Seller $seller, int $id): array
@@ -148,6 +170,26 @@ class VendorInboxService
                 'unread' => !in_array($m->id, $reads, true)])->all()];
     }
 
+    /**
+     * Technical support is a single chat between the vendor and administration
+     * (no tickets): the vendor's open general conversation, created on first use.
+     */
+    public function supportThread(Seller $seller): VendorSupportThread
+    {
+        return DB::transaction(function () use ($seller) {
+            Seller::whereKey($seller->id)->lockForUpdate()->firstOrFail();
+            $existing = VendorSupportThread::where('seller_id', $seller->id)
+                ->where('created_by_admin_id', 0)->where('subject', self::SUPPORT_SUBJECT)
+                ->where('status', 'open')->first();
+            return $existing ?? VendorSupportThread::create([
+                'seller_id' => $seller->id, 'created_by_admin_id' => 0,
+                'subject' => self::SUPPORT_SUBJECT, 'status' => 'open',
+            ]);
+        });
+    }
+
+    public const SUPPORT_SUBJECT = 'الدعم الفني';
+
     public function reply(Seller $seller, int $id, string $body): array
     {
         return DB::transaction(function () use ($seller, $id, $body) {
@@ -159,6 +201,7 @@ class VendorInboxService
                 'body' => $body,
             ]);
             $thread->touch();
+            DB::afterCommit(fn () => self::forget((int) $seller->id));
 
             return $this->thread($seller, $id);
         });

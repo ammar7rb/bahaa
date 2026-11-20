@@ -4,8 +4,10 @@ namespace App\Services;
 
 use App\Events\ProductRequestStatusUpdateEvent;
 use App\Models\Product;
+use App\Models\Seller;
 use App\Models\SellerProductReviewDecision;
 use DomainException;
+use Illuminate\Support\Facades\DB;
 
 class SellerProductReviewService
 {
@@ -44,6 +46,9 @@ class SellerProductReviewService
         }
         if (!in_array($status, $this->statuses(), true)) {
             throw new DomainException('invalid_seller_product_review_status');
+        }
+        if ($status === self::SUBMITTED && $product->getRawOriginal('seller_review_status') === self::SUSPENDED) {
+            return $product;
         }
         if (in_array($status, [self::SUSPENDED, self::REJECTED, self::DELETED], true) && trim((string) $reason) === '') {
             throw new DomainException('seller_product_review_reason_is_required');
@@ -166,6 +171,34 @@ class SellerProductReviewService
     public function statuses(): array
     {
         return [self::SUBMITTED, self::UNDER_REVIEW, self::APPROVED_PUBLISHED, self::SUSPENDED, self::REJECTED, self::DELETED];
+    }
+
+    public function setSellerVisibility(Product $product, bool $visible): bool
+    {
+        return DB::transaction(function () use ($product, $visible) {
+            Seller::whereKey($product->user_id)->lockForUpdate()->firstOrFail();
+            $product = Product::withoutGlobalScopes()->whereKey($product->getRawOriginal('id') ?: $product->id)
+                ->where('added_by', 'seller')->where('user_id', $product->user_id)->lockForUpdate()->first();
+            if (!$product) {
+                return false;
+            }
+            if ($visible) {
+                $workspace = app(VendorProductWorkspaceService::class)->state($product);
+                $blockedStates = [self::SUSPENDED, self::REJECTED, self::DELETED];
+                if ((int) $product->request_status !== 1
+                    || in_array($product->getRawOriginal('seller_review_status'), $blockedStates, true)
+                    || $workspace?->publication_suspended
+                    || in_array($workspace?->review_state, $blockedStates, true)) {
+                    return false;
+                }
+            }
+
+            $saved = $product->forceFill(['status' => (int) $visible])->save();
+            if ($saved) {
+                DB::afterCommit(fn () => cacheRemoveByType(type: 'products'));
+            }
+            return $saved;
+        });
     }
 
     /** Return human-readable content fields that actually changed in a seller update. */

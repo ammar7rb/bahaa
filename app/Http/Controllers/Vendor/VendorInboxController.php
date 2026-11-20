@@ -10,7 +10,7 @@ class VendorInboxController extends Controller
 {
     public function counts(Request $request, VendorInboxService $service)
     {
-        $vendorInbox = $service->snapshot(auth('seller')->user());
+        $vendorInbox = $service->cachedSnapshot(auth('seller')->user());
         $result = $vendorInbox['counts'];
         foreach (['messages', 'orders', 'notifications'] as $channel) {
             $result['previews'][$channel] = view('layouts.vendor.partials.v2._inbox-previews', compact('vendorInbox', 'channel'))->render();
@@ -34,6 +34,18 @@ class VendorInboxController extends Controller
         abort_unless($seller, 401);
         $service->read($seller, $input['kind'], $input['id']);
         return $request->is('api/*') ? response()->json(['counts' => $service->snapshot($seller)['counts']]) : back();
+    }
+
+    /** Technical support chat: opens (or creates) the vendor's support conversation. */
+    public function support(Request $request, VendorInboxService $service)
+    {
+        $seller = $request->is('api/*') ? $request->seller : auth('seller')->user();
+        abort_unless($seller, 401);
+        $thread = $service->supportThread($seller);
+        if ($request->is('api/*')) {
+            return response()->json($service->thread($seller, $thread->id))->header('Cache-Control', 'private, no-store');
+        }
+        return redirect()->route('vendor.messages.thread', $thread->id);
     }
 
     public function thread(Request $request, int $thread, VendorInboxService $service)

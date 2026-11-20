@@ -474,5 +474,22 @@ return array_replace(
     'summary_sales_scope' => 'كل الفترات · بضائع مدفوعة ومسلّمة وفق التقرير المالي',
     'summary_active_subscriptions' => 'اشتراكات سارية الآن، وليست دفعات أو مشتركين فريدين',
     'summary_pending_review' => 'بانتظار المراجعة',
+    // Withdrawal method names/fields and the login password hint (were shown in English).
+    'recipient_name' => 'اسم المستلم',
+    'bank_name' => 'اسم البنك',
+    'account_number' => 'رقم الحساب',
+    'iban' => 'رقم الآيبان (IBAN)',
+    'bank_account' => 'حساب بنكي',
+    'instapay' => 'إنستا باي',
+    'electronic_wallet' => 'محفظة إلكترونية',
+    'account_holder_name' => 'اسم صاحب الحساب',
+    'wallet_number' => 'رقم المحفظة',
+    'instapay_account' => 'حساب إنستا باي',
+    'wallet_provider' => 'شركة المحفظة',
+    'wallet_or_instapay_account' => 'رقم المحفظة أو حساب إنستا باي',
+    'branch_name' => 'اسم الفرع',
+    'swift_code' => 'رمز السويفت (SWIFT)',
+    '8+_characters_required' => '8 أحرف على الأقل',
+    'instructions' => 'تعليمات',
 ]
 );

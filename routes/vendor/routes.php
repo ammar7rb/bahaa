@@ -92,6 +92,7 @@ Route::group(['middleware' => ['maintenance_mode', 'actch:admin_panel']], functi
             Route::post('account/password', [\App\Http\Controllers\Vendor\VendorAccountController::class, 'password'])->middleware('throttle:6,1')->name('account.password');
             Route::get('account/document/{kind}', [\App\Http\Controllers\Vendor\VendorAccountController::class, 'document'])->name('account.document');
             Route::get('messages', [\App\Http\Controllers\Vendor\VendorInboxController::class, 'index'])->name('messages');
+            Route::get('support', [\App\Http\Controllers\Vendor\VendorInboxController::class, 'support'])->name('support');
             Route::get('messages/{thread}', [\App\Http\Controllers\Vendor\VendorInboxController::class, 'thread'])->whereNumber('thread')->name('messages.thread');
             Route::post('messages/{thread}/reply', [\App\Http\Controllers\Vendor\VendorInboxController::class, 'reply'])->whereNumber('thread')->name('messages.reply');
             Route::get('notifications', [\App\Http\Controllers\Vendor\VendorInboxController::class, 'index'])->name('notifications');
@@ -234,7 +235,7 @@ Route::group(['middleware' => ['maintenance_mode', 'actch:admin_panel']], functi
                     Route::get('update/{id}', 'getUpdateView')->name('update');
                     Route::post('update/{id}', 'update');
                     Route::post('update-product-images/{id}', 'updateProductImages')->name('update-product-images');
-                    Route::get('delete-image', 'deleteImage')->name('delete-image');
+                    Route::post('delete-image', 'deleteImage')->name('delete-image');
                     Route::get('get-variations', 'getVariations')->name('get-variations');
                     Route::get('bulk-import', 'getBulkImportView')->name('bulk-import');
                     Route::post('bulk-import', 'importBulkProduct');

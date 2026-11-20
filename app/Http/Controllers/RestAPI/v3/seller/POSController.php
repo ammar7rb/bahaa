@@ -227,28 +227,23 @@ class POSController extends Controller
         return response()->json($data, 200);
     }
 
-    public function isDigitalProductExist($cartList): bool
-    {
-        $cartIDs = [];
-        $isDigitalProduct = false;
-        foreach ($cartList as $cart) {
-            if (is_array($cart)) {
-                $cartIDs = [$cart['id']];
-            }
-        }
-
-        if (!empty($cartIDs) && Product::whereIn('id', $cartIDs)->where(['product_type' => 'digital'])->count() > 0) {
-            $isDigitalProduct = true;
-        }
-        return $isDigitalProduct;
-    }
-
     public function place_order(Request $request): JsonResponse
     {
         $seller = $request->seller;
 
         $customerId = $request['customer_id'];
-        $carts = $request['cart'];
+        $carts = (array) $request->input('cart', []);
+        $modifiedCart = (array) $request->input('modified_cart', []);
+        $productIds = collect(array_merge($carts, $modifiedCart))->filter(fn ($item) => is_array($item))->pluck('id')
+            ->map(function ($id) {
+                $productId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+                abort_unless($productId, 422);
+                return $productId;
+            })->unique()->values();
+        $products = Product::where('added_by', 'seller')->where('user_id', $seller->id)
+            ->whereIn('id', $productIds)->with(['digitalVariation', 'clearanceSale' => fn ($query) => $query->active()])
+            ->withCount('reviews')->get()->keyBy('id');
+        abort_if($products->count() !== $productIds->count(), 404);
         $extraDiscount = $request['extra_discount'];
         $extraDiscountType = $request['extra_discount_type'];
         $couponDiscountAmount = $request['coupon_discount_amount'];
@@ -258,7 +253,7 @@ class POSController extends Controller
 
         $taxConfig = self::getTaxSystemType();
 
-        $isDigitalProduct = self::isDigitalProductExist(cartList: $carts);
+        $isDigitalProduct = $products->contains('product_type', 'digital');
         if ($customerId == 0 && $isDigitalProduct) {
             return response()->json([
                 'checkProductTypeForWalkingCustomer' => true,
@@ -284,13 +279,11 @@ class POSController extends Controller
         if ($request['modified_cart']) {
             foreach ($request['modified_cart'] as $cartItem) {
                 if (is_array($cartItem)) {
-                    $product = Product::where(['id' => $cartItem['id']])->with(['digitalVariation', 'clearanceSale' => function ($query) {
-                        return $query->active();
-                    }])->withCount('reviews')->first();
+                    $product = $products->get($cartItem['id']);
                     if (!$product || $cartItem['quantity'] > $product['current_stock']) {
                         return response()->json([
                             'product_not_available' => true,
-                            'message' => $product['name'] . ' ' . translate('not_available_for_order_place')
+                            'message' => ($product?->name ?? '') . ' ' . translate('not_available_for_order_place')
                         ]);
                     }
                 }
@@ -298,9 +291,7 @@ class POSController extends Controller
 
             foreach ($request['modified_cart'] as $cartItem) {
                 if (is_array($cartItem)) {
-                    $product = Product::where(['id' => $cartItem['id']])->with(['digitalVariation', 'clearanceSale' => function ($query) {
-                        return $query->active();
-                    }])->withCount('reviews')->first();
+                    $product = $products->get($cartItem['id']);
                     if ($product) {
                         $getProductArray = self::getOrderDetailsAddData(cartItem: $cartItem, product: $product);
                         $cartsTotalAmount += $cartItem['discounted_price'] * $cartItem['quantity'];
@@ -384,7 +375,7 @@ class POSController extends Controller
             return response()->json(['message' => translate('access_denied!')], 403);
         }
 
-        $orders = Order::with('details', 'shipping')->where(['seller_id' => $seller['id']])->find($request['id']);
+        $orders = Order::with('details', 'shipping')->where(['seller_id' => $seller['id'], 'seller_is' => 'seller'])->find($request['id']);
         if ($orders) {
             foreach ($orders['details'] as $order) {
                 $order['product_details'] = Helpers::product_data_formatting(json_decode($order['product_details'], true));

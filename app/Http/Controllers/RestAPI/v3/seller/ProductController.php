@@ -31,6 +31,7 @@ use App\Models\Product;
 use App\Models\ProductSeo;
 use App\Models\PublishingHouse;
 use App\Models\Review;
+use App\Models\Seller;
 use App\Models\Shop;
 use App\Models\StockClearanceProduct;
 use App\Models\Tag;
@@ -40,6 +41,8 @@ use App\Services\CustomerThreeStepShippingService;
 use App\Services\ProductService;
 use App\Services\SellerProductEntitlementService;
 use App\Services\SellerProductContentPolicyService;
+use App\Services\SellerProductMediaService;
+use App\Services\SellerProductStockService;
 use App\Traits\CacheManagerTrait;
 use App\Traits\FileManagerTrait;
 use App\Traits\ProductTrait;
@@ -58,10 +61,7 @@ use Modules\TaxModule\app\Traits\VatTaxManagement;
 
 class ProductController extends Controller
 {
-    use FileManagerTrait {
-        delete as deleteFile;
-        update as updateFile;
-    }
+    use FileManagerTrait;
     use CacheManagerTrait, ProductTrait;
     use VatTaxManagement;
 
@@ -783,15 +783,16 @@ class ProductController extends Controller
     public function deleteDigitalProduct(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'product_id' => 'required',
-            'variant_key' => 'required',
+            'product_id' => 'required|integer|min:1',
+            'variant_key' => 'required|string',
         ]);
 
         if ($validator->errors()->count() > 0) {
             return response()->json(['errors' => Helpers::validationErrorProcessor($validator)], 403);
         }
 
-        $variation = DigitalProductVariation::where(['product_id' => $request['product_id'], 'variant_key' => $request['variant_key']])->first();
+        $product = Product::where('added_by', 'seller')->where('user_id', $request->seller->id)->findOrFail($request->integer('product_id'));
+        $variation = DigitalProductVariation::where(['product_id' => $product->id, 'variant_key' => $request['variant_key']])->first();
         if ($variation) {
             DigitalProductVariation::where(['id' => $variation['id']])->update(['file' => null]);
             return response()->json([
@@ -813,6 +814,7 @@ class ProductController extends Controller
         if ($policyResponse = $this->guardProductPolicy($request, $seller)) {
             return $policyResponse;
         }
+        app(SellerProductMediaService::class)->prepareApiMedia($request);
         // When admin owns shipping, a seller must not be required to submit a product price for it.
         $isAdminManagedShipping = app(CustomerThreeStepShippingService::class)->isEnabled();
 
@@ -984,7 +986,8 @@ class ProductController extends Controller
             'images' => json_encode($requestImages),
             'color_image' => json_encode($requestColorImages),
             'thumbnail' => $request['thumbnail'],
-            'thumbnail_storage_type' => $request['thumbnail'] ? $storage : null,
+            'thumbnail_storage_type' => $request->input('thumbnail_storage_type'),
+            'meta_image' => $request->input('meta_image'),
         ];
 
         if ($request['product_type'] == 'digital' && $request['digital_product_type'] == 'ready_product' && $request['digital_file_ready']) {
@@ -1004,8 +1007,8 @@ class ProductController extends Controller
                     $validator->errors()->add('files', translate('The_uploaded_file_type_is_not_supported') . '!');
                 });
             }
-            $productArray['digital_file_ready'] = $request['digital_file_ready'];
-            $productArray['digital_file_ready_storage_type'] = $storage;
+            $productArray['digital_file_ready'] = $request->input('digital_file_ready');
+            $productArray['digital_file_ready_storage_type'] = $request->input('digital_file_ready_storage_type');
         }
 
         if ($request->has('colors_active') && $request->has('colors') && count($requestColors) > 0) {
@@ -1082,10 +1085,7 @@ class ProductController extends Controller
         $digitalFileOptions = self::getDigitalVariationOptions(request: $request);
         $digitalFileCombinations = self::getDigitalVariationCombinations(arrays: $digitalFileOptions);
 
-        $previewFile = '';
-        if ($request['product_type'] == 'digital' && $request->has('preview_file')) {
-            $previewFile = $this->fileUpload(dir: 'product/preview/', format: $request['preview_file']->getClientOriginalExtension(), file: $request['preview_file']);
-        }
+        $previewFile = $request->input('product_type') === 'digital' ? $request->input('preview_file') : null;
 
         //combinations end
         $productArray += [
@@ -1114,7 +1114,7 @@ class ProductController extends Controller
             'digital_product_file_types' => $request->has('extensions_type') ? json_decode($request['extensions_type'], true) : [],
             'digital_product_extensions' => $digitalFileCombinations,
             'preview_file' => $previewFile,
-            'preview_file_storage_type' => $request->has('preview_file') ? $storage : null,
+            'preview_file_storage_type' => $previewFile ? $request->input('preview_file_storage_type') : null,
         ];
 
         $product = Product::create($productArray);
@@ -1324,6 +1324,7 @@ class ProductController extends Controller
         if ($policyResponse = $this->guardProductPolicy($request, $seller, (int) $product->id)) {
             return $policyResponse;
         }
+        app(SellerProductMediaService::class)->prepareApiMedia($request, $product);
         $wasRejected = (int) $product->request_status === 2;
         $oldProductData = $product;
         $request->merge(['no_production_expiry_dates' => ($request->boolean('no_production_expiry_dates') || (!$request->filled('production_date') && !$request->filled('expiry_date'))) ? 1 : 0]);
@@ -1460,13 +1461,13 @@ class ProductController extends Controller
 
         $modifiedColors = [];
         foreach ($requestColors as $color) {
-            $modifiedColors[] = str_replace('#', '', $color);
+            $modifiedColors[] = strtolower(str_replace('#', '', $color));
         }
 
         $modifiedColorImages = [];
         $modifiedColorImagePath = [];
         foreach ($requestColorImages as $colorImage) {
-            if ($colorImage['color'] !== null && !in_array($colorImage['color'], $modifiedColors)) {
+            if ($colorImage['color'] !== null && !in_array(strtolower($colorImage['color']), $modifiedColors, true)) {
                 $colorImage['color'] = null;
             }
             $modifiedColorImages[] = $colorImage;
@@ -1545,7 +1546,7 @@ class ProductController extends Controller
             'images' => json_encode($allImagesData),
             'color_image' => json_encode($modifiedColorImages),
             'thumbnail' => $request->input('thumbnail') ?: $product->thumbnail,
-            'thumbnail_storage_type' => !$request->filled('thumbnail') || $product->thumbnail == $request->thumbnail ? $product->thumbnail_storage_type : $storage,
+            'thumbnail_storage_type' => $request->filled('thumbnail') ? $request->input('thumbnail_storage_type') : $product->thumbnail_storage_type,
         ];
 
         if ($request->product_type == 'digital') {
@@ -1568,8 +1569,8 @@ class ProductController extends Controller
                     });
                 }
                 $productArray += [
-                    'digital_file_ready' => $request->digital_file_ready,
-                    'digital_file_ready_storage_type' => $storage,
+                    'digital_file_ready' => $request->input('digital_file_ready'),
+                    'digital_file_ready_storage_type' => $request->input('digital_file_ready_storage_type'),
                 ];
             } elseif (($request->digital_product_type == 'ready_after_sell') && $product->digital_file_ready) {
                 $productArray += [
@@ -1694,17 +1695,14 @@ class ProductController extends Controller
             ];
         }
 
-        if ($request->has('meta_image')) {
-            $productArray += [
-                'meta_image' => null,
-            ];
+        if ($request->filled('meta_image')) {
+            $productArray['meta_image'] = $request->input('meta_image');
         }
 
-        if ($request->file('preview_file')) {
-            $productArray += [
-                'preview_file' => $this->updateFile(dir: 'product/preview/', oldImage: $product['preview_file'], format: $request['preview_file']->getClientOriginalExtension(), image: $request['preview_file'], fileType: 'file'),
-                'preview_file_storage_type' => $storage,
-            ];
+        if ($request->filled('preview_file') || $request->input('product_type') === 'physical') {
+            $preview = $request->input('product_type') === 'digital' ? $request->input('preview_file') : null;
+            $productArray['preview_file'] = $preview;
+            $productArray['preview_file_storage_type'] = $preview ? $request->input('preview_file_storage_type') : null;
         }
 
         $productArray += [
@@ -1728,14 +1726,24 @@ class ProductController extends Controller
             ];
         }
 
-        if (config('vendor_product_workspace.enabled')) {
-            $draft = app(\App\Services\VendorProductWorkspaceService::class)->saveSellerDraft($product, $productArray);
+        $workspace = app(\App\Services\VendorProductWorkspaceService::class);
+        if ($workspace->enabled() && $workspace->state($product)) {
+            $draft = $workspace->saveSellerDraft($product, $productArray);
             return response()->json(['message' => translate('product_updated_successfully'), 'review_status' => $draft->review_state]);
         }
-        Product::where('id', $id)->update($productArray);
-        if ($wasRejected) {
-            app(\App\Services\SellerProductReviewService::class)->submit($product->fresh());
-        }
+        // Same rule as the web panel: any content change goes back to administration review.
+        $reviewService = app(\App\Services\SellerProductReviewService::class);
+        DB::transaction(function () use ($product, $seller, $productArray, $reviewService) {
+            Seller::whereKey($seller->id)->lockForUpdate()->firstOrFail();
+            $ownedProduct = Product::withoutGlobalScopes()->whereKey($product->id)
+                ->where('added_by', 'seller')->where('user_id', $seller->id);
+            $current = (clone $ownedProduct)->lockForUpdate()->firstOrFail();
+            $changedFields = $reviewService->changedFields($current, $productArray);
+            $ownedProduct->update($productArray);
+            if ((int) $current->request_status === 2 || $changedFields !== []) {
+                $reviewService->submit($current->fresh(), $changedFields);
+            }
+        });
 
         $this->updateProductAuthorAndPublishingHouse(request: $request, product: $product);
         self::getDigitalProductUpdateProcess($request, $product);
@@ -1917,34 +1925,49 @@ class ProductController extends Controller
 
     public function updateProductQuantity(Request $request): JsonResponse
     {
-        $product = $this->productRepo->getFirstWhere(params: ['id' => $request['product_id']]);
-        if ($product) {
-            $this->productRepo->updateByParams(params: ['id' => $request['product_id']], data: [
-                'current_stock' => $request['current_stock'],
-                'variation' => $request['variation'],
-            ]);
-            $updatedProduct = $this->productRepo->getFirstWhere(params: ['id' => $request['product_id']]);
-            $this->updateRestockRequestListAndNotify(product: $product, updatedProduct: $updatedProduct);
+        return $this->changeStock($request, 'successfully_product_updated');
+    }
 
-            return response()->json(['message' => translate('successfully_product_updated')], 200);
+    private function changeStock(Request $request, string $successMessage): JsonResponse
+    {
+        if (is_string($request->input('variation'))) {
+            $request->merge(['variation' => json_decode($request->input('variation'), true)]);
         }
-        return response()->json(['message' => translate('update_fail')], 403);
+        $input = $request->validate([
+            'product_id' => 'required|integer|min:1',
+            'current_stock' => 'required|integer|between:0,2147483647',
+            'variation' => 'nullable|array',
+        ]);
+        $owner = ['id' => $input['product_id'], 'added_by' => 'seller', 'user_id' => $request->seller->id];
+        $product = $this->productRepo->getFirstWhere(params: $owner);
+        abort_unless($product, 404);
+        $updatedProduct = app(SellerProductStockService::class)
+            ->update($owner['user_id'], $input['product_id'], $input['current_stock'], $input['variation'] ?? []);
+        $this->updateRestockRequestListAndNotify(product: $product, updatedProduct: $updatedProduct);
+
+        return response()->json(['message' => translate($successMessage)]);
     }
 
     public function status_update(Request $request):JsonResponse
     {
+        $request->validate(['id' => 'required|integer|min:1', 'status' => 'required|in:0,1']);
         $seller = $request->seller;
         $product = Product::withCount('reviews')->where(['added_by' => 'seller', 'user_id' => $seller->id])->find($request->id);
         if (!$product) {
             return response()->json(['message' => translate('invalid_prodcut')], 403);
+        }
+        if ((int) $request->status === 1 && $product->getRawOriginal('seller_review_status') === \App\Services\SellerProductReviewService::SUSPENDED) {
+            return response()->json(['errors' => [['code' => 'product_suspended_by_admin', 'message' => 'أوقفت الإدارة هذا المنتج، ولا يمكن إعادة نشره إلا بعد موافقتها. تواصل مع الدعم الفني.']]], 403);
         }
         if ((int) $request->status === 1 && (int) $product->request_status === 1) {
             if (!$product->no_production_expiry_dates && (! $product->expiry_date || ! $product->expiry_date->isFuture())) {
                 return response()->json(['errors' => [['code' => 'product_is_expired', 'message' => translate('product_is_expired')]]], 403);
             }
         }
-        $product->status = (int) $request->status;
-        $product->save();
+        if (!((int) $request->status === 1 && (int) $product->request_status === 0)
+            && !app(\App\Services\SellerProductReviewService::class)->setSellerVisibility($product, (int) $request->status === 1)) {
+            return response()->json(['message' => translate('product_must_be_approved_before_publication')], 403);
+        }
 
         return response()->json([
             'success' => translate('status_update_successfully'),
@@ -1962,12 +1985,6 @@ class ProductController extends Controller
             return response()->json(['message' => translate('seller_product_not_found')], 404);
         }
         $this->sellerProductEntitlementService->cancelForDeletion($product);
-        foreach (json_decode($product['images'], true) as $image) {
-            $imageName = is_string($image) ? $image : $image['image_name'];
-            $this->deleteFile('/product/' . $imageName);
-        }
-        $this->deleteFile('/product/thumbnail/' . $product['thumbnail']);
-        $this->productService->deletePreviewFile(product: $product);
         $product->delete();
         FlashDealProduct::where(['product_id' => $id])->delete();
         DealOfTheDay::where(['product_id' => $id])->delete();
@@ -1978,8 +1995,8 @@ class ProductController extends Controller
     public function barcode_generate(Request $request): JsonResponse
     {
         $request->validate([
-            'id' => 'required',
-            'quantity' => 'required',
+            'id' => 'required|integer|min:1',
+            'quantity' => 'required|integer|min:1|max:270',
         ], [
             'id.required' => 'Product ID is required',
             'quantity.required' => 'Barcode quantity is required',
@@ -1988,7 +2005,8 @@ class ProductController extends Controller
         if ($request['limit'] > 270) {
             return response()->json(['code' => 403, 'message' => 'You can not generate more than 270 barcode']);
         }
-        $product = Product::withCount('reviews')->where('id', $request->id)->first();
+        $product = Product::where('added_by', 'seller')->where('user_id', $request->seller->id)
+            ->findOrFail($request->integer('id'));
         $quantity = $request->quantity ?? 30;
 
         if (isset($product->code)) {
@@ -2093,7 +2111,8 @@ class ProductController extends Controller
 
     public function review_list(Request $request, $product_id):JsonResponse
     {
-        $product = Product::withCount('reviews')->find($product_id);
+        $product = Product::where('added_by', 'seller')->where('user_id', $request->seller->id)
+            ->findOrFail($product_id);
         $average_rating = count($product->rating) > 0 ? number_format($product->rating[0]->average, 2, '.', ' ') : 0;
         $reviews = Review::with(['customer', 'product', 'reply'])->where(['product_id' => $product_id])
             ->latest('updated_at')
@@ -2148,54 +2167,22 @@ class ProductController extends Controller
         if (! $product) {
             return response()->json(['message' => 'Product not found'], 404);
         }
-        $images = json_decode($product->images) ?: [];
-        $hasImage = collect($images)->contains(fn ($image) => ($image->image_name ?? $image) === $name);
-        if (! $hasImage) {
+        if (!$this->productService->hasProductImage($product, $name)) {
             return response()->json(['message' => 'Image not found'], 404);
         }
-        $array = [];
-        if (count($images) < 2) {
+        $images = $this->productService->deleteImage($request, $product);
+        if (json_decode((string) $product->images, true) && $images['images'] === []) {
             return response()->json(['message' => translate('you_can_not_delete_all_images')], 403);
         }
-        $colors = json_decode($product['colors']);
-        $color_image = json_decode($product['color_image']);
-        $color_image_arr = [];
-        if ($colors && $color_image) {
-            foreach ($color_image as $img) {
-                if ($img->color != $request['color'] && $img->image_name != $request['name']) {
-                    $color_image_arr[] = [
-                        'color' => $img->color != null ? $img->color : null,
-                        'image_name' => $img->image_name,
-                        'storage' => $img?->storage ?? 'public',
-                    ];
-                } else {
-                    $this->deleteFile('/product/' . $request['name']);
-                    if ($img->color != null) {
-                        $color_image_arr[] = [
-                            'color' => $img->color,
-                            'image_name' => null,
-                        ];
-                    }
-                }
-            }
-        }
-
-        foreach ($images as $image) {
-            $imageName = $image->image_name ?? $image;
-            if ($imageName != $request['name']) {
-                array_push($array, $image);
-            } else {
-                $this->deleteFile('/product/' . $request['name']);
-            }
-        }
         $updateData = [
-            'images' => json_encode($array),
-            'color_image' => json_encode($color_image_arr),
+            'images' => json_encode($images['images']),
+            'color_image' => json_encode($images['color_images']),
         ];
-        if (config('vendor_product_workspace.enabled')) {
-            app(\App\Services\VendorProductWorkspaceService::class)->saveSellerDraft($product, $updateData);
+        $workspace = app(\App\Services\VendorProductWorkspaceService::class);
+        if ($workspace->enabled() && $workspace->state($product)) {
+            $workspace->saveSellerDraft($product, $updateData);
         } else {
-            Product::withCount('reviews')->where('id', $request['id'])->update($updateData);
+            Product::whereKey($product->id)->where('added_by', 'seller')->where('user_id', $seller->id)->update($updateData);
         }
         return response()->json(translate('product_image_removed_successfully'), 200);
     }
@@ -2226,8 +2213,13 @@ class ProductController extends Controller
         if (! $product) {
             return response()->json(['message' => 'Product not found'], 404);
         }
-        $this->productService->deletePreviewFile(product: $product);
-        $this->productRepo->update(id: $product->id, data: ['preview_file' => null]);
+        $data = ['preview_file' => null, 'preview_file_storage_type' => null];
+        $workspace = app(\App\Services\VendorProductWorkspaceService::class);
+        if ($workspace->state($product)) {
+            $workspace->saveSellerDraft($product, $data);
+        } else {
+            $this->productRepo->update(id: $product->id, data: $data);
+        }
         return response()->json([
             'status' => 1,
             'message' => translate('Preview_file_deleted')
@@ -2313,6 +2305,8 @@ class ProductController extends Controller
 
     public function deleteRestockRequest(Request $request): JsonResponse
     {
+        $request->validate(['id' => 'required|integer|min:1']);
+        \App\Models\RestockProduct::forSeller((int) $request->seller->id)->findOrFail($request->integer('id'));
         $this->restockProductRepo->delete(params: ['id' => $request['id']]);
         $this->restockProductCustomerRepo->delete(params: ['restock_product_id' => $request['id']]);
         return response()->json([
@@ -2322,20 +2316,7 @@ class ProductController extends Controller
 
     public function updateRestockQuantity(Request $request): JsonResponse
     {
-        $product = $this->productRepo->getFirstWhere(params: ['id' => $request['product_id']]);
-
-        if ($product && $request['current_stock'] >= 0) {
-            $this->productRepo->updateByParams(params: ['id' => $request['product_id']], data: [
-                'current_stock' => $request['current_stock'],
-                'variation' => $request['variation'],
-            ]);
-
-            $updatedProduct = $this->productRepo->getFirstWhere(params: ['id' => $request['product_id']]);
-            $this->updateRestockRequestListAndNotify(product: $product, updatedProduct: $updatedProduct);
-
-            return response()->json(['message' => translate('successfully_product_updated!')], 200);
-        }
-        return response()->json(['message' => translate('update_fail!')], 403);
+        return $this->changeStock($request, 'successfully_product_updated!');
     }
 
     public function getRestockRequestBrands(Request $request): JsonResponse

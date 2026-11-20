@@ -26,6 +26,7 @@ use App\Events\OrderStatusEvent;
 use App\Exports\OrderExport;
 use App\Http\Controllers\BaseController;
 use App\Http\Requests\UploadDigitalFileAfterSellRequest;
+use App\Models\OrderDetail;
 use App\Models\OrderEditHistory;
 use App\Models\ReferralCustomer;
 use App\Repositories\WalletTransactionRepository;
@@ -931,8 +932,9 @@ class OrderController extends BaseController
 
     public function uploadDigitalFileAfterSell(UploadDigitalFileAfterSellRequest $request): RedirectResponse
     {
-        $orderDetails = $this->orderDetailRepo->getFirstWhere(['id' => $request['order_id']]);
-        $digitalFileAfterSell = $this->updateFile(dir: 'product/digital-product/', oldImage: $orderDetails['digital_file_after_sell'], format: $request['digital_file_after_sell']->getClientOriginalExtension(), image: $request->file('digital_file_after_sell'), fileType: 'file');
+        $request->validate(['order_id' => 'required|integer|min:1', 'digital_file_after_sell' => 'required|file']);
+        $orderDetails = OrderDetail::forSeller((int) auth('seller')->id())->findOrFail($request->integer('order_id'));
+        $digitalFileAfterSell = $this->fileUpload('product/digital-product/', $request->file('digital_file_after_sell')->getClientOriginalExtension(), $request->file('digital_file_after_sell'));
         if ($this->orderDetailRepo->update(id: $orderDetails['id'], data: ['digital_file_after_sell' => $digitalFileAfterSell])) {
             ToastMagic::success(translate('digital_file_upload_successfully'));
         } else {

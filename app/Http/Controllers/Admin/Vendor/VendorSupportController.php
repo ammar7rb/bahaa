@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\Vendor;
 use App\Http\Controllers\Controller;
 use App\Models\Seller;
 use App\Models\VendorSupportThread;
+use App\Services\VendorInboxService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -27,6 +28,7 @@ class VendorSupportController extends Controller
             elseif (!empty($data['order_id'])) throw \Illuminate\Validation\ValidationException::withMessages(['order_id'=>'يلزم تحديث قاعدة البيانات لربط المحادثة بالطلب.']);
             $thread = VendorSupportThread::create($attributes);
             $thread->messages()->create(['admin_id' => auth('admin')->id(), 'body' => $data['body']]);
+            DB::afterCommit(fn () => VendorInboxService::forget((int) $thread->seller_id));
             return $thread;
         });
         return redirect()->route('admin.vendor-support.show', $thread);
@@ -44,13 +46,24 @@ class VendorSupportController extends Controller
             abort_unless($locked->status === 'open', 422);
             $locked->messages()->create(['admin_id' => auth('admin')->id(), 'body' => $data['body']]);
             $locked->touch();
+            DB::afterCommit(fn () => VendorInboxService::forget((int) $locked->seller_id));
         });
         return back();
     }
     public function status(Request $request, VendorSupportThread $thread)
     {
         $data = $request->validate(['status' => 'required|in:open,closed']);
-        DB::transaction(fn () => VendorSupportThread::lockForUpdate()->findOrFail($thread->id)->update($data));
+        DB::transaction(function () use ($thread, $data) {
+            if ($data['status'] === 'open' && (int) $thread->created_by_admin_id === 0 && $thread->subject === VendorInboxService::SUPPORT_SUBJECT) {
+                Seller::whereKey($thread->seller_id)->lockForUpdate()->firstOrFail();
+                $open = VendorSupportThread::where('seller_id', $thread->seller_id)
+                    ->where('created_by_admin_id', 0)->where('subject', VendorInboxService::SUPPORT_SUBJECT)
+                    ->where('status', 'open')->whereKeyNot($thread->id)->exists();
+                if ($open) throw \Illuminate\Validation\ValidationException::withMessages(['status' => 'توجد بالفعل محادثة دعم فني مفتوحة لهذا التاجر.']);
+            }
+            VendorSupportThread::lockForUpdate()->findOrFail($thread->id)->update($data);
+            DB::afterCommit(fn () => VendorInboxService::forget((int) $thread->seller_id));
+        });
         return back();
     }
 }

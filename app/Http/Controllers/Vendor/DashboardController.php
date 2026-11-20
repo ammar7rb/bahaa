@@ -134,10 +134,6 @@ class DashboardController extends BaseController
             relations: ['withdraw_method'],
             dataLimit: 'all'
         );
-        $activeProducts = \App\Models\Product::withoutGlobalScopes()
-            ->where('added_by', 'seller')->where('user_id', $vendorId)
-            ->where(fn ($query) => $query->active());
-        $activeProductIds = $activeProducts->pluck('id');
         // The dashboard shows the same total the vendor sees on the product list:
         // every product of this vendor, not only the currently active ones.
         $allVendorProductIds = \App\Models\Product::withoutGlobalScopes()
@@ -152,7 +148,19 @@ class DashboardController extends BaseController
         $renewalPrice = $packageId ? \App\Models\SellerPackage::whereKey($packageId)->value('package_price') : null;
 
         return view('vendor-views.dashboard.index', [
-            'activeAdvertisementCount' => $activeProductIds->count(),
+            // An advertisement is active only while its product occupies a current slot of a paid,
+            // unexpired package (an expired package shows 0, not the products' own status).
+            'activeAdvertisementCount' => \Illuminate\Support\Facades\Schema::hasTable('vendor_advertising_slots')
+                ? \Illuminate\Support\Facades\DB::table('vendor_advertising_slots as s')
+                    ->join('seller_package_subscriptions as p', 'p.id', '=', 's.seller_package_subscription_id')
+                    ->join('products as pr', 'pr.id', '=', 's.product_id')
+                    ->where('s.seller_id', $vendorId)->where('p.seller_id', $vendorId)->whereNotNull('s.product_id')
+                    ->where('p.payment_status', 'paid')->whereIn('p.status', ['active', 'scheduled'])
+                    ->where('p.starts_at', '<=', now())->where('p.expires_at', '>', now())
+                    ->where('s.starts_at', '<=', now())->where('s.expires_at', '>', now())
+                    ->where('pr.added_by', 'seller')->where('pr.user_id', $vendorId)
+                    ->where('pr.status', 1)->distinct()->count('s.product_id')
+                : 0,
             'activeProductVisits' => $activeVisits,
             'activeProductViewAdditions' => $activeViewAdditions,
             'vendorWallet' => $vendorWallet,

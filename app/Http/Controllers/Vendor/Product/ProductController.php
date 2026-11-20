@@ -35,6 +35,7 @@ use App\Repositories\DigitalProductPublishingHouseRepository;
 use App\Repositories\TranslationRepository;
 use App\Services\ProductService;
 use App\Services\SellerProductReviewService;
+use App\Services\SellerProductStockService;
 use App\Services\SellerProductEntitlementService;
 use App\Traits\FileManagerTrait;
 use App\Traits\ProductTrait;
@@ -56,10 +57,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ProductController extends BaseController
 {
-    use FileManagerTrait {
-        delete as deleteFile;
-        update as updateFile;
-    }
+    use FileManagerTrait;
     use ProductTrait;
     use VatTaxManagement;
 
@@ -186,6 +184,7 @@ class ProductController extends BaseController
 
     public function deleteRestock(string|int $id): RedirectResponse
     {
+        \App\Models\RestockProduct::forSeller((int) auth('seller')->id())->findOrFail($id);
         $this->restockProductRepo->delete(params: ['id' => $id]);
         $this->restockProductCustomerRepo->delete(params: ['restock_product_id' => $id]);
         ToastMagic::success(translate('product_restock_removed_successfully'));
@@ -259,7 +258,7 @@ class ProductController extends BaseController
             $this->digitalProductVariationRepo->add(data: $digitalFile);
         }
 
-        $this->productSeoRepo->add(data: $service->getProductSEOData(request: $request, product: $savedProduct, action: 'add'));
+        $this->productSeoRepo->add(data: $service->getProductSEOData(request: $request, product: $savedProduct, action: 'add', preserveFiles: true));
 
         $this->getAddTaxData(
             taxableType: \App\Models\Product::class,
@@ -268,7 +267,7 @@ class ProductController extends BaseController
         );
         session()->flash('vendor_product_published', true);
 
-        ToastMagic::success('تم إرسال المنتج إلى الإدارة للمراجعة');
+        ToastMagic::success('تم نشر المنتج بنجاح');
 
         if ($request->ajax()) return response()->json(['saved' => true, 'redirect_url' => route('vendor.products.list', ['type' => 'all'])]);
 
@@ -357,7 +356,7 @@ class ProductController extends BaseController
 
         $this->productSeoRepo->updateOrInsert(
             params: ['product_id' => $product['id']],
-            data: $service->getProductSEOData(request: $request, product: $product, action: 'update')
+            data: $service->getProductSEOData(request: $request, product: $product, action: 'update', preserveFiles: true)
         );
 
         $updatedProduct = $this->productRepo->getFirstWhere(params: ['id' => $product['id']]);
@@ -410,7 +409,16 @@ class ProductController extends BaseController
 
     public function updateProductImages(Request $request, ProductService $productService, int|string $id): RedirectResponse
     {
-        $product = $this->productRepo->getFirstWhereWithoutGlobalScope(params: ['id' => $id], relations: ['translations', 'seoInfo']);
+        $product = $this->productRepo->getFirstWhereWithoutGlobalScope(params: ['id' => $id, 'added_by' => 'seller', 'user_id' => auth('seller')->id()], relations: ['translations', 'seoInfo']);
+        if (! $product) {
+            ToastMagic::error(translate('seller_product_not_found'));
+            return back();
+        }
+        $request->validate([
+            'image' => getRulesStringForImageValidation(rules: ['nullable', 'image'], skipMimes: ['svg', 'gif']),
+            'images' => 'nullable|array|max:5',
+            'images.*' => getRulesStringForImageValidation(rules: ['nullable', 'image'], skipMimes: ['svg', 'gif']),
+        ]);
         $storage = config('filesystems.disks.default') ?? 'public';
         $processedImages = $productService->getProcessedUpdateAdditionalImages(request: $request, product: $product);
         $updateData = [
@@ -418,16 +426,16 @@ class ProductController extends BaseController
             'images' => json_encode($processedImages['image_names']),
         ];
         if ($request->file('image')) {
-            $updateData['thumbnail'] = $this->updateFile(
-                dir: 'product/thumbnail/',
-                oldImage: $product['thumbnail'],
-                format: 'webp',
-                image: $request['image'],
-                fileType: 'image'
-            );
+            $updateData['thumbnail'] = $this->upload(dir: 'product/thumbnail/', format: 'webp', image: $request->file('image'));
             $updateData['thumbnail_storage_type'] = $storage;
         }
-        $this->productRepo->update(id: $product['id'], data: $updateData);
+        $workspace = app(\App\Services\VendorProductWorkspaceService::class);
+        if ($workspace->enabled() && $workspace->state($product)) {
+            // Image changes are content: they go to the vendor's copy like every other edit.
+            $workspace->saveSellerDraft($product, $updateData);
+        } else {
+            $this->productRepo->update(id: $product['id'], data: $updateData);
+        }
         ToastMagic::success(translate('product_image_updated_successfully'));
 
         return back();
@@ -576,7 +584,7 @@ class ProductController extends BaseController
     public function getView(string|int $id): View|RedirectResponse
     {
         $vendorId = auth('seller')->id();
-        $productActive = $this->productRepo->getFirstWhereActive(params: ['id' => $id, 'user_id' => $vendorId]);
+        $productActive = $this->productRepo->getFirstWhereActive(params: ['id' => $id, 'user_id' => $vendorId, 'added_by' => 'seller']);
 
         $taxData = $this->getTaxSystemType();
         $productWiseTax = $taxData['productWiseTax'] && ! $taxData['is_included'];
@@ -591,7 +599,7 @@ class ProductController extends BaseController
         }];
         $relations = array_merge($productWiseTaxRelation, $relations);
 
-        $product = $this->productRepo->getFirstWhereWithoutGlobalScope(params: ['id' => $id, 'user_id' => $vendorId], relations: $relations);
+        $product = $this->productRepo->getFirstWhereWithoutGlobalScope(params: ['id' => $id, 'user_id' => $vendorId, 'added_by' => 'seller'], relations: $relations);
         if (! $product) {
             return redirect()->route('vendor.products.list', ['type' => 'all']);
         }
@@ -720,7 +728,9 @@ class ProductController extends BaseController
 
     public function getSkuCombinationView(Request $request, ProductService $service): JsonResponse
     {
-        $product = $this->productRepo->getFirstWhere(params: ['id' => $request['product_id']], relations: ['digitalVariation', 'seoInfo']);
+        $product = $request->filled('product_id')
+            ? $this->productRepo->getFirstWhere(params: ['id' => $request['product_id'], 'added_by' => 'seller', 'user_id' => auth('seller')->id()], relations: ['digitalVariation', 'seoInfo']) : null;
+        abort_if($request->filled('product_id') && !$product, 404);
         $combinationView = $service->getSkuCombinationView(request: $request, product: $product);
 
         return response()->json(['view' => $combinationView]);
@@ -728,7 +738,9 @@ class ProductController extends BaseController
 
     public function getDigitalVariationCombinationView(Request $request, ProductService $service): JsonResponse
     {
-        $product = $this->productRepo->getFirstWhere(params: ['id' => $request['product_id']], relations: ['digitalVariation']);
+        $product = $request->filled('product_id')
+            ? $this->productRepo->getFirstWhere(params: ['id' => $request['product_id'], 'added_by' => 'seller', 'user_id' => auth('seller')->id()], relations: ['digitalVariation']) : null;
+        abort_if($request->filled('product_id') && !$product, 404);
         $combinationView = $service->getDigitalVariationCombinationView(request: $request, product: $product);
 
         return response()->json([
@@ -739,9 +751,11 @@ class ProductController extends BaseController
 
     public function deleteDigitalVariationFile(Request $request, ProductService $service): JsonResponse
     {
-        $variation = $this->digitalProductVariationRepo->getFirstWhere(params: ['product_id' => $request['product_id'], 'variant_key' => $request['variant_key']]);
+        $data = $request->validate(['product_id' => 'required|integer|min:1', 'variant_key' => 'required|string']);
+        $product = $this->productRepo->getFirstWhere(params: ['id' => $data['product_id'], 'added_by' => 'seller', 'user_id' => auth('seller')->id()]);
+        abort_unless($product, 404);
+        $variation = $this->digitalProductVariationRepo->getFirstWhere(params: ['product_id' => $product->id, 'variant_key' => $data['variant_key']]);
         if ($variation) {
-            $this->deleteFile(filePath: '/product/digital-product/'.$variation['file']);
             $this->digitalProductVariationRepo->updateByParams(params: ['id' => $variation['id']], data: ['file' => null]);
 
             return response()->json([
@@ -777,9 +791,11 @@ class ProductController extends BaseController
 
     public function updateStatus(Request $request): JsonResponse
     {
-        $status = $request['status'];
-        $productId = $request['id'];
-        $product = $this->productRepo->getFirstWhere(params: ['id' => $productId, 'user_id' => auth('seller')->id()]);
+        $input = $request->validate(['id' => 'required|integer|min:1', 'status' => 'required|in:0,1']);
+        $status = (int) $input['status'];
+        $productId = $input['id'];
+        // added_by is required: an in-house product may share the vendor's numeric user_id.
+        $product = $this->productRepo->getFirstWhere(params: ['id' => $productId, 'added_by' => 'seller', 'user_id' => auth('seller')->id()]);
         $success = 0;
 
         if (! $product) {
@@ -789,13 +805,21 @@ class ProductController extends BaseController
                 'message' => translate('seller_product_not_found'),
             ], 404);
         }
+        if ($status === 1 && $product->getRawOriginal('seller_review_status') === SellerProductReviewService::SUSPENDED) {
+            return response()->json([
+                'success' => 0,
+                'code' => 'product_suspended_by_admin',
+                'message' => 'أوقفت الإدارة هذا المنتج، ولا يمكن إعادة نشره إلا بعد موافقتها. تواصل مع الدعم الفني.',
+            ], 403);
+        }
 
-        if ($status == 1 && $product['request_status'] == 1 && ($product->no_production_expiry_dates || $product->expiry_date?->isFuture())) {
-            $this->productRepo->update(id: $productId, data: ['status' => $status]);
-            $success = 1;
-        } elseif ($status != 1) {
-            $this->productRepo->update(id: $productId, data: ['status' => $status ?? 0]);
-            $success = 1;
+        if ((int) $status === 1 && (int) $product['request_status'] === 0) {
+            // Still under administration review: shown to the vendor as published, and it
+            // reaches customers automatically once approved. Nothing to change now.
+            return response()->json(['success' => 1, 'message' => 'تم نشر المنتج بنجاح']);
+        }
+        if ($status === 0 || ($product->no_production_expiry_dates || $product->expiry_date?->isFuture())) {
+            $success = (int) app(SellerProductReviewService::class)->setSellerVisibility($product, $status === 1);
         }
 
         return response()->json([
@@ -811,16 +835,16 @@ class ProductController extends BaseController
 
             return back();
         }
-        $product = $this->productRepo->getFirstWhere(params: ['id' => $id, 'user_id' => auth('seller')->id()]);
+        $product = $this->productRepo->getFirstWhere(params: ['id' => $id, 'user_id' => auth('seller')->id(), 'added_by' => 'seller']);
         $rangeData = range(1, $request->limit ?? 4);
         $barcodes = array_chunk($rangeData, 21);
 
         return view('vendor-views.product.barcode', compact('product', 'barcodes'));
     }
 
-    public function delete(string|int $id, ProductService $service): RedirectResponse
+    public function delete(string|int $id): RedirectResponse
     {
-        $product = $this->productRepo->getFirstWhere(params: ['id' => $id, 'user_id' => auth('seller')->id()]);
+        $product = $this->productRepo->getFirstWhere(params: ['id' => $id, 'added_by' => 'seller', 'user_id' => auth('seller')->id()]);
 
         if ($product) {
             $this->sellerProductEntitlementService->cancelForDeletion($product);
@@ -829,7 +853,6 @@ class ProductController extends BaseController
             $this->wishlistRepo->delete(params: ['product_id' => $id]);
             $this->flashDealProductRepo->delete(params: ['product_id' => $id]);
             $this->dealOfTheDayRepo->delete(params: ['product_id' => $id]);
-            $service->deleteImages(product: $product);
             $this->productRepo->delete(params: ['id' => $id]);
             ToastMagic::success(translate('product_removed_successfully'));
         } else {
@@ -893,56 +916,64 @@ class ProductController extends BaseController
         return view('vendor-views.product.stock-violations', compact('violations', 'searchValue'));
     }
 
-    public function updateQuantity(Request $request): RedirectResponse
+    public function updateQuantity(Request $request, SellerProductStockService $stock): RedirectResponse
     {
-        $variations = [];
-        $stockCount = $request['current_stock'];
-        if ($request->has('type')) {
-            foreach ($request['type'] as $key => $str) {
-                $item = [];
-                $item['type'] = $str;
-                $item['price'] = currencyConverter(amount: abs($request['price_'.str_replace('.', '_', $str)]));
-                $item['sku'] = $request['sku_'.str_replace('.', '_', $str)];
-                $item['qty'] = abs($request['qty_'.str_replace('.', '_', $str)]);
-                $variations[] = $item;
-            }
+        $input = $request->validate([
+            'product_id' => 'required|integer|min:1',
+            'current_stock' => 'required|integer|between:0,2147483647',
+            'type' => 'nullable|array',
+            'type.*' => 'required|string',
+        ]);
+        $owner = ['id' => $input['product_id'], 'added_by' => 'seller', 'user_id' => auth('seller')->id()];
+        $product = $this->productRepo->getFirstWhere(params: $owner);
+        abort_unless($product, 404);
+        $quantities = [];
+        foreach ($input['type'] ?? [] as $type) {
+            $field = 'qty_'.str_replace(['.', ' '], '_', $type);
+            $quantities[] = ['type' => $type, 'qty' => $request->input($field)];
         }
-        $dataArray = [
-            'current_stock' => $stockCount,
-            'variation' => json_encode($variations),
-        ];
 
-        if ($stockCount >= 0) {
-            $product = $this->productRepo->getFirstWhere(params: ['id' => $request['product_id']]);
-            $this->productRepo->updateByParams(params: ['id' => $request['product_id']], data: $dataArray);
-            $updatedProduct = $this->productRepo->getFirstWhere(params: ['id' => $request['product_id']]);
-            $this->updateRestockRequestListAndNotify(product: $product, updatedProduct: $updatedProduct);
-
-            ToastMagic::success(translate('product_quantity_updated_successfully'));
-
-            return back();
-        }
-        ToastMagic::warning(translate('product_quantity_can_not_be_less_than_0_'));
+        $updatedProduct = $stock->update($owner['user_id'], $input['product_id'], $input['current_stock'], $quantities);
+        $this->updateRestockRequestListAndNotify(product: $product, updatedProduct: $updatedProduct);
+        ToastMagic::success(translate('product_quantity_updated_successfully'));
 
         return back();
     }
 
     public function deleteImage(Request $request, ProductService $service): RedirectResponse
     {
-        $this->deleteFile(filePath: '/product/'.$request['image']);
-        $product = $this->productRepo->getFirstWhere(params: ['id' => $request['id']]);
+        // The product must belong to the signed-in vendor. The image file itself is never
+        // deleted here: the approved public version may still use it, and a client-supplied
+        // file name must never reach the storage disk.
+        $request->validate(['id' => 'required|integer|min:1', 'name' => 'required|string|max:255']);
+        $product = $this->productRepo->getFirstWhere(params: ['id' => $request->integer('id'), 'added_by' => 'seller', 'user_id' => auth('seller')->id()]);
+        if (! $product) {
+            ToastMagic::error(translate('seller_product_not_found'));
 
-        if (count(json_decode($product['images'])) < 2) {
-            ToastMagic::warning(translate('you_can_not_delete_all_images'));
+            return back();
+        }
+        $current = json_decode((string) $product['images'], true) ?: [];
+        $requested = $request->input('name');
+        if (!$service->hasProductImage($product, $requested)) {
+            ToastMagic::error(translate('image_not_found'));
 
             return back();
         }
         $imageProcessing = $service->deleteImage(request: $request, product: $product);
+        if ($current !== [] && $imageProcessing['images'] === []) {
+            ToastMagic::warning(translate('you_can_not_delete_all_images'));
+            return back();
+        }
         $updateData = [
             'images' => json_encode($imageProcessing['images']),
             'color_image' => json_encode($imageProcessing['color_images']),
         ];
-        $this->productRepo->update(id: $request['id'], data: $updateData);
+        $workspace = app(\App\Services\VendorProductWorkspaceService::class);
+        if ($workspace->enabled() && $workspace->state($product)) {
+            $workspace->saveSellerDraft($product, $updateData);
+        } else {
+            $this->productRepo->update(id: $product['id'], data: $updateData);
+        }
 
         ToastMagic::success(translate('product_image_removed_successfully'));
 
@@ -951,7 +982,8 @@ class ProductController extends BaseController
 
     public function getVariations(Request $request): JsonResponse
     {
-        $product = $this->productRepo->getFirstWhere(params: ['id' => $request['id']]);
+        $product = $this->productRepo->getFirstWhere(params: ['id' => $request['id'], 'added_by' => 'seller', 'user_id' => auth('seller')->id()]);
+        abort_unless($product, 404);
         $restockId = $request['restock_id'];
         $restockVariants = $this->restockProductRepo->getListWhereBetween(filters: ['product_id' => $request['id']])?->pluck('variant')->toArray() ?? [];
 
@@ -1082,9 +1114,16 @@ class ProductController extends BaseController
 
     public function deletePreviewFile(Request $request): JsonResponse
     {
-        $product = $this->productRepo->getFirstWhereWithoutGlobalScope(params: ['id' => $request['product_id']]);
-        $this->productService->deletePreviewFile(product: $product);
-        $this->productRepo->update(id: $request['product_id'], data: ['preview_file' => null]);
+        $request->validate(['product_id' => 'required|integer|min:1']);
+        $product = $this->productRepo->getFirstWhereWithoutGlobalScope(params: ['id' => $request->integer('product_id'), 'added_by' => 'seller', 'user_id' => auth('seller')->id()]);
+        abort_unless($product, 404);
+        $data = ['preview_file' => null, 'preview_file_storage_type' => null];
+        $workspace = app(\App\Services\VendorProductWorkspaceService::class);
+        if ($workspace->state($product)) {
+            $workspace->saveSellerDraft($product, $data);
+        } else {
+            $this->productRepo->update(id: $product->id, data: $data);
+        }
 
         return response()->json([
             'status' => 1,

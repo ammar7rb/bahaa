@@ -1,6 +1,6 @@
 <div class="content container-fluid vendor-finance-page vendor-advertising-workspace">
     <header class="vendor-page-intro"><div><h1>{{ translate('phase5_spaces') }}</h1><p>{{ translate('vendor_account_summary') }} · {{ $workspace['capacity']['used'] }} / {{ $workspace['capacity']['total'] }} {{ translate('phase5_used') }}</p></div><a class="btn btn-outline-primary" href="{{ route('vendor.packages.index') }}">{{ translate('vendor_subscriptions') }}</a></header>
-    @if(session('vendor_product_published'))<div class="alert alert-success" role="status">تم إرسال المنتج إلى الإدارة للمراجعة</div>@endif
+    @if(session('vendor_product_published'))<div class="alert alert-success" role="status">تم نشر المنتج بنجاح</div>@endif
     @if($errors->any())<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
     <section class="card card-body mb-4"><h2>{{ $workspace['subscription']['package_name'] ?? 'لا يوجد اشتراك مدفوع' }}</h2>
         <p><strong>صلاحية المساحات:</strong> {{ ($workspace['subscription']['starts_at'] ?? null)?->format('Y/m/d H:i') ?? '—' }} — {{ ($workspace['subscription']['expires_at'] ?? null)?->format('Y/m/d H:i') ?? '—' }}</p>

@@ -96,14 +96,16 @@ class VendorProductWorkspaceService
             $content = array_intersect_key($content, array_flip(self::CONTENT));
             $next = array_replace($state->seller_content, $content);
             if ($next === $state->seller_content) return $state;
+            $reviewState = $state->review_state === SellerProductReviewService::SUSPENDED
+                ? SellerProductReviewService::SUSPENDED : SellerProductReviewService::SUBMITTED;
             $state->update([
                 'seller_content' => $next, 'revision' => $state->revision + 1,
-                'review_state' => 'submitted', 'submitted_at' => now(), 'publication_suspended' => true,
+                'review_state' => $reviewState, 'submitted_at' => now(), 'publication_suspended' => true,
                 // A previous editorial draft must not approve a newer seller price silently.
                 'editorial_content' => null, 'editorial_revision' => null,
             ]);
             DB::table('products')->where('id', $product->id)->update([
-                'seller_review_status' => 'submitted', 'seller_submitted_at' => now(),
+                'seller_review_status' => $reviewState, 'seller_submitted_at' => now(),
                 'request_status' => 0, 'status' => 0, 'is_homepage_visible' => 0, 'featured' => 0,
             ]);
             $this->recordSubmission($state->fresh());

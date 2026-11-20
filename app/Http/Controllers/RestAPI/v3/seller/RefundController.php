@@ -95,7 +95,8 @@ class RefundController extends Controller
     public function refund_details(Request $request):JsonResponse
     {
         $seller = $request->seller;
-        $order_details = OrderDetail::find($request->order_details_id);
+        $request->validate(['order_details_id' => 'required|integer|min:1']);
+        $order_details = OrderDetail::forSeller((int) $seller->id)->findOrFail($request->integer('order_details_id'));
         $refund_request = RefundRequest::with('refundStatus')->where('order_details_id', $request->order_details_id)->get();
 
         $order = Order::find($order_details->order_id);

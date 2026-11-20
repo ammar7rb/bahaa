@@ -92,7 +92,8 @@ class POSOrderController extends BaseController
             ToastMagic::warning(translate('access_denied!!'));
             return redirect()->back();
         }
-        $order = $this->orderRepo->getFirstWhere(params: ['id' => $id], relations: ['details', 'shipping', 'seller']);
+        $order = $this->orderRepo->getFirstWhere(params: ['id' => $id, 'seller_is' => 'seller', 'seller_id' => $vendorId], relations: ['details', 'shipping', 'seller']);
+        abort_unless($order, 404);
         return view(POSOrder::ORDER_DETAILS[VIEW], compact('order'));
     }
 
@@ -131,7 +132,7 @@ class POSOrderController extends BaseController
         $cartListSession = $this->cartService->filterSessionCartList(cart: session($cartId));
 
         if (count($cartListSession) > 0) {
-            $products = $this->productRepo->getListWithScope(whereIn: ['id' => $cartListSession->pluck('id')->toArray()], relations: ['clearanceSale' => function ($query) {
+            $products = $this->productRepo->getListWithScope(filters: ['added_by' => 'seller', 'seller_id' => auth('seller')->id()], whereIn: ['id' => $cartListSession->pluck('id')->toArray()], relations: ['clearanceSale' => function ($query) {
                 return $query->active();
             }], dataLimit: 'all');
             $totalDiscountedPrice = $this->cartService->getCartTotalDiscountPrice(session($cartId), $products, $userId);
@@ -211,7 +212,7 @@ class POSOrderController extends BaseController
                                     'before_tax_amount' => $finalAmount,
                                     'after_tax_amount' => $finalAmount + $cartSubTotalCalculation['appliedTaxAmount'],
                                     'quantity' => $item['quantity'],
-                                    'seller_id' => $product['seller_id'],
+                                    'seller_id' => $product['user_id'],
                                     'seller_type' => $product['seller_is'],
                                 ]
                             );
@@ -347,7 +348,7 @@ class POSOrderController extends BaseController
         $cartListSession = $this->cartService->filterSessionCartList(cart: session($cartName));
 
         if (count($cartListSession) > 0) {
-            $products = $this->productRepo->getListWithScope(whereIn: ['id' => $cartListSession->pluck('id')->toArray()], relations: ['clearanceSale' => function ($query) {
+            $products = $this->productRepo->getListWithScope(filters: ['added_by' => 'seller', 'seller_id' => auth('seller')->id()], whereIn: ['id' => $cartListSession->pluck('id')->toArray()], relations: ['clearanceSale' => function ($query) {
                 return $query->active();
             }], dataLimit: 'all');
             $totalDiscountedPrice = $this->cartService->getCartTotalDiscountPrice(session($cartName), $products, $customerCartData[$cartName]['customerId']);

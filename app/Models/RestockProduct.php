@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -41,6 +42,12 @@ class RestockProduct extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class, 'product_id');
+    }
+
+    public function scopeForSeller(Builder $query, int $sellerId): Builder
+    {
+        return $query->whereHas('product', fn (Builder $product) => $product
+            ->where('added_by', 'seller')->where('user_id', $sellerId));
     }
 
     public function restockProductCustomers(): HasMany

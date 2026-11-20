@@ -14,13 +14,13 @@ class SellerBalanceDepositService
     }
 
     /** A verified external receipt, not an unexplained balance adjustment. */
-    public function confirmAdministrativePayment(Seller $seller, string $amount, string $reference, string $requestKey, int $adminId, string $reason): SellerBalanceDeposit
+    public function confirmAdministrativePayment(Seller $seller, string $amount, string $reference, string $requestKey, int $adminId, string $reason, ?array $debtChargeIds = null): SellerBalanceDeposit
     {
         $reference = trim($reference);
         if ($reference === '' || trim($reason) === '' || !is_numeric($amount) || (float) $amount <= 0) {
             throw new DomainException('مبلغ الشحن ومرجع التحويل والسبب مطلوبة.');
         }
-        return DB::transaction(function () use ($seller, $amount, $reference, $requestKey, $adminId, $reason) {
+        return DB::transaction(function () use ($seller, $amount, $reference, $requestKey, $adminId, $reason, $debtChargeIds) {
             $this->ledger->lockSellerFinancialState((int) $seller->id);
             $key = 'admin-verified:'.hash('sha256', $seller->id.'|'.$requestKey);
             if ($existing = SellerBalanceDeposit::where('idempotency_key', $key)->first()) {
@@ -41,7 +41,7 @@ class SellerBalanceDepositService
                 'idempotency_key' => $key,
             ]);
             return $this->markPaid($deposit, ['payment_method' => 'admin_verified_external',
-                'transaction_id' => $reference, 'payment_amount' => $amount, 'currency_code' => 'EGP'], $adminId, $reason);
+                'transaction_id' => $reference, 'payment_amount' => $amount, 'currency_code' => 'EGP'], $adminId, $reason, $debtChargeIds);
         }, 3);
     }
 

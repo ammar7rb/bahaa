@@ -62,9 +62,10 @@ class CartController extends BaseController
      */
     public function getVariantPrice(Request $request): JsonResponse
     {
-        $product = $this->productRepo->getFirstWhere(params: ['id' => $request['id']], relations: ['digitalVariation', 'clearanceSale' => function ($query) {
+        $product = $this->productRepo->getFirstWhere(params: ['id' => $request['id'], 'added_by' => 'seller', 'user_id' => auth('seller')->id()], relations: ['digitalVariation', 'clearanceSale' => function ($query) {
             return $query->active();
         }]);
+        abort_unless($product, 404);
         $colorName = $this->colorRepo->getFirstWhere(['code' => $request['color']])->name ?? null;
         $data = $this->cartService->getVariantData(
             request: $request, product: $product, colorName: $colorName
@@ -80,9 +81,10 @@ class CartController extends BaseController
     {
         $cartId = session(SessionKey::CURRENT_USER);
         if ($request['quantity'] > 0) {
-            $product = $this->productRepo->getFirstWhere(params: ['id' => $request['key']], relations: ['clearanceSale' => function ($query) {
+            $product = $this->productRepo->getFirstWhere(params: ['id' => $request['key'], 'added_by' => 'seller', 'user_id' => auth('seller')->id()], relations: ['clearanceSale' => function ($query) {
                 return $query->active();
             }]);
+            abort_unless($product, 404);
             $quantity = $this->cartService->getQuantityAndUpdateTime(request: $request, product: $product);
             $cartItems = $this->getCartData(cartName: $cartId);
             if ($product['product_type'] == 'physical' && $quantity < 0) {
@@ -116,9 +118,10 @@ class CartController extends BaseController
     public function addToCart(Request $request): JsonResponse
     {
         $cartId = session(SessionKey::CURRENT_USER);
-        $product = $this->productRepo->getFirstWhere(params: ['id' => $request['id']], relations: ['digitalVariation', 'clearanceSale' => function ($query) {
+        $product = $this->productRepo->getFirstWhere(params: ['id' => $request['id'], 'added_by' => 'seller', 'user_id' => auth('seller')->id()], relations: ['digitalVariation', 'clearanceSale' => function ($query) {
             return $query->active();
         }]);
+        abort_unless($product, 404);
         $colorName = $this->colorRepo->getFirstWhere(['code' => $request['color']])->name ?? null;
         $variations['color'] = $colorName;
         $variant = $this->cartService->makeVariation(

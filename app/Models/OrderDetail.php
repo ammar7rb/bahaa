@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Traits\StorageTrait;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -118,6 +119,12 @@ class OrderDetail extends Model
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class, 'order_id');
+    }
+
+    public function scopeForSeller(Builder $query, int $sellerId): Builder
+    {
+        return $query->where('seller_id', $sellerId)->whereHas('order', fn (Builder $order) => $order
+            ->where('seller_is', 'seller')->where('seller_id', $sellerId));
     }
 
     public function workItem(): HasOne

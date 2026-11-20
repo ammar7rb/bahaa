@@ -114,8 +114,8 @@
     <span id="system-currency-code" data-value="{{ getCurrencySymbol(currencyCode: getCurrencyCode()) }}"></span>
     <span id="system-session-direction" data-value="{{ Session::get('direction') }}"></span>
 
-    <span id="message-click-to-upload" data-text="{{ translate('click_to_upload') }}"></span>
-    <span id="message-drag-and-drop" data-text="{{ translate('Or_drag_and_drop') }}"></span>
+    <span id="message-click-to-upload" data-text="اضغط للرفع"></span>
+    <span id="message-drag-and-drop" data-text="أو اسحب الصورة وأفلتها هنا"></span>
     <span id="message-seller-product-pieces-per-unit-required" data-text="{{ translate('seller_product_pieces_per_unit_required') }}"></span>
     <span id="message-seller-product-measurement-invalid" data-text="{{ translate('seller_product_measurement_invalid') }}"></span>
 

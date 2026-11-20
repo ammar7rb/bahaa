@@ -100,7 +100,7 @@ class ReviewController extends BaseController
 
 
 
-        $product = $this->productRepo->getFirstWhere(params: ['id' => $request['product_id']]);
+        $product = $this->productRepo->getFirstWhere(params: ['id' => $request['product_id'], 'added_by' => 'seller', 'user_id' => $vendorId]);
         $customer = "all";
         if ($request['customer_id'] != 'all' && !is_null($request['customer_id']) && $request->has('customer_id')) {
             $customer = $this->customerRepo->getFirstWhere(params: ['id' => $request['customer_id']]);
@@ -127,7 +127,7 @@ class ReviewController extends BaseController
      */
     public function updateStatus(string|int $id, string|int $status): JsonResponse
     {
-        $this->reviewRepo->update(id: $id, data: ['status' => $status]);
+        $this->sellerReview($id)->update(['status' => $status]);
         return response()->json([
             'status' => 1,
             'message' => translate('review_status_updated_successfully.')
@@ -187,7 +187,7 @@ class ReviewController extends BaseController
             'data-from' => 'vendor',
             'vendor' => $vendor,
             'reviews' => $reviews,
-            'product_name' => $request->has('product_id') ? $this->productRepo->getFirstWhere(params: ['id' => $request['product_id']])['name'] : "all_products",
+            'product_name' => $request->has('product_id') ? $this->productRepo->getFirstWhere(params: ['id' => $request['product_id'], 'added_by' => 'seller', 'user_id' => $vendorId])?->name : "all_products",
             'customer_name' => $request->has('customer_id') ? $this->customerRepo->getFirstWhere(params: ['id' => $request['customer_id']]) : "all_customers",
             'from' => $request['from'],
             'to' => $request['to'],
@@ -199,8 +199,9 @@ class ReviewController extends BaseController
 
     public function addReviewReply(Request $request): RedirectResponse
     {
+        $review = $this->sellerReview($request->integer('review_id'));
         $this->reviewReplyRepo->updateOrInsert(params: [
-            'review_id' => $request['review_id'],
+            'review_id' => $review->id,
             'added_by' => 'seller',
             'added_by_id' => auth('seller')->id()
         ], data: [
@@ -209,5 +210,11 @@ class ReviewController extends BaseController
             'updated_at' => now(),
         ]);
         return back();
+    }
+
+    private function sellerReview(string|int $id): \App\Models\Review
+    {
+        return \App\Models\Review::whereHas('product', fn ($product) => $product
+            ->where('added_by', 'seller')->where('user_id', auth('seller')->id()))->findOrFail($id);
     }
 }

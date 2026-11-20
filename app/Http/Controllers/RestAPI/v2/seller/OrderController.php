@@ -159,17 +159,17 @@ class OrderController extends Controller
         }
 
         $validator = Validator::make($request->all(), [
-            'order_id' => 'required',
-            'digital_file_after_sell' => 'required|mimes:jpg,jpeg,png,gif,zip,pdf',
+            'order_id' => 'required|integer|min:1',
+            'digital_file_after_sell' => 'required|file|mimes:jpg,jpeg,png,gif,zip,pdf',
         ]);
 
         if ($validator->errors()->count() > 0) {
             return response()->json(['errors' => Helpers::validationErrorProcessor($validator)]);
         }
 
-        $order_details = OrderDetail::find($request->order_id);
+        $order_details = OrderDetail::forSeller((int) $seller->id)->find($request->integer('order_id'));
         if ($order_details) {
-            $order_details->digital_file_after_sell = ImageManager::update('product/digital-product/', $order_details->digital_file_after_sell, $request->digital_file_after_sell->getClientOriginalExtension(), $request->file('digital_file_after_sell'), 'file');
+            $order_details->digital_file_after_sell = ImageManager::file_upload('product/digital-product/', $request->file('digital_file_after_sell')->getClientOriginalExtension(), $request->file('digital_file_after_sell'));
             $order_details->save();
             return response()->json(['success' => 1, 'message' => translate('File_upload_successfully')], 200);
         } else {

@@ -9,7 +9,7 @@
 
 <div class="app-v2 vendor-shell" id="appV2">
     @php
-        $vendorInbox = app(\App\Services\VendorInboxService::class)->snapshot(auth('seller')->user());
+        $vendorInbox = app(\App\Services\VendorInboxService::class)->cachedSnapshot(auth('seller')->user());
         $vendorInboxCounts = $vendorInbox['counts'];
     @endphp
     <script>

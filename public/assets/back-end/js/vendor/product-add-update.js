@@ -518,8 +518,46 @@ elementCustomUploadInputFileByID.on("change", function() {
 });
 
 let vendorProductSubmissionPending = false;
+// Essential fields are checked before the confirmation, with a clear message and a jump
+// to the first missing field (an empty form used to confirm and then show nothing).
+function vendorProductMissingFields() {
+    const form = document.getElementById("product_form");
+    if (!form) return [];
+    const missing = [];
+    const names = Array.from(form.querySelectorAll('[name="name[]"]'));
+    if (names.length && !names.some((input) => input.value.trim() !== "")) {
+        missing.push({ field: names[0], message: "اكتب اسم المنتج." });
+    }
+    const price = form.querySelector('[name="unit_price"]');
+    if (price && !(parseFloat(price.value) > 0)) {
+        missing.push({ field: price, message: "اكتب سعر المنتج (أكبر من صفر)." });
+    }
+    const stock = form.querySelector('[name="current_stock"]');
+    if (stock && stock.offsetParent !== null && stock.value.trim() === "") {
+        missing.push({ field: stock, message: "اكتب الكمية المتاحة في المخزون." });
+    }
+    return missing;
+}
+
+function vendorProductShowErrors(messages, fieldNames) {
+    const form = document.getElementById("product_form");
+    messages.forEach((message, index) => setTimeout(() => toastMagic.error(message), index * 400));
+    const first = (fieldNames || []).map((name) => form && Array.from(form.elements)
+        .find((field) => field.name === name || field.name === name + "[]")).find(Boolean);
+    if (first) {
+        first.scrollIntoView({ behavior: "smooth", block: "center" });
+        setTimeout(() => first.focus({ preventScroll: true }), 400);
+    }
+}
+
 $(".product-add-requirements-check").on("click", async function() {
     if (vendorProductSubmissionPending) return;
+    const missing = vendorProductMissingFields();
+    if (missing.length) {
+        missing.forEach((item) => item.field.classList.add("is-invalid"));
+        vendorProductShowErrors(missing.map((item) => item.message), missing.map((item) => item.field.getAttribute("name").replace("[]", "")));
+        return;
+    }
     vendorProductSubmissionPending = true;
     Swal.fire({
         title: messageAreYouSure,
@@ -542,6 +580,8 @@ $(".product-add-requirements-check").on("click", async function() {
                 );
                 if (!await validateFormHelper($("#product_form"))) {
                     vendorProductSubmissionPending = false;
+                    formSubmitCleanup($("#product_form"));
+                    toastMagic.error("راجع الحقول المطلوبة في النموذج ثم أعد المحاولة.");
                     return false;
                 }
 
@@ -563,17 +603,8 @@ $(".product-add-requirements-check").on("click", async function() {
                     success: function(data) {
                         if (data.errors) {
                             vendorProductSubmissionPending = false;
-                            for (
-                                let index = 0;
-                                index < data.errors.length;
-                                index++
-                            ) {
-                                setTimeout(() => {
-                                    toastMagic.error(
-                                        data.errors[index].message
-                                    );
-                                }, index * 500);
-                            }
+                            const list = Array.isArray(data.errors) ? data.errors : Object.entries(data.errors).map(([code, messages]) => ({ code, message: [].concat(messages)[0] }));
+                            vendorProductShowErrors(list.map((item) => item.message), list.map((item) => String(item.code || "").split(".")[0]));
                         } else if (data.saved === true && data.redirect_url) {
                             window.location.assign(data.redirect_url);
                         } else {
@@ -582,7 +613,13 @@ $(".product-add-requirements-check").on("click", async function() {
                     },
                     error: function(jqXHR, textStatus, errorThrown) {
                         vendorProductSubmissionPending = false;
-                        toastMagic.error(errorThrown);
+                        const body = jqXHR.responseJSON || {};
+                        if (body.errors) {
+                            const list = Array.isArray(body.errors) ? body.errors : Object.entries(body.errors).map(([code, messages]) => ({ code, message: [].concat(messages)[0] }));
+                            vendorProductShowErrors(list.map((item) => item.message), list.map((item) => String(item.code || "").split(".")[0]));
+                        } else {
+                            toastMagic.error(body.message || "تعذر حفظ المنتج. تحقق من الاتصال وأعد المحاولة.");
+                        }
                         $("#loading").fadeOut();
                     },
                     complete: function() {

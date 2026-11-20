@@ -87,6 +87,7 @@ Route::group(['namespace' => 'RestAPI\v3\seller', 'prefix' => 'v3/seller', 'midd
         Route::post('account/password', [\App\Http\Controllers\Vendor\VendorAccountController::class, 'password'])->middleware('throttle:6,1');
         Route::get('account/document/{kind}', [\App\Http\Controllers\Vendor\VendorAccountController::class, 'document']);
         Route::get('inbox', [\App\Http\Controllers\Vendor\VendorInboxController::class, 'index']);
+        Route::get('inbox/support', [\App\Http\Controllers\Vendor\VendorInboxController::class, 'support']);
         Route::get('inbox/threads/{thread}', [\App\Http\Controllers\Vendor\VendorInboxController::class, 'thread'])->whereNumber('thread');
         Route::post('inbox/threads/{thread}/reply', [\App\Http\Controllers\Vendor\VendorInboxController::class, 'reply'])->whereNumber('thread');
         Route::post('inbox/read', [\App\Http\Controllers\Vendor\VendorInboxController::class, 'read']);
@@ -201,8 +202,8 @@ Route::group(['namespace' => 'RestAPI\v3\seller', 'prefix' => 'v3/seller', 'midd
                 Route::get('barcode/generate', 'barcode_generate');
                 Route::get('top-selling-product', 'top_selling_products');
                 Route::get('most-popular-product', 'most_popular_products');
-                Route::match(['get', 'post'], 'delete-image', 'deleteImage');
-                Route::match(['get', 'post'], 'delete-images', 'deleteImage');
+                Route::post('delete-image', 'deleteImage');
+                Route::post('delete-images', 'deleteImage');
                 Route::get('get-product-images/{id}', 'getProductImages');
                 Route::get('stock-limit-status', 'getStockLimitStatus');
                 Route::get('delete-preview-file', 'deletePreviewFile');

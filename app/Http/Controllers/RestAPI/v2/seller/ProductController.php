@@ -8,16 +8,21 @@ use App\Models\Color;
 use App\Models\DealOfTheDay;
 use App\Models\FlashDealProduct;
 use App\Models\Product;
+use App\Models\Seller;
 use App\Models\Translation;
 use App\Services\SellerProductEntitlementService;
 use App\Services\SellerProductContentPolicyService;
+use App\Services\SellerProductReviewService;
+use App\Services\VendorProductWorkspaceService;
 use App\Utils\Convert;
 use App\Utils\Helpers;
 use App\Utils\ImageManager;
+use App\Services\SellerProductMediaService;
 use Barryvdh\DomPDF\PDF;
 use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
@@ -143,6 +148,7 @@ class ProductController extends Controller
         if ($policyResponse = $this->guardProductPolicy($request, $seller)) {
             return $policyResponse;
         }
+        app(SellerProductMediaService::class)->prepareApiMedia($request);
 
         $validator = Validator::make($request->all(), [
             'name'                  => 'required',
@@ -266,8 +272,11 @@ class ProductController extends Controller
         $product->details               = $this->resolveLocalizedField($request, 'description');
 
         $product->images                = json_encode($submittedImages);
+        $product->color_image           = $request->input('color_image');
         $product->thumbnail             = $request->thumbnail;
-        $product->digital_file_ready    = $request->digital_file_ready;
+        $product->digital_file_ready    = $request->input('digital_file_ready');
+        $product->thumbnail_storage_type = $request->input('thumbnail_storage_type');
+        $product->digital_file_ready_storage_type = $request->input('digital_file_ready_storage_type');
 
         if ($request->has('colors_active') && $request->has('colors') && count($request->colors) > 0) {
             $product->colors = $request->product_type == 'physical' ? json_encode($request->colors) : json_encode([]);
@@ -408,7 +417,8 @@ class ProductController extends Controller
             ], 401);
         }
 
-        $product = Product::withoutGlobalScopes()->with('translations')->find($id);
+        $product = Product::withoutGlobalScopes()->where('added_by', 'seller')->where('user_id', $seller->id)
+            ->with('translations')->findOrFail($id);
         $product = Helpers::product_data_formatting($product);
 
         return response()->json($product, 200);
@@ -435,6 +445,7 @@ class ProductController extends Controller
         if (! $product) {
             return response()->json(['message' => translate('seller_product_not_found')], 404);
         }
+        app(SellerProductMediaService::class)->prepareApiMedia($request, $product);
         $wasRejected = (int) $product->request_status === 2;
 
         $validator = Validator::make($request->all(), [
@@ -554,20 +565,20 @@ class ProductController extends Controller
         $product->details               = $this->resolveLocalizedField($request, 'description');
 
         $product->images                = json_encode($submittedImages);
+        $product->color_image           = $request->input('color_image');
         $product->thumbnail             = $request->input('thumbnail') ?: $product->thumbnail;
+        if ($request->filled('thumbnail')) {
+            $product->thumbnail_storage_type = $request->input('thumbnail_storage_type');
+        }
 
         if($request->product_type == 'digital') {
-            if($request->digital_product_type == 'ready_product' && $request->digital_file_ready){
-                if($product->digital_file_ready){
-                    ImageManager::delete('product/digital-product/'.$product->digital_file_ready);
-                }
-                $product->digital_file_ready = $request->digital_file_ready;
+            if($request->digital_product_type == 'ready_product' && $request->filled('digital_file_ready')){
+                $product->digital_file_ready = $request->input('digital_file_ready');
+                $product->digital_file_ready_storage_type = $request->input('digital_file_ready_storage_type');
             }elseif(($request->digital_product_type == 'ready_after_sell') && $product->digital_file_ready){
-                ImageManager::delete('product/digital-product/'.$product->digital_file_ready);
                 $product->digital_file_ready = null;
             }
         }elseif($request->product_type == 'physical' && $product->digital_file_ready){
-            ImageManager::delete('product/digital-product/'.$product->digital_file_ready);
             $product->digital_file_ready = null;
         }
 
@@ -681,14 +692,28 @@ class ProductController extends Controller
             $product->seller_reviewed_at = null;
             $product->seller_reviewed_by = null;
         }
-        if (config('vendor_product_workspace.enabled')) {
-            $draft = app(\App\Services\VendorProductWorkspaceService::class)->saveSellerDraft($product, $product->getAttributes());
+        $workspace = app(VendorProductWorkspaceService::class);
+        if ($workspace->state($product)) {
+            $draft = $workspace->saveSellerDraft($product, $product->getAttributes());
             return response()->json(['message' => translate('product_updated_successfully'), 'review_status' => $draft->review_state]);
         }
-        $product->save();
-        if ($wasRejected) {
-            app(\App\Services\SellerProductReviewService::class)->submit($product);
-        }
+        DB::transaction(function () use ($product, $seller, $workspace) {
+            Seller::whereKey($seller->id)->lockForUpdate()->firstOrFail();
+            $ownedProduct = Product::withoutGlobalScopes()->whereKey($product->id)
+                ->where('added_by', 'seller')->where('user_id', $seller->id);
+            $current = (clone $ownedProduct)->lockForUpdate()->firstOrFail();
+            $review = app(SellerProductReviewService::class);
+            $changes = $review->changedFields($current, $product->getDirty());
+            if ($workspace->enabled()) {
+                $ownedProduct->update($product->getDirty());
+            } else {
+                $product->save();
+            }
+            if ((int) $current->request_status === 2 || $changes !== []) {
+                $review->submit($current->fresh(), $changes);
+            }
+            DB::afterCommit(fn () => cacheRemoveByType(type: 'products'));
+        });
 
         foreach ($request->lang as $index => $key) {
             if ($request->name[$index] && $key != 'en') {
@@ -776,6 +801,10 @@ class ProductController extends Controller
         if (! $product) {
             return response()->json(['message' => translate('seller_product_not_found')], 404);
         }
+        $request->validate(['status' => 'required|in:0,1']);
+        if ((int) $request->status === 1 && $product->getRawOriginal('seller_review_status') === \App\Services\SellerProductReviewService::SUSPENDED) {
+            return response()->json(['errors' => [['code' => 'product_suspended_by_admin', 'message' => 'أوقفت الإدارة هذا المنتج، ولا يمكن إعادة نشره إلا بعد موافقتها.']]], 403);
+        }
         if ((int) $request->status === 1 && (int) $product->request_status !== 1) {
             return response()->json([
                 'errors' => [[
@@ -787,8 +816,9 @@ class ProductController extends Controller
         if ((int) $request->status === 1 && (! $product->expiry_date || ! $product->expiry_date->isFuture())) {
             return response()->json(['errors' => [['code' => 'product_is_expired', 'message' => translate('product_is_expired')]]], 403);
         }
-        $product->status = (int) $request->status;
-        $product->save();
+        if (!app(\App\Services\SellerProductReviewService::class)->setSellerVisibility($product, (int) $request->status === 1)) {
+            return response()->json(['message' => translate('product_must_be_approved_before_publication')], 403);
+        }
 
         return response()->json([
             'success' => translate('updated successfully'),
@@ -811,10 +841,6 @@ class ProductController extends Controller
             return response()->json(['message' => translate('seller_product_not_found')], 404);
         }
         $this->sellerProductEntitlementService->cancelForDeletion($product);
-        foreach (json_decode($product['images'], true) as $image) {
-            ImageManager::delete('/product/' . $image);
-        }
-        ImageManager::delete('/product/thumbnail/' . $product['thumbnail']);
         $product->delete();
         FlashDealProduct::where(['product_id' => $id])->delete();
         DealOfTheDay::where(['product_id' => $id])->delete();
@@ -824,8 +850,8 @@ class ProductController extends Controller
     public function barcode_generate(Request $request):JsonResponse
     {
         $request->validate([
-            'id' => 'required',
-            'quantity' => 'required',
+            'id' => 'required|integer|min:1',
+            'quantity' => 'required|integer|min:1|max:270',
         ], [
             'id.required' => 'Product ID is required',
             'quantity.required' => 'Barcode quantity is required',
@@ -834,7 +860,8 @@ class ProductController extends Controller
         if ($request->limit > 270) {
             return response()->json(['code' => 403, 'message' => 'You can not generate more than 270 barcode']);
         }
-        $product = Product::where('id', $request->id)->first();
+        $product = Product::where('added_by', 'seller')->where('user_id', $request->seller->id)
+            ->findOrFail($request->integer('id'));
         $quantity = $request->quantity ?? 30;
         if (isset($product->code)) {
             $pdf = app()->make(PDF::class);

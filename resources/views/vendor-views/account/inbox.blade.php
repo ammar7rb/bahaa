@@ -2,7 +2,7 @@
 @section('title', translate($kind === 'messages' ? 'administration_messages' : 'notifications'))
 @section('content')
 <div class="content container-fluid vendor-inbox-page">
-    <div class="vendor-page-heading"><div><h1>{{ translate($kind === 'messages' ? 'administration_messages' : 'notifications') }}</h1><p>{{ translate($kind === 'messages' ? 'vendor_conversations_hint' : 'vendor_notifications_hint') }}</p></div><a class="btn btn-outline-primary" href="{{ route('vendor.account') }}">{{ translate('vendor_account') }}</a></div>
+    <div class="vendor-page-heading"><div><h1>{{ translate($kind === 'messages' ? 'administration_messages' : 'notifications') }}</h1><p>{{ translate($kind === 'messages' ? 'vendor_conversations_hint' : 'vendor_notifications_hint') }}</p></div><div class="d-flex gap-2 flex-wrap">@if($kind === 'messages')<a class="btn btn--primary" href="{{ route('vendor.support') }}">تواصل مع الدعم الفني</a>@endif<a class="btn btn-outline-primary" href="{{ route('vendor.account') }}">{{ translate('vendor_account') }}</a></div></div>
     <nav class="vendor-inbox-tabs" aria-label="{{ translate('vendor_navigation') }}"><a href="{{ route('vendor.messages') }}" class="{{ $kind === 'messages' ? 'is-active' : '' }}">@include('layouts.vendor.partials.v2._workspace-icon', ['icon'=>'messages']){{ translate('administration_messages') }}</a><a href="{{ route('vendor.notifications') }}" class="{{ $kind === 'notifications' ? 'is-active' : '' }}">@include('layouts.vendor.partials.v2._workspace-icon', ['icon'=>'notifications']){{ translate('notifications') }}</a></nav>
     <div class="vendor-inbox-surface" data-vendor-message-refresh>
     @if($kind === 'messages')

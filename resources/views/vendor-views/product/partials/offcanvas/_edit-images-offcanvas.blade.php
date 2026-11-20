@@ -92,14 +92,14 @@
                                                 <i class="fi fi-sr-cross"></i>
                                             </button>
                                         @else
-                                            <a class="remove_btn btn btn-danger btn-circle w-20 h-20 fs-8"
-                                               href="{{ route('vendor.products.delete-image', [
+                                            <button type="submit" form="vendor-product-image-delete" class="remove_btn btn btn-danger btn-circle w-20 h-20 fs-8"
+                                               formaction="{{ route('vendor.products.delete-image', [
                                                     'id' => $product->id,
                                                     'name' => $fileKey,
                                                     'color' => $photo['color'] ?? null
                                                ]) }}">
                                                 <i class="fi fi-sr-cross"></i>
-                                            </a>
+                                            </button>
                                         @endif
                                         <label class="upload-file__wrapper">
                                             <img class="upload-file-img"

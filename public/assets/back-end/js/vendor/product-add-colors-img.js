@@ -1,5 +1,20 @@
 "use strict";
 
+function vendorProductImageDeleteButton(formUrl, productId, name, color, classes, iconClasses) {
+    const action = new URL(formUrl, window.location.href);
+    action.search = new URLSearchParams({id: productId, name: name, color: color});
+
+    const button = document.createElement('button');
+    button.type = 'submit';
+    button.setAttribute('form', 'vendor-product-image-delete');
+    button.formAction = action.href;
+    button.className = classes;
+    const icon = document.createElement('i');
+    icon.className = iconClasses;
+    button.append(icon);
+    return button.outerHTML;
+}
+
 function colorWiseImageFunctionality(t) {
     let colors = t.val();
     let product_id = $('#product_id').val();
@@ -72,8 +87,8 @@ function colorWiseImageFunctionality(t) {
                     </label>
                     `+
                     ( colorItem?.image_name?.key && productGalleryPage === false ?
-                        `<a href="` + remove_url + `?id=${product_id}&name=${colorItem?.image_name?.key}&color=${key}"
-                           class="btn btn-danger cursor-pointer icon-btn p-0 fs-10" style="--size: 24px;"><i class="fi fi-rr-trash"></i></a>` : ``
+                        vendorProductImageDeleteButton(remove_url, product_id, colorItem.image_name.key, key,
+                            'btn btn-danger cursor-pointer icon-btn p-0 fs-10', 'fi fi-rr-trash') : ''
                     )
                     + `
                 </div>

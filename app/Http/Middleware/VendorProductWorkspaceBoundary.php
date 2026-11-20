@@ -37,7 +37,13 @@ class VendorProductWorkspaceBoundary
             }
             if (str_contains($action, '\POS\CartController@') && $request->filled('id')) $request->merge(['id' => $this->resolve($request->input('id'), $in)]);
             // Galleries and raw barcodes disclose the public catalog. Export only vendor fields.
-            if ($productController && in_array($method, ['getBarcodeView', 'barcode_generate', 'getProductGalleryView'], true)) {
+            if ($productController && in_array($method, ['getBarcodeView', 'barcode_generate'], true)) {
+                $id = $this->resolve($request->route()?->parameter('id') ?? $request->input('id'), $in);
+                abort_unless(Product::withoutGlobalScopes()->whereKey($id)
+                    ->where('added_by', 'seller')->where('user_id', $sellerId)->exists(), 404);
+                abort(410, 'هذا الإجراء غير متاح؛ يمكنك إدارة إعلانك من قائمة المنتجات.');
+            }
+            if ($productController && $method === 'getProductGalleryView') {
                 abort(410, 'هذا الإجراء غير متاح؛ يمكنك إدارة إعلانك من قائمة المنتجات.');
             }
             if (($productController && in_array($method, ['exportList', 'exportRestockList'], true)) || in_array($method, ['allProductExportExcel', 'productStockExport'], true)) {

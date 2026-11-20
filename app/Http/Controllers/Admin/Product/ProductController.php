@@ -29,6 +29,8 @@ use App\Contracts\Repositories\WishlistRepositoryInterface;
 use App\Enums\WebConfigKey;
 use App\Events\ProductRequestStatusUpdateEvent;
 use App\Models\ProductReviewDecision;
+use App\Models\Product;
+use App\Models\Seller;
 use App\Exports\ProductListExport;
 use App\Exports\RestockProductListExport;
 use App\Http\Controllers\BaseController;
@@ -52,6 +54,8 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Maatwebsite\Excel\Facades\Excel;
 use Modules\TaxModule\app\Models\SystemTaxSetup;
 use Modules\TaxModule\app\Models\Taxable;
@@ -659,9 +663,11 @@ class ProductController extends BaseController
 
     public function updateStatus(Request $request): JsonResponse
     {
-        $status = $request->get('status', 0);
-        $productId = $request['id'];
+        $input = $request->validate(['id' => 'required|integer|min:1', 'status' => 'sometimes|in:0,1']);
+        $status = (int) ($input['status'] ?? 0);
+        $productId = $input['id'];
         $product = $this->productRepo->getFirstWhere(params: ['id' => $productId]);
+        abort_unless($product, 404);
 
         // In the pending seller-product state, the switch is an approval action,
         // not a generic publish toggle. Route it through the validation and audit
@@ -669,12 +675,27 @@ class ProductController extends BaseController
         if ((int) $status === 1 && $product?->added_by === 'seller' && (int) $product->request_status === 0) {
             return $this->approveStatus($request);
         }
-        $success = 1;
-        if ($status == 1) {
-            $success = $product->added_by == 'seller' && ($product['request_status'] == 0 || $product['request_status'] == 2) ? 0 : 1;
-        }
-        $updateData = ['status' => $status];
-        $data = $success ? $this->productRepo->update(id: $productId, data: $updateData) : null;
+        $data = $product->added_by === 'seller'
+            ? DB::transaction(function () use ($status, $product, $productId) {
+                Seller::whereKey($product->user_id)->lockForUpdate()->firstOrFail();
+                $product = Product::withoutGlobalScopes()->whereKey($productId)->lockForUpdate()->firstOrFail();
+                if ((int) $product->request_status !== 1) {
+                    return $status === 0 ? $product->forceFill(['status' => 0])->save() : null;
+                }
+
+                $review = $status === 1 ? SellerProductReviewService::APPROVED_PUBLISHED : SellerProductReviewService::SUSPENDED;
+                if (Schema::hasTable('vendor_product_workspaces')) {
+                    DB::table('vendor_product_workspaces')->where('product_id', $productId)->where('seller_id', $product->user_id)
+                        ->update(['review_state' => $review, 'publication_suspended' => $status === 0, 'updated_at' => now()]);
+                }
+                if (!$product->forceFill(['status' => $status, 'seller_review_status' => $review])->save()) {
+                    throw new \RuntimeException('Unable to save the seller product publication status.');
+                }
+                DB::afterCommit(fn () => cacheRemoveByType(type: 'products'));
+                return true;
+            })
+            : $this->productRepo->update(id: $productId, data: ['status' => $status]);
+        $success = (int) (bool) $data;
 
         return response()->json([
             'status' => $success,

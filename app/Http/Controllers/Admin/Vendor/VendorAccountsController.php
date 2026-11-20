@@ -118,7 +118,8 @@ class VendorAccountsController extends Controller
         if ($seller->status !== 'approved') return back()->withErrors(['extra_ad' => 'حساب التاجر غير نشط.']);
         try {
             $deposit = app(SellerBalanceDepositService::class)->confirmAdministrativePayment($seller, (string) $data['amount'],
-                $data['payment_reference'], $data['request_key'], (int) auth('admin')->id(), $data['reason']);
+                $data['payment_reference'], $data['request_key'], (int) auth('admin')->id(), $data['reason'],
+                \App\Http\Controllers\Admin\Vendor\SellerBalanceDepositController::debtChoice($request));
             $allocation = $deposit->debt_allocation;
             return back()->with('vendor_account_message', 'تم تأكيد الشحن '.AdministrativeReferenceService::format('seller_balance_deposit', $deposit->id)
                 .'. استيفاء الدين: '.number_format((float) ($allocation['debt_recovered'] ?? 0), 2).' ج.م؛ صافي المحفظة: '

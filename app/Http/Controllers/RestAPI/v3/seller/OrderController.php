@@ -498,9 +498,9 @@ class OrderController extends Controller
     public function digital_file_upload_after_sell(DigitalProductFileUploadAfterSell $request): JsonResponse
     {
         $seller = $request->seller;
-        $order_details = OrderDetail::find($request->order_id);
+        $order_details = OrderDetail::forSeller((int) $seller->id)->find($request->integer('order_id'));
         if ($order_details) {
-            $order_details->digital_file_after_sell = ImageManager::update('product/digital-product/', $order_details->digital_file_after_sell, $request->digital_file_after_sell->getClientOriginalExtension(), $request->file('digital_file_after_sell'), 'file');
+            $order_details->digital_file_after_sell = ImageManager::file_upload('product/digital-product/', $request->file('digital_file_after_sell')->getClientOriginalExtension(), $request->file('digital_file_after_sell'));
             $order_details->save();
             return response()->json(['success' => 1, 'message' => translate('File_upload_successfully')], 200);
         } else {

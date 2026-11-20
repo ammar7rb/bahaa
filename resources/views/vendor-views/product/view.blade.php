@@ -3,6 +3,7 @@
 @section('title', translate('product_Preview'))
 
 @section('content')
+    @include('vendor-views.product.partials._delete-image-form')
     @php
         $privateWorkspace = app(\App\Services\VendorProductWorkspaceService::class)->state($product);
         $advertisingInactive = $privateWorkspace ? !app(\App\Services\VendorProductWorkspaceService::class)->vendorDisplayActive($privateWorkspace) : !app(\App\Services\VendorAdvertisingAccessService::class)->visible($product);
@@ -43,9 +44,6 @@
                 <div class="alert alert-soft-{{ $sellerReviewStatusClass }} text-body fw-normal fs-12 px-3 py-2 rounded mb-0">
                     <strong>{{ translate('seller_product_review_status') }}:</strong>
                     {{ $sellerVisibleStatus === 'active' ? translate('active') : translate('seller_product_review_' . $sellerReviewStatus) }}
-                    @if(in_array($sellerReviewStatus, ['submitted', 'under_review'], true))
-                        <span class="badge badge-soft-warning ms-1">{{ translate('under_admin_review') }}</span>
-                    @endif
                     @if($sellerReviewReason)
                         <div class="mt-1"><strong>{{ translate('seller_product_review_reason') }}:</strong> {{ $sellerReviewReason }}</div>
                     @endif

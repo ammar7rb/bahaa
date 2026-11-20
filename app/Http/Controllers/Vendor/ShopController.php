@@ -59,9 +59,11 @@ class ShopController extends BaseController
 
         $totalProducts = count($allProductids);
 
+        // Same rule as the orders list and the dashboard: only orders the vendor can see.
         $filters = [
             'seller_id' => auth('seller')->id(),
             'seller_is' => 'seller',
+            'seller_visible_only' => true,
         ];
 
         $totalOrders = $this->orderRepo->getListWhere(filters: $filters, dataLimit: 'all')->count();

@@ -143,6 +143,8 @@ class ClearanceSaleController extends BaseController
         $selectedProducts = $this->productRepo->getListWhere(
             filters: [
                 'productIds' => $request['productIds'],
+                'added_by' => 'seller',
+                'seller_id' => auth('seller')->id(),
             ],
             dataLimit: 'all'
         );
@@ -154,10 +156,12 @@ class ClearanceSaleController extends BaseController
 
     public function addClearanceProduct(Request $request): JsonResponse
     {
-        $condition = [];
+        $condition = ['status' => false, 'message' => translate('seller_product_not_found')];
         $clearanceProductLists = $this->productRepo->getListWhere(
             filters: [
                 'productIds' => $request['productIds'],
+                'added_by' => 'seller',
+                'seller_id' => auth('seller')->id(),
             ],
             relations: ['shop'],
             dataLimit: 'all'
@@ -212,7 +216,10 @@ class ClearanceSaleController extends BaseController
     public function updateDiscountAmount(Request $request)
     {
         $clearanceConfig = $this->stockClearanceSetupRepo->getFirstWhere(params: ['setup_by' => 'admin']);
-        $product = $this->productRepo->getFirstWhere(params: ['id' => $request->get('product_id')]);
+        $sellerId = auth('seller')->id();
+        $product = $this->productRepo->getFirstWhere(params: ['id' => $request->get('product_id'), 'added_by' => 'seller', 'user_id' => $sellerId]);
+        $owner = ['product_id' => $request->get('product_id'), 'added_by' => 'vendor', 'user_id' => $sellerId];
+        abort_unless($product && $clearanceConfig && $this->stockClearanceProductRepo->getFirstWhere(params: $owner), 404);
         $condition = $this->stockClearanceProductService->checkConditions(request: $request, product: $product, config: $clearanceConfig);
 
         if ($condition['status']) {
@@ -220,7 +227,7 @@ class ClearanceSaleController extends BaseController
                 'discount_amount' => $request['discount_type'] == 'percentage' ? $request['discount_amount'] : currencyConverter(amount: $request['discount_amount']),
                 'discount_type' => $request['discount_type'],
             ];
-            $this->stockClearanceProductRepo->updateByParams(params: ['product_id' => $request['product_id']], data: $dataArray);
+            $this->stockClearanceProductRepo->updateByParams(params: $owner, data: $dataArray);
         }
         return response()->json([
             'status' => $condition['status'],
@@ -230,7 +237,9 @@ class ClearanceSaleController extends BaseController
 
     public function updateProductStatus(Request $request): JsonResponse
     {
-        $stockClearanceProduct = $this->stockClearanceProductRepo->getFirstWhere(params: ['product_id' => $request['product_id']], relations: ['setup']);
+        $owner = ['product_id' => $request['product_id'], 'added_by' => 'vendor', 'user_id' => auth('seller')->id()];
+        $stockClearanceProduct = $this->stockClearanceProductRepo->getFirstWhere(params: $owner, relations: ['setup']);
+        abort_unless($stockClearanceProduct, 404);
         if ($request['status'] == 1 && !$this->productService->validateStockClearanceProductDiscount(stockClearanceProduct: $stockClearanceProduct)) {
             return response()->json([
                 'status' => 0,
@@ -239,7 +248,7 @@ class ClearanceSaleController extends BaseController
         }
 
         $this->stockClearanceProductRepo->updateByParams(
-            params: ['product_id' => $request['product_id']],
+            params: $owner,
             data: ['is_active' => $request->get('status', 0)]
         );
 
@@ -251,7 +260,7 @@ class ClearanceSaleController extends BaseController
 
     public function deleteClearanceProduct(string|int $productId): RedirectResponse
     {
-        $this->stockClearanceProductRepo->delete(params: ['product_id' => $productId]);
+        $this->stockClearanceProductRepo->delete(params: ['product_id' => $productId, 'added_by' => 'vendor', 'user_id' => auth('seller')->id()]);
         ToastMagic::success(translate('stock_clearance_product_removed_successfully'));
         return back();
     }

@@ -14,9 +14,9 @@
     @if(($data['status'] ?? '') === 'open')
         <form class="card card-body mt-3" method="post" action="{{ route('vendor.messages.reply', $data['id']) }}">
             @csrf
-            <label for="vendor-reply">الرد على الإدارة</label>
+            <label for="vendor-reply">رسالتك للدعم الفني</label>
             <textarea class="form-control" id="vendor-reply" name="body" rows="4" maxlength="10000" required>{{ old('body') }}</textarea>
-            <button class="btn btn-primary mt-2" type="submit">إرسال الرد</button>
+            <button class="btn btn-primary mt-2" type="submit">إرسال</button>
         </form>
     @endif
     <p class="vendor-conversation-note">{{ translate('vendor_conversation_review_hint') }}</p>
