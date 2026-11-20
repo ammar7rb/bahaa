@@ -14,6 +14,8 @@ use Devrabiul\ToastMagic\Facades\ToastMagic;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
 class ShippingOperationsController extends Controller
@@ -55,11 +57,28 @@ class ShippingOperationsController extends Controller
     public function refunds(Request $request): View
     {
         $request->validate([
-            'status' => 'nullable|in:held,available',
+            'status' => 'nullable|in:held,available,refunded',
             'search' => 'nullable|string|max:100',
         ]);
 
-        $query = OrderRefundLedger::query()
+        $records = DB::table('order_refund_ledgers as ledger')->join('orders', 'orders.id', '=', 'ledger.order_id')
+            ->select('ledger.id', 'ledger.order_id', 'ledger.idempotency_key', 'ledger.purchase_amount', 'ledger.insurance_amount',
+                'ledger.purchase_available_at', 'ledger.insurance_available_at', 'ledger.status', 'ledger.admin_id', 'ledger.admin_note', 'ledger.created_at')
+            ->selectRaw('CASE WHEN orders.is_guest = 0 THEN ledger.customer_id END as customer_id, NULL as refund_method');
+
+        if (Schema::hasColumn('refund_requests', 'fulfillment_request_id')) {
+            $latestTransfers = DB::table('refund_transactions')->whereNotNull('refund_id')->groupBy('refund_id')->selectRaw('MAX(id) as id');
+            $portionRefunds = DB::table('refund_requests as refund')->join('orders', 'orders.id', '=', 'refund.order_id')
+                ->leftJoin('refund_transactions as transfer', fn ($join) => $join->on('transfer.refund_id', '=', 'refund.id')->whereIn('transfer.id', $latestTransfers))
+                ->whereNotNull('refund.fulfillment_request_id')->where('refund.status', 'refunded')
+                ->select('refund.id', 'refund.order_id', 'refund.payment_info as idempotency_key', 'refund.amount as purchase_amount')
+                ->selectRaw('0 as insurance_amount, refund.updated_at as purchase_available_at, NULL as insurance_available_at')
+                ->addSelect('refund.status', 'transfer.payer_id as admin_id', 'refund.approved_note as admin_note', 'refund.updated_at as created_at')
+                ->selectRaw('CASE WHEN orders.is_guest = 0 THEN orders.customer_id END as customer_id, transfer.payment_method as refund_method');
+            $records->unionAll($portionRefunds);
+        }
+
+        $query = OrderRefundLedger::query()->fromSub($records, 'order_refund_ledgers')
             ->with(['order:id,customer_id,order_amount,order_status', 'customer:id,f_name,l_name,email,phone', 'admin:id,name'])
             ->when($request->filled('status'), fn ($builder) => $builder->where('status', $request->string('status')))
             ->when($request->filled('search'), function ($builder) use ($request) {
@@ -80,7 +99,7 @@ class ShippingOperationsController extends Controller
             'insurance_amount' => (float) (clone $query)->sum('insurance_amount'),
             'held_count' => (clone $query)->where('status', 'held')->count(),
         ];
-        $refunds = $query->latest('id')->paginate(30)->withQueryString();
+        $refunds = $query->latest('created_at')->latest('id')->paginate(30)->withQueryString();
 
         return view('admin-views.order.post-payment-refunds.index', compact('refunds', 'summary'));
     }

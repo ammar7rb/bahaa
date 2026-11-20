@@ -48,7 +48,7 @@
                     <div class="btn-collapse-icon border bg-light icon-btn rounded-circle text-dark collapsed">
                         <i class="fi fi-sr-angle-right"></i>
                     </div>
-                    <span class="fw-bold text-start">{{ translate('forget_password_setup') }}</span>
+                    <span class="fw-bold text-start">{{ orderUiText('password_recovery_settings') }}</span>
                 </button>
 
             </div>

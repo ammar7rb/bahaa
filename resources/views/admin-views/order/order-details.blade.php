@@ -163,29 +163,17 @@
                                     <div
                                         class="order-status d-flex justify-content-sm-end gap-10 text-capitalize fs-12">
                                         <span class="text-dark">{{translate('status')}}: </span>
-                                        @if($order['order_status'] == 'pending')
-                                            <span
-                                                class="badge color-caribbean-green-soft fw-bold rounded d-flex align-items-center py-1 px-2">{{translate(str_replace('_',' ',$order['order_status']))}}</span>
-                                        @elseif($order['order_status']=='failed')
-                                            <span
-                                                class="badge badge-danger text-bg-danger fw-bold rounded d-flex align-items-center py-1 px-2">{{translate(str_replace('_',' ',$order['order_status'] == 'failed' ? 'Failed to Deliver' : ''))}}
-                                            </span>
-                                        @elseif($order['order_status']=='processing' || $order['order_status']=='out_for_delivery')
-                                            <span
-                                                class="badge badge-warning text-bg-warning fw-bold rounded d-flex align-items-center py-1 px-2">
-                                                {{translate(str_replace('_',' ',$order['order_status'] == 'processing' ? 'Packaging' : $order['order_status']))}}
-                                            </span>
-                                        @elseif($order['order_status']=='delivered' || $order['order_status']=='confirmed')
-                                            <span
-                                                class="badge badge-success text-bg-success fw-bold rounded d-flex align-items-center py-1 px-2">
-                                                {{translate(str_replace('_',' ',$order['order_status']))}}
-                                            </span>
-                                        @else
-                                            <span
-                                                class="badge badge-danger text-bg-danger fw-bold rounded d-flex align-items-center py-1 px-2">
-                                                {{translate(str_replace('_',' ',$order['order_status']))}}
-                                            </span>
-                                        @endif
+                                        <?php
+                                            $releasedToVendor = $order->seller_is === 'seller' && $order->admin_order_review_status === 'approved'
+                                                && ($order->order_status === 'confirmed' || ($order->order_status === 'pending' && $order->commerce_flow_status === 'released_to_seller'));
+                                            $displayStatus = $releasedToVendor ? 'sent_to_vendor' : $order->order_status;
+                                            $statusTone = match ($displayStatus) {
+                                                'sent_to_vendor', 'confirmed', 'delivered' => 'success',
+                                                'pending', 'processing', 'out_for_delivery' => 'warning',
+                                                default => 'danger',
+                                            };
+                                        ?>
+                                        <span class="badge text-bg-{{ $statusTone }} fw-bold rounded py-1 px-2">{{ orderUiLabel('states', $displayStatus) }}</span>
                                     </div>
 
                                     @if(getWebConfig('order_verification'))
@@ -687,7 +675,7 @@
                             <span class="w-120 flex-shrink-0 text-capitalize">{{ translate('Order_Amount') }}</span>
                             <span>:</span>
                             <span class="fw-semibold">
-                                {{ setCurrencySymbol(amount: usdToDefaultCurrency(amount: $order['init_order_amount']), currencyCode: getCurrencyCode()) }}
+                                {{ formatOrderMoney($order['init_order_amount']) }}
                             </span>
                         </div>
                     </div>
@@ -696,7 +684,7 @@
                         <div class="bg-section p-2 mt-3 rounded">
                             <h5 class="fs-12 mb-3">{{ translate('Customer_Payment_info') }}</h5>
                             <div class="d-grid gap-2 fs-12">
-                                @foreach ($order->offlinePayments->payment_info as $key=>$item)
+                                @foreach (orderPaymentDisplayFields($order->offlinePayments->payment_info, includeProof: true) as $key=>$item)
                                     @if (isset($item) && $key != 'method_id')
                                         <div class="d-flex gap-3 align-items-center overflow-wrap-anywhere">
                                             <span class="w-120 flex-shrink-0 text-capitalize text-capitalize">
@@ -709,7 +697,7 @@
                                             <a class="fw-semibold" target="_blank" rel="noopener"
                                                href="{{ route('admin.payment-reviews.proof', ['customer_order', $order->id, 'file' => $proofIndex]) }}">{{ translate('view') }}</a>
                                         @else
-                                            @php($displayPaymentItem = is_array($proofItem) ? formatOrderPaymentInfoValue($proofItem) : $proofItem)
+                                            <?php $displayPaymentItem = orderPaymentFieldValue($key, $proofItem); ?>
                                             <span class="fw-semibold">{{ $displayPaymentItem ?? 'N/a' }}</span>
                                         @endif
                                         </div>
@@ -871,7 +859,7 @@
                                     <div class="bg-section p-2 mt-2 rounded">
                                         <h5 class="fs-12 mb-3">{{ translate('Receiving_Account_Details') }}</h5>
                                         <div class="d-grid gap-2 fs-12">
-                                            @foreach($order?->latestEditHistory?->order_due_payment_info as $orderDuePaymentInfoKey => $orderDuePaymentInfo)
+                                            @foreach(orderPaymentDisplayFields($order?->latestEditHistory?->order_due_payment_info, includeProof: true) as $orderDuePaymentInfoKey => $orderDuePaymentInfo)
                                                 @if(!in_array($orderDuePaymentInfoKey, ['method_id', 'id']))
                                                     <div class="d-flex gap-3 align-items-center overflow-wrap-anywhere">
                                                         <span
@@ -1135,23 +1123,10 @@
                                             </div>
                                             @if($order->logisticsEvents?->isNotEmpty())
                                                 <div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>{{ translate('date') }}</th><th>{{ translate('shipping_status') }}</th><th>{{ translate('shipping_party') }}</th><th>{{ translate('tracking_number') }}</th><th>{{ translate('note') }}</th></tr></thead><tbody>
-                                                    <?php
-                                                        // Several internal events share one shipping state; show each state change once.
-                                                        $shippingRows = [];
-                                                        foreach ($order->logisticsEvents->sortBy('created_at') as $event) {
-                                                            $sig = ($event->shipping_status ?: '-').'|'.($event->responsible_party ?: '').'|'.($event->tracking_number ?: '');
-                                                            $last = end($shippingRows);
-                                                            if ($last && $last['sig'] === $sig) {
-                                                                if ($event->note && !in_array($event->note, $shippingRows[key($shippingRows)]['notes'], true)) $shippingRows[key($shippingRows)]['notes'][] = $event->note;
-                                                                continue;
-                                                            }
-                                                            $shippingRows[] = ['sig' => $sig, 'event' => $event, 'notes' => array_filter([$event->note])];
-                                                        }
-                                                        $shippingRows = array_reverse($shippingRows);
-                                                    ?>
+                                                    <?php $shippingRows = app(\App\Services\OrderTimelineService::class)->shippingChanges($order->logisticsEvents); ?>
                                                     @foreach($shippingRows as $shippingRow)
                                                         <?php $event = $shippingRow['event']; ?>
-                                                        <tr><td>{{ optional($event->created_at)->format('Y-m-d H:i') }}</td><td>{{ translate($event->shipping_status ?: '-') }}</td><td>{{ translate($event->responsible_party ?: 'not_assigned') }}</td><td>{{ $event->tracking_number ?: '-' }}</td><td>{{ $shippingRow['notes'] ? implode(' · ', $shippingRow['notes']) : '-' }}</td></tr>
+                                                        <tr><td>{{ optional($event->created_at)->format('Y-m-d H:i') }}</td><td>{{ translate($event->shipping_status ?: '-') }}</td><td>{{ translate($shippingRow['party'] ?: 'not_assigned') }}</td><td>{{ implode(' · ', $shippingRow['tracks']) ?: '-' }}</td><td>{{ $shippingRow['notes'] ? implode(' · ', $shippingRow['notes']) : '-' }}</td></tr>
                                                     @endforeach
                                                 </tbody></table></div>
                                             @endif

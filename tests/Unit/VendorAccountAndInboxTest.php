@@ -34,6 +34,7 @@ class VendorAccountAndInboxTest extends TestCase
         Schema::create('business_settings', function (Blueprint $t) { $t->id(); $t->string('type'); $t->text('value')->nullable(); $t->timestamps(); });
         Schema::create('orders', function (Blueprint $t) {
             $t->id(); $t->unsignedBigInteger('seller_id'); $t->string('seller_is')->default('seller'); $t->string('order_status')->default('pending');
+            $t->boolean('checked')->default(false);
             $t->decimal('order_amount', 24, 3)->default(1000); $t->string('commerce_flow_version')->nullable(); $t->string('commerce_flow_status')->nullable();
             $t->string('admin_order_review_status')->nullable(); $t->string('post_purchase_status')->nullable(); $t->uuid('seller_restricted_access_token')->nullable(); $t->timestamps();
         });
@@ -144,6 +145,17 @@ class VendorAccountAndInboxTest extends TestCase
         $this->assertSame(['orders' => 1, 'notifications' => 0, 'order_notifications' => 0, 'general_notifications' => 0, 'messages' => 0], $service->snapshot($this->seller)['counts']);
         $this->assertSame('pending', DB::table('orders')->value('order_status'));
         $this->assertSame('unpaid', DB::table('seller_order_insurances')->value('payment_status'));
+    }
+
+    public function test_closed_and_preparing_orders_remain_in_history_without_new_badges(): void
+    {
+        foreach (['confirmed', 'processing', 'canceled', 'delivered'] as $index => $status) {
+            DB::table('orders')->insert(['id' => 200 + $index, 'seller_id' => 8, 'order_status' => $status, 'created_at' => now()]);
+        }
+        $inbox = app(VendorInboxService::class);
+        $this->assertSame(1, $inbox->countNewOrders($this->seller));
+        $this->assertSame(1, $inbox->snapshot($this->seller)['counts']['order_notifications']);
+        $this->assertCount(4, $inbox->snapshot($this->seller)['notifications']);
     }
 
     public function test_vendor_cannot_acknowledge_another_vendors_message(): void

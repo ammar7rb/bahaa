@@ -235,6 +235,7 @@ class VendorFulfillmentDecisionService
             }
             $this->record($order,$row,$event,$reason,$actor,$actorId);
             $this->aggregate($order, $actor, $actorId);
+            DB::afterCommit(fn () => VendorInboxService::forget($sellerId));
             return $row->fresh();
         },3);
     }
@@ -330,6 +331,13 @@ class VendorFulfillmentDecisionService
                 'processing'=>'preparing','out_for_delivery'=>'shipping',default=>$next},
             'shipping_workflow_status'=>match($next){'processing'=>'seller_preparing','out_for_delivery'=>'shipped',default=>$next}];
         $order->forceFill(array_intersect_key($updates,array_flip(Schema::getColumnListing('orders'))))->save();
+        DB::afterCommit(function () use ($order) {
+            try {
+                app(CustomerCommunicationService::class)->recordOrderStatus($order);
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
+        });
         if(Schema::hasTable('order_logistics_events')){
             app(OrderLogisticsService::class)->recordOrderStatus($order->fresh(),$next,
                 $actor==='seller'&&$next==='canceled'?'system':$actor,$actorId,$before);

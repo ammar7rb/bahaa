@@ -14,8 +14,8 @@
         <div class="row g-3 mb-3">
             @foreach([
                 [translate('refund_operations'), $summary['count']],
-                [translate('purchase_balance'), setCurrencySymbol(amount: $summary['purchase_amount'], currencyCode: getCurrencyCode())],
-                [translate('insurance_balance'), setCurrencySymbol(amount: $summary['insurance_amount'], currencyCode: getCurrencyCode())],
+                [orderUiText('refund_amount'), formatOrderMoney($summary['purchase_amount'])],
+                [translate('insurance_balance'), formatOrderMoney($summary['insurance_amount'])],
                 [translate('held_until_due_date'), $summary['held_count']],
             ] as [$label, $value])
                 <div class="col-sm-6 col-xl-3">
@@ -39,6 +39,7 @@
                             <option value="">{{ translate('all_status') }}</option>
                             <option value="held" @selected(request('status') === 'held')>{{ translate('held') }}</option>
                             <option value="available" @selected(request('status') === 'available')>{{ translate('available') }}</option>
+                            <option value="refunded" @selected(request('status') === 'refunded')>{{ orderUiLabel('states', 'refunded') }}</option>
                         </select>
                     </div>
                     <div class="col-md-3 d-flex gap-2">
@@ -51,7 +52,7 @@
                 <table class="table table-hover align-middle mb-0">
                     <thead><tr>
                         <th>#</th><th>{{ translate('order') }}</th><th>{{ translate('customer') }}</th>
-                        <th>{{ translate('purchase_balance') }}</th><th>{{ translate('insurance_balance') }}</th>
+                        <th>{{ orderUiText('refund_amount') }}</th><th>{{ translate('insurance_balance') }}</th>
                         <th>{{ translate('available_at') }}</th><th>{{ translate('status') }}</th>
                         <th>{{ translate('processed_by') }}</th><th>{{ translate('note') }}</th>
                     </tr></thead>
@@ -61,16 +62,16 @@
                             <td>{{ $refund->id }}</td>
                             <td><a href="{{ route('admin.orders.details', $refund->order_id) }}">#{{ $refund->order_id }}</a></td>
                             <td>
-                                <div class="fw-semibold">{{ trim(($refund->customer?->f_name ?? '').' '.($refund->customer?->l_name ?? '')) ?: \App\Services\AdministrativeReferenceService::format('customer', (int) $refund->customer_id) }}</div>
+                                <div class="fw-semibold">{{ !$refund->customer_id ? orderUiText('guest') : (trim(($refund->customer?->f_name ?? '').' '.($refund->customer?->l_name ?? '')) ?: \App\Services\AdministrativeReferenceService::format('customer', (int) $refund->customer_id)) }}</div>
                                 <small class="text-muted">{{ $refund->customer?->phone ?: $refund->customer?->email }}</small>
                             </td>
-                            <td>{{ setCurrencySymbol(amount: $refund->purchase_amount, currencyCode: getCurrencyCode()) }}</td>
-                            <td>{{ setCurrencySymbol(amount: $refund->insurance_amount, currencyCode: getCurrencyCode()) }}</td>
+                            <td>{{ formatOrderMoney($refund->purchase_amount) }}@if($refund->refund_method)<div class="small text-muted">{{ orderUiLabel('methods', $refund->refund_method) }}</div>@endif</td>
+                            <td>{{ $refund->insurance_amount ? formatOrderMoney($refund->insurance_amount) : '—' }}</td>
                             <td>
                                 <div>{{ translate('purchases') }}: {{ $refund->purchase_available_at?->format('Y-m-d H:i') ?: '-' }}</div>
                                 <div>{{ translate('insurance') }}: {{ $refund->insurance_available_at?->format('Y-m-d H:i') ?: '-' }}</div>
                             </td>
-                            <td><span class="badge {{ $refund->status === 'available' ? 'bg-success' : 'bg-warning text-dark' }}">{{ translate($refund->status) }}</span></td>
+                            <td><span class="badge {{ in_array($refund->status, ['available','refunded'], true) ? 'bg-success' : 'bg-warning text-dark' }}">{{ $refund->status === 'refunded' ? orderUiLabel('states','refunded') : translate($refund->status) }}</span></td>
                             <td>{{ $refund->admin?->name ?: '-' }}</td>
                             <td class="text-wrap" style="min-width:220px">{{ $refund->admin_note ?: '-' }}</td>
                         </tr>

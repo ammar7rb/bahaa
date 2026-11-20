@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Schema;
 class AdminNotificationInbox
 {
     public const CATEGORIES = ['orders', 'vendor_orders', 'vendor_products', 'vendor_deposits', 'customer_deposits', 'medical', 'vendor_messages', 'customer_messages', 'support'];
+    public const WINDOW_DAYS = 14;
 
     public static function recordVendorAlert(string $key, array $attributes): void
     {
@@ -23,11 +24,12 @@ class AdminNotificationInbox
     {
         abort_unless(auth('admin')->check(), 403);
         $items = collect();
+        $since = now()->subDays(self::WINDOW_DAYS);
         $workspace = app(AdminWorkspaceService::class);
         if (Helpers::module_permission_check('people')) {
             foreach (['vendor' => 'seller_balance_deposits', 'customer' => 'customer_balance_deposits'] as $audience => $table) {
                 if (!Schema::hasTable($table)) continue;
-                $q = DB::table($table);
+                $q = DB::table($table)->where('created_at', '>=', $since);
                 if ($audience === 'vendor') $q->where(fn ($q) => $q->whereNull('metadata->wallet_target')->orWhere('metadata->wallet_target', '!=', 'insurance')->orWhereNotNull('metadata->insurance_retirement'));
                 else $q->where('wallet_type', 'purchase');
                 $rows = $q->get();
@@ -38,7 +40,7 @@ class AdminNotificationInbox
                     $actor = $actors->get($actorId);
                     // Each line is one deposit record; its reference and status tell repeated submissions apart.
                     $depositRef = AdministrativeReferenceService::format($audience === 'vendor' ? 'seller_balance_deposit' : 'customer_balance_deposit', (int) $row->id);
-                    $items->push($this->item("deposit:$audience:$row->id", $audience.'_deposits', translate('inbox_'.$audience.'_deposits').' '.$depositRef.' — '.translate('deposit_status_'.$row->status), trim(($actor->f_name ?? '').' '.($actor->l_name ?? '')).' · '.translate($audience).' #'.$actorId, number_format($row->amount, 2).' '.($row->currency_code ?? '').' · '.translate($row->status), $row->created_at, $workspace->paymentUrl($table, $row), 'credit-card'));
+                    $items->push($this->item("deposit:$audience:$row->id", $audience.'_deposits', translate('inbox_'.$audience.'_deposits').' '.$depositRef.' — '.translate('deposit_status_'.$row->status), trim(($actor->f_name ?? '').' '.($actor->l_name ?? '')).' · '.translate($audience).' #'.$actorId, formatOrderMoney($row->amount, $row->currency_code).' · '.translate($row->status), $row->created_at, $workspace->paymentUrl($table, $row), 'credit-card'));
                 }
             }
         }
@@ -56,7 +58,7 @@ class AdminNotificationInbox
             $inquiries = Schema::hasTable('medical_device_inquiries') ? DB::table('medical_device_inquiries')->get()->keyBy('support_ticket_id') : collect();
             foreach ($sources as [$table, $kind, $body, $foreign, $filters]) {
                 if (!Schema::hasTable($table)) continue;
-                $q = DB::table($table)->whereNotNull($body);
+                $q = DB::table($table)->whereNotNull($body)->where('created_at', '>=', $since);
                 if ($filters) $q->where($filters);
                 if ($table === 'vendor_support_messages') $q->where(fn ($q) => $q->whereNull('admin_id')->orWhere('admin_id', 0));
                 // Some channels store the initial message in both the parent and message table.
@@ -104,7 +106,7 @@ class AdminNotificationInbox
                         ->orWhere('customer_event_key', 'like', 'vendor-fulfillment-%');
                 }
             })
-            ->where('created_at', '>=', now()->subDays(14))->orderByDesc('id')->limit(300)
+            ->where('created_at', '>=', now()->subDays(self::WINDOW_DAYS))->orderByDesc('id')->limit(300)
             ->get(['id', 'seller_id', 'title', 'description', 'created_at', 'customer_event_key']);
         if ($rows->isEmpty()) return;
         $sellers = DB::table('sellers')->whereIn('id', $rows->pluck('seller_id')->filter()->unique())->get(['id', 'f_name', 'l_name'])->keyBy('id');
@@ -134,7 +136,7 @@ class AdminNotificationInbox
     private function pushOrders(\Illuminate\Support\Collection $items): void
     {
         if (!Helpers::module_permission_check('orders') || !Schema::hasTable('orders')) return;
-        $since = now()->subDays(14);
+        $since = now()->subDays(self::WINDOW_DAYS);
         $orders = DB::table('orders')->where('created_at', '>=', $since)->orderByDesc('id')->limit(200)
             ->get(['id', 'customer_id', 'is_guest', 'order_amount', 'payment_method', 'payment_status', 'order_status', 'created_at']);
         $proofs = Schema::hasTable('offline_payments')
@@ -176,6 +178,8 @@ class AdminNotificationInbox
     public function snapshot(?string $category = null): array
     {
         $items = $this->items();
-        return ['count' => $items->where('unread', true)->count(), 'items' => ($category ? $items->where('category', $category) : $items)->take(20)->values()->all()];
+        $filtered = $category ? $items->where('category', $category) : $items;
+        return ['count' => $filtered->where('unread', true)->count(),
+            'items' => $filtered->take(20)->values()->all()];
     }
 }

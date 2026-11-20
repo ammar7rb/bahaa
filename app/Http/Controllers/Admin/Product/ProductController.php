@@ -561,7 +561,7 @@ class ProductController extends BaseController
         $product['discountSum'] = $product?->orderDelivered->sum('discount');
         $productColors = [];
         $colors = is_array($product['colors']) ? $product['colors'] : json_decode($product['colors'] ?? '', true);
-        foreach ($colors as $color) {
+        foreach ((array) $colors as $color) {
             $getColor = $this->colorRepo->getFirstWhere(params: ['code' => $color]);
             if ($getColor) {
                 $productColors[$getColor['name']] = $colors;

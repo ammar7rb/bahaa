@@ -135,7 +135,7 @@ foreach ($order->details as $key => $detail) {
                                         class="text-success text-capitalize fw-semibold">{{ translate('Partially_Paid') }}</span>
                                 @else
                                     <span
-                                        class="text-{{$order['payment_status'] == 'paid' ? 'success' : 'danger'}} text-capitalize fw-semibold">{{$order['payment_status']}}</span>
+                                        class="text-{{$order['payment_status'] == 'paid' ? 'success' : 'danger'}} text-capitalize fw-semibold">{{ orderUiLabel('states', $paymentPresentation['status']) }}</span>
                                 @endif
                             </div>
                             <div class="fs-12 d-flex justify-content-start gap-2">
@@ -264,7 +264,7 @@ foreach ($order->details as $key => $detail) {
                                     <span
                                         class="text-muted text-capitalize">{{translate('Payment_status')}} :</span>
                                     <span
-                                        class="text-{{$order['payment_status'] == 'paid' ? 'success' : 'danger'}} text-capitalize fw-semibold">{{$order['payment_status']}}</span>
+                                        class="text-{{$order['payment_status'] == 'paid' ? 'success' : 'danger'}} text-capitalize fw-semibold">{{ orderUiLabel('states', $paymentPresentation['status']) }}</span>
                                 </div>
                                 <div class="fs-12 d-flex justify-content-start gap-2">
                                     <span

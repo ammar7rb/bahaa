@@ -22,12 +22,13 @@ class AdminWorkspaceController extends Controller
 
     public function notifications(Request $request, \App\Services\AdminNotificationInbox $inbox)
     {
-        $request->validate(['category'=>'nullable|in:'.implode(',', $inbox::CATEGORIES), 'page'=>'nullable|integer|min:1']);
+        $filters = $request->validate(['category'=>'nullable|in:'.implode(',', $inbox::CATEGORIES), 'page'=>'nullable|integer|min:1']);
+        $category = $filters['category'] ?? null;
         $items = $inbox->items();
-        if ($request->filled('category')) $items = $items->where('category', $request->category)->values();
+        if ($category) $items = $items->where('category', $category)->values();
         $page = $request->integer('page', 1);
         $items = new \Illuminate\Pagination\LengthAwarePaginator($items->forPage($page, 25), $items->count(), 25, $page, ['path'=>$request->url(), 'query'=>$request->query()]);
-        return response()->view('admin-views.system.notifications', compact('items'))->header('Cache-Control', 'private, no-store');
+        return response()->view('admin-views.system.notifications', compact('items', 'category'))->header('Cache-Control', 'private, no-store');
     }
 
     public function notificationRead(Request $request, \App\Services\AdminNotificationInbox $inbox)

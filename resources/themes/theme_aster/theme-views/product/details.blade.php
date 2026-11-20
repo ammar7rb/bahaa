@@ -881,10 +881,6 @@
                                             @endif
                                         </div>
 
-                                        <a href="{{ route('vendor-shop',['slug' => $product->seller?->shop?->slug]) }}"
-                                           class="btn btn-primary btn-block text-capitalize">
-                                            {{ translate('visit_store') }}
-                                        </a>
                                     </div>
                                 </div>
                             </div>
@@ -963,10 +959,6 @@
                                             </div>
                                         @endif
                                     </div>
-                                    <a href="{{ route('vendor-shop',['slug' => getInHouseShopConfig(key:'slug')]) }}"
-                                       class="btn btn-primary btn-block text-capitalize">
-                                        {{ translate('visit_store') }}
-                                    </a>
                                 </div>
                             </div>
                         </div>

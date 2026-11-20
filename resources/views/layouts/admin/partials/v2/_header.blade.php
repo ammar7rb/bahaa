@@ -5,8 +5,10 @@
     $v2Local = session('local', app()->getLocale());
     $v2Languages = getWebConfig(name: 'language') ?? [];
     $v2LocalFlag = getLanguageFlagCode($v2Local);
-    $workspaceSnapshot = ['categories'=>['inbox'=>app(\App\Services\AdminNotificationInbox::class)->snapshot()]];
-    $workspaceMenus = ['inbox'=>['inbox_title', 'bell', route('admin.workspace.notifications')]];
+    $inboxFilter = request()->routeIs('admin.workspace.notifications') ? request()->query('category') : null;
+    $inboxFilter = in_array($inboxFilter, \App\Services\AdminNotificationInbox::CATEGORIES, true) ? $inboxFilter : null;
+    $workspaceSnapshot = ['categories'=>['inbox'=>app(\App\Services\AdminNotificationInbox::class)->snapshot($inboxFilter)]];
+    $workspaceMenus = ['inbox'=>['inbox_title', 'bell', route('admin.workspace.notifications', $inboxFilter ? ['category'=>$inboxFilter] : [])]];
 @endphp
 <header class="v2-header">
     <div class="v2-header-brand">
@@ -56,7 +58,7 @@
                     </button>
                     <div class="v2-dropdown-menu admin-inbox">
                         <div class="admin-inbox-heading"><span class="admin-inbox-heading-icon"><i class="fi fi-rr-{{ $icon }}" aria-hidden="true"></i></span><div><h4>{{ translate($label) }}</h4><span>{{ translate('workspace_notifications_hint') }}</span></div><span class="admin-inbox-total" data-workspace-preview-count="{{ $kind }}">{{ $category['count'] }}</span></div>
-                        <label class="admin-inbox-filter">{{ translate('inbox_filter') }}<select data-inbox-filter class="form-control"><option value="">{{ translate('all') }}</option>@foreach(\App\Services\AdminNotificationInbox::CATEGORIES as $filter)<option value="{{ $filter }}">{{ translate('inbox_'.$filter) }}</option>@endforeach</select></label><p class="admin-empty" data-inbox-status role="status" hidden></p>
+                        <label class="admin-inbox-filter">{{ translate('inbox_filter') }}<select data-inbox-filter class="form-control"><option value="">{{ translate('all') }}</option>@foreach(\App\Services\AdminNotificationInbox::CATEGORIES as $filter)<option value="{{ $filter }}" @selected($inboxFilter === $filter)>{{ translate('inbox_'.$filter) }}</option>@endforeach</select></label><p class="admin-empty" data-inbox-status role="status" hidden></p>
                         <div class="v2-pop-scroll" data-workspace-items="{{ $kind }}">
                             @forelse($category['items'] as $item)
                                 @include('layouts.admin.partials.v2._notification-item', ['item'=>$item, 'kind'=>$kind])

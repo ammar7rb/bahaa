@@ -57,54 +57,6 @@ class VendorSettingsController extends BaseController
         $this->businessSettingRepo->updateOrInsert(type: 'vendor_review_reply_status', value: $request->get('vendor_review_reply_status', 0));
         $this->businessSettingRepo->updateOrInsert(type: 'vendor_can_edit_order', value: $request->get('vendor_can_edit_order', 0));
         $this->businessSettingRepo->updateOrInsert(type: 'vendor_forgot_password_method', value: $request->get('vendor_forgot_password_method', 'phone'));
-        $this->businessSettingRepo->updateOrInsert(type: 'seller_insurance_status', value: $request->get('seller_insurance_status', 0));
-        $this->businessSettingRepo->updateOrInsert(
-            type: 'seller_insurance_amount',
-            value: currencyConverter(amount: $request->get('seller_insurance_amount', 0))
-        );
-        $this->businessSettingRepo->updateOrInsert(
-            type: 'seller_insurance_repayment_after_forfeiture',
-            value: $request->get('seller_insurance_repayment_after_forfeiture', 0)
-        );
-        $this->businessSettingRepo->updateOrInsert(type: 'seller_order_insurance_status', value: $request->get('seller_order_insurance_status', 0));
-        $sellerInsuranceCalculationType = $request->get('seller_order_insurance_calculation_type', 'percentage');
-        $sellerInsuranceCalculationValue = $request->get('seller_order_insurance_calculation_value', $request->get('seller_order_insurance_percentage', 0));
-        $this->businessSettingRepo->updateOrInsert(
-            type: 'seller_order_insurance_percentage',
-            value: $sellerInsuranceCalculationType === 'percentage' ? $sellerInsuranceCalculationValue : 0
-        );
-        $this->businessSettingRepo->updateOrInsert(type: 'seller_order_insurance_calculation_type', value: $sellerInsuranceCalculationType);
-        $this->businessSettingRepo->updateOrInsert(
-            type: 'seller_order_insurance_calculation_value',
-            value: $sellerInsuranceCalculationType === 'fixed'
-                ? currencyConverter(amount: $sellerInsuranceCalculationValue) : $sellerInsuranceCalculationValue
-        );
-        $this->businessSettingRepo->updateOrInsert(
-            type: 'seller_order_insurance_pending_days',
-            value: $request->get('seller_order_insurance_pending_days', 3)
-        );
-        $this->businessSettingRepo->updateOrInsert(
-            type: 'seller_order_insurance_reuse_after_days',
-            value: $request->get('seller_order_insurance_reuse_after_days', 90)
-        );
-        $this->businessSettingRepo->updateOrInsert(
-            type: 'seller_order_insurance_expiry_action',
-            value: $request->get('seller_order_insurance_expiry_action', 'admin_review')
-        );
-        if (\Illuminate\Support\Facades\Schema::hasTable('insurance_rules')) {
-            \App\Models\InsuranceRule::query()->updateOrCreate(
-                ['subject_type' => 'seller', 'code' => 'seller-default'],
-                [
-                    'name' => 'Seller default order insurance', 'rule_type' => 'default', 'priority' => 1000,
-                    'is_active' => (bool) $request->get('seller_order_insurance_status', 0),
-                    'minimum_order_amount' => 0, 'maximum_order_amount' => null,
-                    'minimum_account_age_days' => 0, 'maximum_account_age_days' => null,
-                    'calculation_type' => $sellerInsuranceCalculationType,
-                    'calculation_value' => $sellerInsuranceCalculationType === 'fixed'
-                        ? currencyConverter(amount: $sellerInsuranceCalculationValue) : $sellerInsuranceCalculationValue,
-                ]
-            );
-        }
         $this->businessSettingRepo->updateOrInsert(
             type: 'seller_settlement_hold_days',
             value: $request->integer('seller_settlement_hold_days', 15)

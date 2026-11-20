@@ -27,6 +27,13 @@
                 </div>
                 @if($entry['note'])<p class="mb-2 text-break">{{ $entry['note'] }}</p>@endif
                 @if($entry['snapshot'])<details><summary class="text-primary">البيانات والتغييرات المالية المحفوظة</summary><pre dir="auto" class="p-3 mt-2 border rounded text-wrap text-break small">{{ json_encode($entry['snapshot'], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_INVALID_UTF8_SUBSTITUTE) }}</pre></details>@endif
+                @foreach($entry['related'] ?? [] as $related)
+                    <details><summary>{{ $related['label'] ?: $related['source'] }} · {{ $related['source'] }}</summary>
+                        <code dir="ltr">{{ $related['type'] }}</code>
+                        @if($related['note'])<p>{{ $related['note'] }}</p>@endif
+                        @if($related['snapshot'])<pre dir="auto" class="p-3 mt-2 border rounded text-wrap text-break small">{{ json_encode($related['snapshot'], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_INVALID_UTF8_SUBSTITUTE) }}</pre>@endif
+                    </details>
+                @endforeach
             </div>
         </details>
         @empty<p class="text-center text-muted py-3">لا توجد حركات مسجلة.</p>@endforelse

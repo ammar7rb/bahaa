@@ -199,67 +199,6 @@
                 </div>
             </div>
 
-            <div class="card" id="seller-order-insurance-settings">
-                <div class="card-body d-flex flex-column gap-3 gap-sm-20">
-                    @php($sellerOrderInsuranceStatus = getWebConfig(name: 'seller_order_insurance_status') ?? 0)
-                    @php($sellerOrderInsurancePercentage = getWebConfig(name: 'seller_order_insurance_percentage') ?? 0)
-                    @php($sellerOrderInsuranceCalculationType = getWebConfig(name: 'seller_order_insurance_calculation_type') ?? 'percentage')
-                    @php($sellerOrderInsuranceCalculationValue = getWebConfig(name: 'seller_order_insurance_calculation_value') ?? $sellerOrderInsurancePercentage)
-                    @php($sellerOrderInsurancePendingDays = getWebConfig(name: 'seller_order_insurance_pending_days') ?? 3)
-                    @php($sellerOrderInsuranceReuseAfterDays = getWebConfig(name: 'seller_order_insurance_reuse_after_days') ?? 90)
-                    @php($sellerOrderInsuranceExpiryAction = getWebConfig(name: 'seller_order_insurance_expiry_action') ?? 'admin_review')
-                    <div class="p-12 p-sm-20 bg-section rounded">
-                        <div class="d-flex justify-content-between align-items-center gap-3">
-                            <div>
-                                <h3 class="mb-1 text-capitalize">{{ translate('Seller_Order_Insurance') }}</h3>
-                                <p class="mb-0 fs-12">{{ translate('seller_order_insurance_configuration_note') }}</p>
-                            </div>
-                            <label class="switcher" for="seller-order-insurance-status">
-                                <input class="switcher_input" type="checkbox" value="1" name="seller_order_insurance_status" id="seller-order-insurance-status" {{ $sellerOrderInsuranceStatus == 1 ? 'checked' : '' }}>
-                                <span class="switcher_control"></span>
-                            </label>
-                        </div>
-                    </div>
-                    <div class="p-12 p-sm-20 bg-section rounded">
-                        <div class="row g-4">
-                            <div class="col-xl-3 col-md-6">
-                                <label class="form-label" for="seller-order-insurance-calculation-type">{{ translate('Insurance_Calculation_Type') }}</label>
-                                <select class="form-select" name="seller_order_insurance_calculation_type" id="seller-order-insurance-calculation-type">
-                                    <option value="percentage" @selected($sellerOrderInsuranceCalculationType === 'percentage')>{{ translate('percentage') }}</option>
-                                    <option value="fixed" @selected($sellerOrderInsuranceCalculationType === 'fixed')>{{ translate('fixed_amount') }}</option>
-                                </select>
-                            </div>
-                            <div class="col-xl-3 col-md-6">
-                                <label class="form-label" for="seller-order-insurance-calculation-value">{{ translate('Insurance_Calculation_Value') }}</label>
-                                <input type="number" step="0.01" min="0.01" class="form-control" name="seller_order_insurance_calculation_value" id="seller-order-insurance-calculation-value" value="{{ $sellerOrderInsuranceCalculationValue }}">
-                            </div>
-                            <div class="col-xl-4 col-md-6">
-                                <label class="form-label" for="seller-order-insurance-pending-days">{{ translate('Seller_Order_Insurance_Pending_Days') }}</label>
-                                <input type="number" min="1" max="90" class="form-control" name="seller_order_insurance_pending_days" id="seller-order-insurance-pending-days" value="{{ $sellerOrderInsurancePendingDays }}">
-                            </div>
-                            <div class="col-xl-4 col-md-6">
-                                <label class="form-label" for="seller-order-insurance-reuse-after-days">{{ translate('Seller_Order_Insurance_Reuse_After_Days') }}</label>
-                                <input type="number" min="1" max="365" class="form-control" name="seller_order_insurance_reuse_after_days" id="seller-order-insurance-reuse-after-days" value="{{ $sellerOrderInsuranceReuseAfterDays }}">
-                                <small class="text-muted">{{ translate('Seller_Order_Insurance_Reuse_Credit_Only_Note') }}</small>
-                            </div>
-                            <div class="col-xl-4 col-md-6">
-                                <label class="form-label" for="seller-order-insurance-expiry-action">{{ translate('Seller_Order_Insurance_Expiry_Action') }}</label>
-                                <select class="form-select" name="seller_order_insurance_expiry_action" id="seller-order-insurance-expiry-action">
-                                    <option value="admin_review" @selected($sellerOrderInsuranceExpiryAction === 'admin_review')>{{ translate('Admin_Manual_Review') }}</option>
-                                    <option value="suspend" @selected($sellerOrderInsuranceExpiryAction === 'suspend')>{{ translate('Move_To_Suspended_Orders') }}</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="d-flex flex-wrap justify-content-between gap-2 mt-3">
-                            <p class="text-muted fs-12 mb-0">{{ translate('seller_order_insurance_details_hidden_notice') }}</p>
-                            @if(Route::has('admin.insurance-center.index'))
-                                <a href="{{ route('admin.insurance-center.index', ['tab' => 'sellers', 'section' => 'rules']) }}" class="btn btn-outline-primary btn-sm">{{ translate('Advanced_Insurance_Rules') }}</a>
-                            @endif
-                        </div>
-                    </div>
-                </div>
-            </div>
-
             <div class="card" id="seller-settlement-settings">
                 <div class="card-body d-flex flex-column gap-3 gap-sm-20">
                     @php($settlementHoldDays = getWebConfig(name: 'seller_settlement_hold_days') ?? 15)
@@ -310,89 +249,10 @@
                 </div>
             </div>
 
-            <div class="card" id="vendor-insurance-settings">
-                <div class="card-body d-flex flex-column gap-3 gap-sm-20">
-                    @php($sellerInsuranceStatus = getWebConfig(name: 'seller_insurance_status') ?? 0)
-                    <div class="p-12 p-sm-20 bg-section rounded">
-                        <div class="d-flex justify-content-between align-items-center gap-3">
-                            <div>
-                                <h3 class="mb-1 text-capitalize">{{ translate('Vendor_One_Time_Insurance') }}</h3>
-                                <p class="mb-0 fs-12">
-                                    {{ translate('require_each_vendor_to_pay_insurance_once_before_being_allowed_to_publish_products') }}.
-                                </p>
-                            </div>
-                            <label class="switcher" for="seller-insurance-status">
-                                <input class="switcher_input" type="checkbox" value="1"
-                                       name="seller_insurance_status" id="seller-insurance-status"
-                                       {{ $sellerInsuranceStatus == 1 ? 'checked' : '' }}
-                                       data-modal-type="input-change"
-                                       data-modal-form="#update-vendor-settings-form"
-                                       data-on-title="{{ translate('want_to_turn_on_vendor_insurance') }}?"
-                                       data-off-title="{{ translate('want_to_turn_off_vendor_insurance') }}?"
-                                       data-on-message="<p>{{ translate('vendors_will_need_an_approved_insurance_payment_before_publishing_products') }}.</p>"
-                                       data-off-message="<p>{{ translate('vendor_insurance_will_not_be_required_for_product_publishing') }}.</p>">
-                                <span class="switcher_control"></span>
-                            </label>
-                        </div>
-                    </div>
-
-                    <div class="p-12 p-sm-20 bg-section rounded">
-                        <div class="row g-4">
-                            @php($sellerInsuranceAmount = getWebConfig(name: 'seller_insurance_amount') ?? 0)
-                            <div class="col-xl-6 col-md-6">
-                                <div class="form-group mb-0">
-                                    <label class="form-label" for="seller-insurance-amount">
-                                        {{ translate('Insurance_Amount') }} ({{ getCurrencySymbol(type: 'default') }})
-                                        <span class="text-danger">*</span>
-                                    </label>
-                                    <input type="number" step="0.01" min="0.01" class="form-control"
-                                           name="seller_insurance_amount" id="seller-insurance-amount"
-                                           value="{{ old('seller_insurance_amount', Convert::default($sellerInsuranceAmount) ?? 0) }}">
-                                    <div class="text-muted fs-12 mt-2">
-                                        {{ translate('this_amount_is_charged_once_and_is_separate_from_vendor_packages_and_sales_commission') }}.
-                                    </div>
-                                </div>
-                            </div>
-
-                            @php($repaymentAfterForfeiture = getWebConfig(name: 'seller_insurance_repayment_after_forfeiture') ?? 1)
-                            <div class="col-xl-6 col-md-6">
-                                <div class="d-flex justify-content-between align-items-center gap-3 border rounded p-12 p-sm-3 user-select-none h-100 bg-white">
-                                    <span class="d-flex flex-column">
-                                        <span class="fw-medium text-dark fs-14 mb-1 text-capitalize">
-                                            {{ translate('Require_New_Insurance_After_Forfeiture') }}
-                                        </span>
-                                        <span class="mb-0 fs-12">
-                                            {{ translate('when_an_admin_forfeits_the_current_insurance_the_vendor_must_pay_a_new_one_before_publishing_again') }}.
-                                        </span>
-                                    </span>
-                                    <label class="switcher" for="seller-insurance-repayment-after-forfeiture">
-                                        <input class="switcher_input" type="checkbox" value="1"
-                                               name="seller_insurance_repayment_after_forfeiture"
-                                               id="seller-insurance-repayment-after-forfeiture"
-                                               {{ $repaymentAfterForfeiture == 1 ? 'checked' : '' }}>
-                                        <span class="switcher_control"></span>
-                                    </label>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="alert alert-info mb-0 d-flex gap-2 align-items-start" role="alert">
-                        <i class="fi fi-sr-info mt-1"></i>
-                        <span class="fs-12">
-                            {{ translate('online_payments_activate_after_verified_gateway_callback_while_every_offline_payment_requires_admin_review') }}.
-                            <a href="{{ route('admin.payment-reviews.index', ['audience' => 'vendor', 'kind' => 'insurance']) }}" class="text-decoration-underline fw-semibold">
-                                {{ translate('Open_Offline_Reviews') }}
-                            </a>
-                        </span>
-                    </div>
-                </div>
-            </div>
-
             <div class="card">
                 <div class="card-body">
                     <div class="mb-3 mb-sm-20">
-                        <h3 class="mb-1 text-capitalize">{{ translate('forget_password_setup') }}</h3>
+                        <h3 class="mb-1 text-capitalize">{{ orderUiText('password_recovery_settings') }}</h3>
                         <p class="mb-0 fs-12">
                             {{ translate('setup_how_vendors_can_recover_their_forgotten_passwords') }}.
                         </p>
@@ -440,7 +300,7 @@
                                             <div class="flex-grow-1">
                                                 <label for="verification_by_phone"
                                                     class="form-label text-dark fw-semibold mb-1">
-                                                    {{ translate('Phone') }} ({{ translate('OTP') }})
+                                                    {{ orderUiText('phone_verification_code') }}
                                                 </label>
                                                 <p class="fs-12 mb-2">
                                                     {{ translate('vendor_will_recover_his_password_though_otp') }}

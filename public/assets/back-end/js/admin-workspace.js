@@ -104,9 +104,12 @@
         refreshing = true;
         const activeFilter = document.querySelector('[data-inbox-filter]')?.value || '';
         try {
-            const response = await fetch(config.snapshot + (activeFilter ? '?category='+encodeURIComponent(activeFilter) : ''), {credentials:'same-origin', headers:{Accept:'application/json'}});
+            const snapshotUrl = new URL(config.snapshot, window.location.origin);
+            if (activeFilter) snapshotUrl.searchParams.set('category', activeFilter);
+            const response = await fetch(snapshotUrl, {credentials:'same-origin', headers:{Accept:'application/json'}});
             if (!response.ok) throw new Error('snapshot');
             const data = await response.json();
+            if ((document.querySelector('[data-inbox-filter]')?.value || '') !== activeFilter) return;
             const status=document.querySelector('[data-inbox-status]'); if(status) status.hidden=true;
             Object.entries(data.totals).forEach(([key, total]) => { const el = document.querySelector('[data-workspace-total="' + key + '"]'); if (el && total !== null) el.textContent = new Intl.NumberFormat(document.documentElement.lang).format(total); });
             Object.entries(data.categories).forEach(([key, category]) => {
@@ -121,10 +124,10 @@
                 const previewCount=document.querySelector('[data-workspace-preview-count="'+key+'"]'); if(previewCount) previewCount.textContent=category.count;
                 const list = document.querySelector('[data-workspace-items="' + key + '"]');
                 if (!list) return;
-                // Preserve keyboard focus while a preview is being used.
-                if (list.contains(document.activeElement)) return;
-                const filter = document.querySelector('[data-inbox-filter]')?.value;
-                list.replaceChildren(...category.items.filter(item => !filter || item.category === filter).map(item => notification(item, key)));
+                // Preserve keyboard focus during polling, but apply a newly selected filter.
+                if (list.contains(document.activeElement) && list.dataset.appliedFilter === activeFilter) return;
+                list.dataset.appliedFilter = activeFilter;
+                list.replaceChildren(...category.items.map(item => notification(item, key)));
                 if (!category.items.length) { const p = document.createElement('p'); p.className = 'admin-empty'; p.textContent = config.notificationEmpty || config.pendingEmpty; list.append(p); }
             });
             updateTimes();

@@ -103,7 +103,7 @@
                         @csrf
                         <input type="hidden" name="product_id" value="{{ $product->id }}">
                         <input type="hidden" name="decision" value="approve">
-                        @php($productApproved = (int) $product->request_status === 1 && (int) $product->status === 1 && $product->seller_review_status === 'approved_published' && (!$sigmaWorkspace || (int) $sigmaWorkspace->approved_revision === (int) $sigmaWorkspace->revision))
+                        <?php $productApproved = (int) $product->request_status === 1 && (int) $product->status === 1 && $product->seller_review_status === 'approved_published' && (!$sigmaWorkspace || (int) $sigmaWorkspace->approved_revision === (int) $sigmaWorkspace->revision); ?>
                         @if($productApproved)
                             <div class="col-12"><div class="alert alert-success mb-0 py-2" role="status"><i class="fi fi-rr-check" aria-hidden="true"></i> المنتج معتمد ومنشور. لا حاجة لاعتماده مرة أخرى.</div></div>
                             <div class="col-12 order-last"><button class="btn btn-outline-primary" type="submit">حفظ ظهور المنتج في الرئيسية</button></div>
@@ -257,9 +257,7 @@
                                 </div>
                                 <div class="flex-grow-1">
                                     <div class="d-block flex-grow-1 w-max-md-100">
-                                        @php($languages = getWebConfig(name: 'pnc_language'))
-                                        @php($defaultLanguage = 'en')
-                                        @php($defaultLanguage = $languages[0])
+                                        <?php $languages = getWebConfig(name: 'pnc_language') ?: ['en']; $defaultLanguage = $languages[0] ?? 'en'; ?>
                                         <div class="row align-items-baseline g-2">
                                             <div class="col-xxl-8">
                                                 <div class="position-relative nav--tab-wrapper mb-2">

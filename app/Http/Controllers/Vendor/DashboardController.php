@@ -328,11 +328,7 @@ class DashboardController extends BaseController
 
     public function getRealTimeActivities(): JsonResponse
     {
-        $newOrder = $this->orderRepo->getListWhere(
-            // Closed orders (canceled, delivered, failed, returned) never raise the "new order" alert.
-            filters: ['seller_is' => 'seller', 'seller_id' => auth('seller')->id(), 'checked' => 0, 'seller_visible_only' => true, 'whereIn_order_status' => ['pending', 'confirmed']],
-            dataLimit: 'all'
-        )->count();
+        $newOrder = app(\App\Services\VendorInboxService::class)->countNewOrders(auth('seller')->user());
         $restockProductList = $this->restockProductRepo->getListWhere(filters: ['added_by' => 'seller', 'seller_id' => auth('seller')->id()], dataLimit: 'all')->groupBy('product_id');
         $restockProduct = [];
         if (count($restockProductList) == 1) {

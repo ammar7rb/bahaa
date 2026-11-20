@@ -1294,3 +1294,22 @@
 }
 
 /*# sourceMappingURL=quill.snow.css.map*/
+
+/* Quill chrome follows the panel language. */
+[lang|="ar"] .ql-toolbar, [lang="sa"] .ql-toolbar { direction: rtl; }
+:is([lang|="ar"], [lang="sa"]) .ql-snow .ql-picker.ql-header :is(.ql-picker-label,.ql-picker-item)::before,
+:is([lang|="ar"], [lang="sa"]) .ql-snow .ql-picker.ql-size :is(.ql-picker-label,.ql-picker-item)::before { content: "عادي"; }
+:is([lang|="ar"], [lang="sa"]) .ql-snow .ql-picker.ql-header :is(.ql-picker-label,.ql-picker-item)[data-value]::before { content: "عنوان " attr(data-value); }
+:is([lang|="ar"], [lang="sa"]) .ql-snow .ql-picker.ql-size :is(.ql-picker-label,.ql-picker-item)[data-value="small"]::before { content: "صغير"; }
+:is([lang|="ar"], [lang="sa"]) .ql-snow .ql-picker.ql-size :is(.ql-picker-label,.ql-picker-item)[data-value="large"]::before { content: "كبير"; }
+:is([lang|="ar"], [lang="sa"]) .ql-snow .ql-picker.ql-size :is(.ql-picker-label,.ql-picker-item)[data-value="huge"]::before { content: "كبير جدًا"; }
+:is([lang|="ar"], [lang="sa"]) .ql-snow .ql-picker.ql-font :is(.ql-picker-label,.ql-picker-item)::before { content: "بلا زوائد"; }
+:is([lang|="ar"], [lang="sa"]) .ql-snow .ql-picker.ql-font :is(.ql-picker-label,.ql-picker-item)[data-value="serif"]::before { content: "بزوائد"; }
+:is([lang|="ar"], [lang="sa"]) .ql-snow .ql-picker.ql-font :is(.ql-picker-label,.ql-picker-item)[data-value="monospace"]::before { content: "ثابت العرض"; }
+:is([lang|="ar"], [lang="sa"]) .ql-snow .ql-tooltip::before { content: "زيارة الرابط"; }
+:is([lang|="ar"], [lang="sa"]) .ql-snow .ql-tooltip[data-mode="link"]::before { content: "أدخل الرابط"; }
+:is([lang|="ar"], [lang="sa"]) .ql-snow .ql-tooltip[data-mode="video"]::before { content: "أدخل رابط الفيديو"; }
+:is([lang|="ar"], [lang="sa"]) .ql-snow .ql-tooltip[data-mode="formula"]::before { content: "أدخل المعادلة"; }
+:is([lang|="ar"], [lang="sa"]) .ql-snow .ql-tooltip a.ql-action::after { content: "تعديل"; }
+:is([lang|="ar"], [lang="sa"]) .ql-snow .ql-tooltip.ql-editing a.ql-action::after { content: "حفظ"; }
+:is([lang|="ar"], [lang="sa"]) .ql-snow .ql-tooltip a.ql-remove::before { content: "حذف"; }

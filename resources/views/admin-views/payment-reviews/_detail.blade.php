@@ -13,14 +13,14 @@
             <div><dt>{{ __('payments.request_type') }}</dt><dd>{{ __('payments.'.$review['kind']) }} · {{ $review['label'] }}</dd></div>
             @if(!empty($review['destination']))<div><dt>{{ __('payments.destination') }}</dt><dd>{{ $review['destination'] }}</dd></div>@endif
             @if(!empty($review['purpose']))<div><dt>{{ __('payments.purpose') }}</dt><dd>{{ __('payments.intent_'.$review['purpose']) }}</dd></div>@endif
-            <div><dt>{{ __('payments.amount') }}</dt><dd><bdi>{{ in_array($review['type'], ['customer_subscription','customer_legacy_receipt','vendor_extra_ad'], true) ? number_format($review['amount'],2).' '.$review['currency'] : setCurrencySymbol(amount: usdToDefaultCurrency(amount: $review['amount'])) }}</bdi></dd></div>
-            @if(isset($review['submitted_amount']))<div><dt>{{ __('payments.submitted_amount') }}</dt><dd><bdi>{{ $review['submitted_amount'] }} {{ $review['currency'] }}</bdi></dd></div>@endif
+            <div><dt>{{ __('payments.amount') }}</dt><dd><bdi>{{ formatOrderMoney($review['amount'], $review['currency'] ?? null) }}</bdi></dd></div>
+            @if(isset($review['submitted_amount']))<div><dt>{{ __('payments.submitted_amount') }}</dt><dd><bdi>{{ formatOrderMoney($review['submitted_amount'], $review['currency'] ?? null) }}</bdi></dd></div>@endif
             <div><dt>{{ __('payments.method') }}</dt><dd>{{ translatePaymentText($review['method']) }}</dd></div>
             <div><dt>{{ __('payments.reference') }}</dt><dd class="pr-reference-details"><bdi>{{ $review['reference'] ?: '—' }}</bdi>@if(!empty($review['reference']))<button type="button" class="pr-copy-button" data-pr-copy="{{ $review['reference'] }}" data-copied-label="{{ __('payments.copied') }}" data-copy-failed-label="{{ __('payments.copy_failed') }}" aria-label="{{ __('payments.copy') }} {{ __('payments.reference') }}" title="{{ __('payments.copy') }}"><i class="fi fi-rr-copy" aria-hidden="true"></i></button>@endif</dd></div>
             <div><dt>{{ __('payments.date') }}</dt><dd><bdi>{{ $review['created_at'] }}</bdi></dd></div>
             <div><dt>{{ __('payments.status') }}</dt><dd>{{ __('payments.'.$review['status']) }}</dd></div>
-            @foreach(($review['offline'] ?? []) as $key=>$value)
-                @if(!in_array($key,['method_id','method_name','private_retry_proof','retry_key','retry_history','payment_proof','payment_screenshot','submitted_at'],true) && !is_array($value) && !empty($value))<div><dt>{{ translatePaymentText($key) }}</dt><dd>{{ formatOrderPaymentInfoValue($value) }}</dd></div>@endif
+            @foreach(orderPaymentDisplayFields($review['offline'] ?? []) as $key=>$value)
+                @if($key !== 'method_name')<div><dt>{{ translatePaymentText($key) }}</dt><dd>{{ orderPaymentFieldValue($key, $value) }}</dd></div>@endif
                 @if($key === 'method_information' && is_array($value))@foreach($value as $field=>$text)<div><dt>{{ translatePaymentText($field) }}</dt><dd>{{ formatOrderPaymentInfoValue($text) }}</dd></div>@endforeach
 @endif
             @endforeach

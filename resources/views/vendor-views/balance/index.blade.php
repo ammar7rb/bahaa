@@ -11,9 +11,9 @@
 
     {{-- Two balances only: sales (withdrawable) and payments (packages, renewals, extra ad slots). --}}
     <div class="vendor-balance-grid">
-        <a class="vendor-balance-panel is-sales" href="#available"><span>{{ translate('available_balance') }}</span><strong><bdi>{{ webCurrencyConverter(amount:$summary['available']) }}</bdi></strong><small>{{ translate('available_purpose_hint') }}</small></a>
+        <a class="vendor-balance-panel is-sales" href="#available"><span>{{ orderUiText('vendor_sales') }}</span><strong><bdi>{{ webCurrencyConverter(amount:$summary['available']) }}</bdi></strong><small>{{ translate('available_purpose_hint') }}</small></a>
         <a class="vendor-balance-panel is-pending" href="#pending-sales"><span>مبيعات معلقة حتى الاستحقاق</span><strong><bdi>{{ webCurrencyConverter(amount:$pendingSalesTotal) }}</bdi></strong><small>@if($pendingSettlements->isNotEmpty())أقرب استحقاق: <bdi>{{ $pendingSettlements->first()->due_at?->format('Y/m/d') }}</bdi>@else أموال الطلبات المسلّمة تظهر هنا حتى تاريخ استحقاقها، ثم تنتقل للرصيد المتاح.@endif</small></a>
-        <div class="vendor-balance-panel is-payments"><span>{{ translate('payments_balance') }}</span><strong><bdi>{{ webCurrencyConverter(amount:$summary['operating']) }}</bdi></strong><small>{{ translate('operating_purpose_hint') }}</small><a class="btn btn--primary vendor-balance-action" href="{{ route('vendor.balance.payments') }}">@include('layouts.vendor.partials.v2._workspace-icon', ['icon'=>'add']) {{ translate('fund_wallet') }}</a></div>
+        <div class="vendor-balance-panel is-payments"><span>{{ orderUiText('vendor_payments') }}</span><strong><bdi>{{ webCurrencyConverter(amount:$summary['operating']) }}</bdi></strong><small>{{ translate('operating_purpose_hint') }}</small><a class="btn btn--primary vendor-balance-action" href="{{ route('vendor.balance.payments') }}">@include('layouts.vendor.partials.v2._workspace-icon', ['icon'=>'add']) {{ translate('fund_wallet') }}</a></div>
     </div>
 
     @if($pendingSettlements->isNotEmpty())

@@ -10,6 +10,24 @@ use Illuminate\Support\Facades\Schema;
 /** Read existing receipts without changing or inventing their historical values. */
 class OrderTimelineService
 {
+    public function shippingChanges(Collection $events): array
+    {
+        $rows = [];
+        foreach ($events->sortBy([['created_at', 'asc'], ['id', 'asc']]) as $event) {
+            $state = $event->shipping_status ?: null;
+            if (!$state) continue;
+            $index = array_key_last($rows);
+            if ($index === null || $rows[$index]['event']->shipping_status !== $state) {
+                $rows[] = ['event' => $event, 'party' => $event->responsible_party, 'tracks' => array_filter([$event->tracking_number]), 'notes' => array_filter([$event->note])];
+                continue;
+            }
+            $rows[$index]['party'] = $event->responsible_party ?: $rows[$index]['party'];
+            if ($event->tracking_number && !in_array($event->tracking_number, $rows[$index]['tracks'], true)) $rows[$index]['tracks'][] = $event->tracking_number;
+            if ($event->note && !in_array($event->note, $rows[$index]['notes'], true)) $rows[$index]['notes'][] = $event->note;
+        }
+        return array_reverse($rows);
+    }
+
     public function forOrder(Order $order): Collection
     {
         $events = collect();
@@ -162,7 +180,7 @@ class OrderTimelineService
     /**
      * One row per real step: the same transition recorded at the same minute by the
      * fulfillment part, the product share and the logistics log is shown once, with
-     * the other records kept inside its details. Financial audits stay separate rows.
+     * the other records kept inside its details. Financial audits in the same second display together.
      */
     private function collapse(Collection $events): Collection
     {
@@ -172,15 +190,20 @@ class OrderTimelineService
         foreach ($events as $event) {
             $step = $this->stepOf($event['type'] ?? null) ?? $this->stepOf($event['after'] ?? null);
             $event['label'] = $step ? self::STEPS[$step] : $this->label($event['type'] ?? null);
-            if (!$step || !in_array($event['source'], $process, true)) { $rows[] = $event; continue; }
-            $key = $step.'|'.substr((string) $event['at'], 0, 16);
+            if ($event['source'] === 'تدقيق مالي' && $event['at']) {
+                $key = 'audit|'.substr((string) $event['at'], 0, 19);
+            } elseif ($step && in_array($event['source'], $process, true)) {
+                $key = $step.'|'.substr((string) $event['at'], 0, 16);
+            } else { $rows[] = $event; continue; }
             if (!isset($index[$key])) { $index[$key] = count($rows); $event['related'] = []; $rows[] = $event; continue; }
             $kept = &$rows[$index[$key]];
-            $kept['related'][] = ['source' => $event['source'], 'type' => $event['type'], 'snapshot' => $event['snapshot']];
             if (($priority[$event['source']] ?? 9) < ($priority[$kept['source']] ?? 9)) {
+                $kept['related'][] = array_intersect_key($kept, array_flip(['source', 'type', 'label', 'snapshot', 'note']));
                 foreach (['source', 'type', 'actor', 'actorId', 'note', 'snapshot'] as $field) {
                     if ($event[$field] !== null && $event[$field] !== '') $kept[$field] = $event[$field];
                 }
+            } else {
+                $kept['related'][] = array_intersect_key($event, array_flip(['source', 'type', 'label', 'snapshot', 'note']));
             }
             $kept['before'] ??= $event['before']; $kept['after'] ??= $event['after'];
             unset($kept);

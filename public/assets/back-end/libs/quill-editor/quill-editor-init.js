@@ -61,6 +61,16 @@ if (!document.getElementById('ql-table-custom-styles')) {
 }
 
 $(document).ready(function () {
+    const arabic = /^(ar(?:-|$)|sa$)/i.test(document.documentElement.lang);
+    const labels = {
+        header: 'مستوى العنوان', bold: 'عريض', italic: 'مائل', underline: 'تحته خط', strike: 'يتوسطه خط',
+        list: 'قائمة', align: 'محاذاة', font: 'الخط', size: 'حجم النص', color: 'لون النص',
+        background: 'لون الخلفية', blockquote: 'اقتباس', 'code-block': 'كتلة كود', link: 'إضافة رابط',
+        image: 'إضافة صورة', video: 'إضافة فيديو', formula: 'إضافة معادلة', script: 'نص مرتفع أو منخفض',
+        indent: 'مسافة بادئة', direction: 'اتجاه النص', table: 'إدراج جدول',
+        'insert-row-below': 'إضافة صف', 'insert-column-right': 'إضافة عمود', 'delete-row': 'حذف صف',
+        'delete-column': 'حذف عمود', 'delete-table': 'حذف الجدول',
+    };
 
     $('.quill-editor').each(function (index) {
         var associatedTextarea = $(this).siblings('textarea');
@@ -133,6 +143,17 @@ $(document).ready(function () {
 
         // Set the custom icons for table actions
         const toolbar = quillEditor.getModule('toolbar');
+        if (arabic) {
+            (toolbar.controls ?? []).forEach(([name, control]) => {
+                if (!labels[name]) return;
+                control.setAttribute('title', labels[name]);
+                control.setAttribute('aria-label', labels[name]);
+                if (control.tagName === 'SELECT') control.previousElementSibling?.firstElementChild?.setAttribute('aria-label', labels[name]);
+            });
+            const tooltip = quillEditor.container.querySelector('.ql-tooltip');
+            tooltip?.querySelector('.ql-action')?.setAttribute('aria-label', 'تعديل أو حفظ الرابط');
+            tooltip?.querySelector('.ql-remove')?.setAttribute('aria-label', 'حذف الرابط');
+        }
         Object.keys(customTableIcons).forEach(key => {
             const btn = toolbar.container.querySelector(`.ql-${key}`);
             if (btn) btn.innerHTML = customTableIcons[key];
@@ -151,10 +172,10 @@ $(document).ready(function () {
         var modalHTML = `
             <div class="alt-text-modal-overlay">
                 <div class="alt-text-modal">
-                    <h2>Enter Alt Text for the ${type === 'image' ? 'Image' : 'Video'}</h2>
-                    <input type="text" id="alt-text-input" placeholder="Enter alt text...">
-                    <button id="save-alt-text-btn">Save</button>
-                    <button id="cancel-alt-text-btn">Cancel</button>
+                    <h2>${arabic ? 'أضف وصفًا بديلًا' : 'Add alternative text'}</h2>
+                    <input type="text" id="alt-text-input" placeholder="${arabic ? 'النص البديل' : 'Alternative text'}">
+                    <button id="save-alt-text-btn">${arabic ? 'حفظ' : 'Save'}</button>
+                    <button id="cancel-alt-text-btn">${arabic ? 'إلغاء' : 'Cancel'}</button>
                 </div>
             </div>
         `;
@@ -199,10 +220,10 @@ $(document).ready(function () {
         var modalHTML = `
             <div class="video-url-modal-overlay">
                 <div class="video-url-modal">
-                    <h2>Enter YouTube Video URL</h2>
-                    <input type="text" id="video-url-input" placeholder="Enter YouTube URL...">
-                    <button id="save-video-url-btn">Save</button>
-                    <button id="cancel-video-url-btn">Cancel</button>
+                    <h2>${arabic ? 'أدخل رابط فيديو يوتيوب' : 'Enter YouTube video URL'}</h2>
+                    <input type="text" id="video-url-input" dir="ltr" placeholder="https://www.youtube.com/…">
+                    <button id="save-video-url-btn">${arabic ? 'حفظ' : 'Save'}</button>
+                    <button id="cancel-video-url-btn">${arabic ? 'إلغاء' : 'Cancel'}</button>
                 </div>
             </div>
         `;
@@ -220,7 +241,7 @@ $(document).ready(function () {
                 // Insert the video into the Quill editor
                 quill.insertEmbed(index, 'customVideo', iframeElement, Quill.sources.USER);
             } else {
-                alert('Invalid YouTube URL');
+                alert(arabic ? 'رابط يوتيوب غير صحيح' : 'Invalid YouTube URL');
             }
             closeVideoModal();
         });

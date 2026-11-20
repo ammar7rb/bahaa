@@ -9,12 +9,17 @@ use App\Models\Seller;
 use App\Models\VendorSupportMessage;
 use App\Models\VendorSupportThread;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /** Reading an alert never mutates the order's operational/payment status. */
 class VendorInboxService
 {
+    private const WAITING_ORDER_STATES = ['pending', 'confirmed'];
+    private const WAITING_PORTION_STATES = ['locked', 'pending_vendor', 'available'];
+
     public function protectNotification(Seller $seller, Notification $notification): Notification
     {
+        SellerSettlementService::localizeNotice($notification, app()->getLocale());
         if (preg_match('/#(\d+)/', (string) $notification->description, $match)) {
             $order = $this->orders($seller)->with('sellerOrderInsurance')->whereKey((int) $match[1])->first();
             if ($order && app(VendorFulfillmentEligibilityService::class)->hasRestrictions($order)) {
@@ -27,6 +32,9 @@ class VendorInboxService
                 $notification->description = '***'.substr((string) $order->id, -3).' — '.translate('details_hidden_until_insurance_is_paid');
                 $notification->image = null;
             }
+        }
+        if (orderUiText('currency_egp') !== 'EGP' && $notification->description) {
+            $notification->description = preg_replace('/\bEGP\b/u', orderUiText('currency_egp'), $notification->description);
         }
         return $notification;
     }
@@ -47,6 +55,20 @@ class VendorInboxService
     public function orders(Seller $seller)
     {
         return Order::query()->sellerAccessible()->where(['seller_id' => $seller->id, 'seller_is' => 'seller']);
+    }
+
+    public function countNewOrders(Seller $seller): int
+    {
+        $orders = $this->orders($seller)->where('checked', 0)->whereIn('order_status', self::WAITING_ORDER_STATES);
+        if (Schema::hasTable('vendor_fulfillment_requests')) {
+            $orders->where(function ($query) {
+                $portions = fn ($portion) => $portion->selectRaw('1')->from('vendor_fulfillment_requests')
+                    ->whereColumn('order_id', 'orders.id')->whereColumn('seller_id', 'orders.seller_id');
+                $query->whereNotExists($portions)->orWhereExists(fn ($portion) => $portions($portion)
+                    ->whereIn('status', self::WAITING_PORTION_STATES));
+            });
+        }
+        return $orders->count();
     }
 
     public function snapshot(Seller $seller): array
@@ -74,9 +96,11 @@ class VendorInboxService
             $linked = $orderNotifications[$order->id] ?? [];
             // Existing notification acknowledgements are respected; orders with no
             // alert record receive a persisted acknowledgement of their own.
-            $unread = $linked ? collect($linked)->contains(fn ($n) => !in_array($n->id, $seenNotifications, true))
-                : !in_array($order->id, $readOrders, true);
             $eligibility = app(VendorFulfillmentEligibilityService::class)->summary($order);
+            $waiting = in_array($order->order_status, self::WAITING_ORDER_STATES, true)
+                && (!$eligibility || collect($eligibility['portions'])->contains(fn ($portion) => in_array($portion['status'], self::WAITING_PORTION_STATES, true)));
+            $unread = $waiting && ($linked ? collect($linked)->contains(fn ($n) => !in_array($n->id, $seenNotifications, true))
+                : !in_array($order->id, $readOrders, true));
             $locked = !app(SellerOrderVisibilityService::class)->canSellerView($order);
             $reference = $locked ? app(OrderCommerceContractService::class)->restrictedAccessToken($order) : (string) $order->id;
             if (!$reference) continue;
@@ -121,17 +145,18 @@ class VendorInboxService
      */
     public function cachedSnapshot(Seller $seller): array
     {
-        return \Illuminate\Support\Facades\Cache::remember(self::cacheKey($seller->id), 20, fn () => $this->snapshot($seller));
+        $locale = orderUiText('currency_egp') === 'EGP' ? 'en' : 'ar';
+        return \Illuminate\Support\Facades\Cache::remember(self::cacheKey($seller->id, $locale), 20, fn () => $this->snapshot($seller));
     }
 
     public static function forget(int $sellerId): void
     {
-        \Illuminate\Support\Facades\Cache::forget(self::cacheKey($sellerId));
+        foreach (['ar', 'en'] as $locale) \Illuminate\Support\Facades\Cache::forget(self::cacheKey($sellerId, $locale));
     }
 
-    private static function cacheKey(int $sellerId): string
+    private static function cacheKey(int $sellerId, string $locale): string
     {
-        return 'vendor-inbox-snapshot:'.$sellerId;
+        return 'vendor-inbox-snapshot:'.$sellerId.':'.$locale;
     }
 
     public function read(Seller $seller, string $kind, string $id): void

@@ -85,6 +85,23 @@ class AdminNotificationInboxTest extends TestCase
         $this->assertSame(['ضيف', 'ضيف'], app(AdminNotificationInbox::class)->items()->pluck('detail')->all());
     }
 
+    public function test_snapshot_counts_only_the_selected_category_and_recent_notices(): void
+    {
+        $admin = (new Admin)->forceFill(['id' => 1, 'admin_role_id' => 1]);
+        $admin->setRelation('role', null);
+        auth('admin')->setUser($admin);
+        $this->notice('admin-order:21:canceled:1', 'إلغاء الطلب');
+        $this->notice('admin-product:99:price:2', 'تعديل سعر المنتج');
+        $this->notice('admin-product:98:price:1', 'تنبيه قديم');
+        DB::table('notifications')->where('customer_event_key', 'admin-product:98:price:1')->update(['created_at' => now()->subDays(15)]);
+
+        $inbox = app(AdminNotificationInbox::class);
+        $snapshot = $inbox->snapshot('vendor_products');
+        $this->assertSame(1, $snapshot['count']);
+        $this->assertSame(2, $inbox->snapshot()['count']);
+        $this->assertSame(['vendor_products'], array_column($snapshot['items'], 'category'));
+    }
+
     private function asAdminWith(string $module): void
     {
         $admin = (new Admin)->forceFill(['id' => 10, 'admin_role_id' => 2]);

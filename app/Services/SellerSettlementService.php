@@ -14,6 +14,29 @@ use Illuminate\Support\Facades\Schema;
 
 class SellerSettlementService
 {
+    private const NOTICE_KEYS = [
+        'settlement_held' => 'seller_settlement_notification_held',
+        'settlement_released' => 'seller_settlement_notification_released',
+        'settlement_reversed' => 'seller_settlement_notification_reversed',
+        'settlement_upcoming' => 'seller_settlement_notification_upcoming',
+        'settlement_overdue' => 'seller_settlement_notification_overdue',
+        'settlement_escalated' => 'seller_settlement_notification_escalated',
+    ];
+
+    public static function localizeNotice(Notification $notice, string $locale): void
+    {
+        if (!in_array($notice->title, ['Order settlement update', 'تحديث تسوية الطلب'], true)) return;
+        $english = __('new-messages', [], 'en');
+        $arabic = __('new-messages', [], 'sa');
+        $target = preg_match('/^(ar(?:[-_]|$)|sa$)/i', $locale) ? $arabic : $english;
+        foreach (self::NOTICE_KEYS as $key) {
+            if (in_array($notice->description, [$english[$key] ?? null, $arabic[$key] ?? null], true) && isset($target[$key])) {
+                $notice->title = $target['seller_settlement_notification_title'];
+                $notice->description = $target[$key];
+                return;
+            }
+        }
+    }
     public function __construct(private readonly SellerLedgerService $ledger) {}
 
     /**
@@ -492,19 +515,11 @@ class SellerSettlementService
         if (! Schema::hasTable('notifications')) {
             return;
         }
-        $messages = [
-            'settlement_held' => 'seller_settlement_notification_held',
-            'settlement_released' => 'seller_settlement_notification_released',
-            'settlement_reversed' => 'seller_settlement_notification_reversed',
-            'settlement_upcoming' => 'seller_settlement_notification_upcoming',
-            'settlement_overdue' => 'seller_settlement_notification_overdue',
-            'settlement_escalated' => 'seller_settlement_notification_escalated',
-        ];
-        $locale = strtolower((string) ($settlement->seller?->app_language ?? 'en'));
-        $locale = in_array($locale, ['ar', 'ar-sa', 'sa'], true) ? 'sa' : 'en';
+        $locale = (string) ($settlement->seller?->app_language ?: 'ar');
+        $locale = preg_match('/^(ar(?:[-_]|$)|sa$)/i', $locale) ? 'sa' : 'en';
         $translations = include(base_path('resources/lang/' . $locale . '/new-messages.php'));
         $title = $translations['seller_settlement_notification_title'] ?? 'Order settlement update';
-        $description = $translations[$messages[$event] ?? ''] ?? ($locale === 'sa' ? 'تم تحديث تسوية التاجر.' : 'Seller settlement updated.');
+        $description = $translations[self::NOTICE_KEYS[$event] ?? ''] ?? ($locale === 'sa' ? 'تم تحديث تسوية التاجر.' : 'Seller settlement updated.');
         Notification::create([
             'sent_by' => 'admin',
             'sent_to' => 'seller',

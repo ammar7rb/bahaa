@@ -430,6 +430,7 @@ class UserProfileController extends Controller
 
             return view(VIEW_FILE_NAMES['account_order_details'], [
                 'order' => $order,
+                'paymentPresentation' => app(\App\Services\OrderPaymentSummaryService::class)->forCustomerDetails($order),
                 'refund_day_limit' => getWebConfig(name: 'refund_day_limit'),
                 'current_date' => Carbon::now(),
                 'paymentGatewayList' => $paymentGatewayList,

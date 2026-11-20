@@ -3,6 +3,48 @@
 
 use Illuminate\Support\Str;
 
+function orderUiText(string $key, array $values = []): string
+{
+    $locale = strtolower(str_replace('_', '-', app()->getLocale()));
+    $locale = $locale === 'sa' || str_starts_with($locale, 'ar') ? 'ar' : 'en';
+    return __('order-ui.'.$key, $values, $locale);
+}
+
+function orderUiLabel(string $group, ?string $value): string
+{
+    $value = trim((string) $value);
+    if ($value === '') return '—';
+    $key = $group.'.'.strtolower(str_replace([' ', '-'], '_', $value));
+    $label = orderUiText($key);
+    return $label === 'order-ui.'.$key ? $value : $label;
+}
+
+function formatOrderMoney(float|int|string|null $amount, ?string $currency = 'EGP'): string
+{
+    $currency = strtoupper($currency ?: 'EGP');
+    return number_format((float) $amount, 2).' '.($currency === 'EGP' ? orderUiText('currency_egp') : $currency);
+}
+
+function orderPaymentDisplayFields(mixed $info, bool $includeProof = false): array
+{
+    return array_filter((array) $info, function ($value, $key) use ($includeProof) {
+        if (in_array($key, ['recipient_method_snapshot', 'method_id', 'private_retry_proof', 'retry_key', 'retry_history', 'submitted_at'], true)) return false;
+        if (in_array($key, ['payment_screenshot', 'payment_proof'], true)) return $includeProof && !empty($value);
+        return is_scalar($value) && $value !== '' && !(is_string($value) && is_array(json_decode($value, true)));
+    }, ARRAY_FILTER_USE_BOTH);
+}
+
+function orderPaymentFieldValue(string $key, mixed $value): string
+{
+    if (in_array($key, ['amount', 'submitted_amount', 'expected_amount', 'transferred_amount'], true) && is_numeric($value)) {
+        return formatOrderMoney($value);
+    }
+    if (in_array($key, ['currency', 'currency_code'], true) && strtoupper((string) $value) === 'EGP') {
+        return orderUiText('currency_egp');
+    }
+    return formatOrderPaymentInfoValue($value, '—');
+}
+
 if (!function_exists('getOrderSummary')) {
     function getOrderSummary(object $order): array
     {
@@ -64,14 +106,9 @@ if (!function_exists('formatOrderPaymentInfoValue')) {
         }
 
         if (is_scalar($value)) {
-            // Payment method names stored in English (InstaPay, Vodafone Cash...) are shown in Arabic.
-            $arabicNames = ['instapay' => 'إنستا باي', 'insta pay' => 'إنستا باي', 'vodafone cash' => 'فودافون كاش',
-                'electronic wallet' => 'محفظة إلكترونية', 'wallet' => 'محفظة إلكترونية', 'bank transfer' => 'تحويل بنكي',
-                'paid' => 'مدفوع', 'unpaid' => 'غير مدفوع', 'delivered' => 'تم التسليم'];
-            if (in_array(app()->getLocale(), ['ar', 'sa'], true) && isset($arabicNames[strtolower(trim((string) $value))])) {
-                return $arabicNames[strtolower(trim((string) $value))];
-            }
-            return (string) $value;
+            $value = (string) $value;
+            $method = match (strtolower(trim($value))) {'wallet' => 'electronic_wallet', 'insta pay' => 'instapay', default => $value};
+            return orderUiLabel('states', orderUiLabel('methods', $method));
         }
 
         return json_encode($value, JSON_UNESCAPED_UNICODE) ?: $fallback;
@@ -117,6 +154,11 @@ if (!function_exists('translatePaymentText')) {
         if ($text === '') {
             return '';
         }
+
+        $label = orderUiLabel('payment_fields', $text);
+        if ($label !== $text) return $label;
+        $methodLabel = orderUiLabel('methods', $text);
+        if ($methodLabel !== $text || in_array(strtolower($text), ['electronic wallet', 'electronic_wallet'], true)) return $methodLabel;
 
         $knownKeys = [
             'manual transfer / auto payment form' => 'manual_transfer_auto_payment_form',

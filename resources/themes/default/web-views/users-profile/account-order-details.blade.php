@@ -13,6 +13,7 @@
 
 
             <section class="col-lg-9">
+                @include('customer-account.order-summary')
                 @include('web-views.users-profile.account-details.partial')
                 @include('customer-checkout.order-state')
                 @if($order->insurance && in_array($order->insurance->purchase_refund_status, ['scheduled', 'completed'], true))
@@ -60,7 +61,7 @@
                                     <div class="d-flex align-items-center gap-2">
                                         <span
                                             class="m-0 fs-12 title-semidark lh-1">{{ translate('payment_status') }} :</span>
-                                        <h6 class="m-0 fs-12 text-success fw-semibold lh-1">{{ translate($order['payment_status']) }}</h6>
+                                        <h6 class="m-0 fs-12 text-success fw-semibold lh-1">{{ orderUiLabel('states', $paymentPresentation['status']) }}</h6>
                                     </div>
                                     <div class="d-flex align-items-center gap-2">
                                         <span
@@ -98,7 +99,7 @@
                                                 <span
                                                     class="text-muted text-capitalize">{{translate('payment_status')}} :</span>
                                                     <span
-                                                        class="text-{{$order['payment_status'] == 'paid' ? 'success' : 'danger'}} text-capitalize fw-semibold">{{  translate($order['payment_status'])  }}</span>
+                                                        class="text-{{$order['payment_status'] == 'paid' ? 'success' : 'danger'}} text-capitalize fw-semibold">{{ orderUiLabel('states', $paymentPresentation['status']) }}</span>
                                                 </div>
                                                 <div class="fs-12 d-flex justify-content-end gap-2">
                                                 <span
@@ -147,7 +148,7 @@
                                                                         class="text-success text-capitalize fw-semibold">{{ translate("Partially_Paid") }}</span>
                                                                 @else
                                                                     <span
-                                                                        class="text-{{$order['payment_status'] == 'paid' ? 'success' : 'danger'}} text-capitalize fw-semibold">{{ translate($order['payment_status']) }}</span>
+                                                                        class="text-{{$order['payment_status'] == 'paid' ? 'success' : 'danger'}} text-capitalize fw-semibold">{{ orderUiLabel('states', $paymentPresentation['status']) }}</span>
                                                                 @endif
                                                             </div>
                                                             <div class="fs-12 d-flex justify-content-start gap-2">
@@ -267,7 +268,7 @@
                                                                 <div class="fs-12 d-flex justify-content-start gap-2">
                                                                     <span class="text-muted text-capitalize">{{translate('Payment_status')}} :</span>
                                                                     <span
-                                                                        class="text-{{$order?->latestEditHistory?->order_return_payment_status == 'returned' ? 'success' : 'danger'}} text-capitalize fw-semibold">{{ $order?->latestEditHistory?->order_return_payment_status }}</span>
+                                                                        class="text-{{$order?->latestEditHistory?->order_return_payment_status == 'returned' ? 'success' : 'danger'}} text-capitalize fw-semibold">{{ orderUiLabel('states', $order?->latestEditHistory?->order_return_payment_status) }}</span>
                                                                 </div>
                                                                 <div class="fs-12 d-flex justify-content-start gap-2">
                                                                     <span class="text-muted text-capitalize">{{translate('Return_Amount')}} :</span>
@@ -466,16 +467,16 @@
                                                                 {{ webCurrencyConverter($detail->price) }}
                                                             </div>
                                                             @if($detail->refund_request == 1)
-                                                                <small> ({{translate('refund_pending')}}) </small>
+                                                                <small> ({{orderUiLabel('states', 'refund_pending')}}) </small>
                                                                 <br>
                                                             @elseif($detail->refund_request == 2)
-                                                                <small> ({{translate('refund_approved')}}) </small>
+                                                                <small> ({{orderUiLabel('states', 'refund_approved')}}) </small>
                                                                 <br>
                                                             @elseif($detail->refund_request == 3)
-                                                                <small> ({{translate('refund_rejected')}}) </small>
+                                                                <small> ({{orderUiLabel('states', 'refund_rejected')}}) </small>
                                                                 <br>
                                                             @elseif($detail->refund_request == 4)
-                                                                <small> ({{translate('refund_refunded')}}) </small>
+                                                                <small> ({{orderUiLabel('states', 'refunded')}}) </small>
                                                                 <br>
                                                             @endif
 

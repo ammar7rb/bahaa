@@ -1,4 +1,3 @@
-@include('customer-checkout.order-state')
 @php
     use App\Utils\Helpers;
     use App\Utils\OrderManager;
@@ -17,6 +16,8 @@
                 <div class="col-lg-9">
                     <div class="card h-100">
                         <div class="card-body p-lg-4">
+                            @include('customer-account.order-summary')
+                            @include('customer-checkout.order-state')
                             @include('theme-views.users-profile.account-order-details._order-details-head',['order'=>$order])
                             @if($order->insurance && in_array($order->insurance->purchase_refund_status, ['scheduled', 'completed'], true))
                                 <div class="alert alert-info mt-3">{{ translate('purchase_refund_' . $order->insurance->purchase_refund_status) }}</div>
@@ -72,16 +73,16 @@
                                                                             {{isset($product['name']) ? Str::limit($product['name'],40) : ''}}
                                                                         </a>
                                                                         @if($detail->refund_request == 1)
-                                                                            <small> ({{ translate('refund_pending') }}
+                                                                            <small> ({{ orderUiLabel('states', 'refund_pending') }}
                                                                                 ) </small> <br>
                                                                         @elseif($detail->refund_request == 2)
-                                                                            <small> ({{ translate('refund_approved') }}
+                                                                            <small> ({{ orderUiLabel('states', 'refund_approved') }}
                                                                                 ) </small> <br>
                                                                         @elseif($detail->refund_request == 3)
-                                                                            <small> ({{ translate('refund_rejected') }}
+                                                                            <small> ({{ orderUiLabel('states', 'refund_rejected') }}
                                                                                 ) </small> <br>
                                                                         @elseif($detail->refund_request == 4)
-                                                                            <small> ({{ translate('refund_refunded') }}
+                                                                            <small> ({{ orderUiLabel('states', 'refunded') }}
                                                                                 ) </small> <br>
                                                                         @endif<br>
                                                                     </h6>

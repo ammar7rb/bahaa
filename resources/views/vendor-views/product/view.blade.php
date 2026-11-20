@@ -220,11 +220,6 @@
                                                     @else
                                                         <p class="fs-12 mb-2">0 {{ translate('product') }}</p>
                                                     @endif
-                                                    <a href="{{ route('vendor-shop',['slug' => $product->seller->shop->slug]) }}"
-                                                       target="_blank" type="button"
-                                                       class="btn btn-primary rounded-pill">
-                                                        {{ translate('Visit_Vendor') }}
-                                                    </a>
                                                 </div>
                                             </div>
                                         @endif
