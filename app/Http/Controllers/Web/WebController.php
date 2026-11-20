@@ -797,6 +797,7 @@ class WebController extends Controller
                 );
                 $request->validate(['payment_proof' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120']);
                 $offlinePaymentInfo = app(\App\Services\CustomerTransferInformationService::class)->sender($values);
+                app(\App\Services\PaymentProofFingerprintService::class)->stage($request, $request->file('payment_proof'));
                 $offlinePaymentInfo['payment_proof'] = ['image_name' => $this->upload(dir: 'offline-payment/order-proof/', format: 'webp', image: $request->file('payment_proof')), 'storage' => config('filesystems.disks.default') ?? 'public'];
             }
             $missingFields = [];
@@ -843,6 +844,7 @@ class WebController extends Controller
                     continue;
                 }
 
+                app(\App\Services\PaymentProofFingerprintService::class)->stage($request, $request->file($inputName));
                 $offlinePaymentInfo[$inputName] = [
                     'image_name' => $this->upload(dir: 'offline-payment/order-proof/', format: 'webp', image: $request->file($inputName)),
                     'storage' => config('filesystems.disks.default') ?? 'public',
@@ -889,6 +891,7 @@ class WebController extends Controller
             'offline_payment_submitted_amount' => $request->input('transfer_schema') === 'sender_v2' ? $request->input('transferred_amount') : null,
         ]);
 
+        if ($orderIds) app(\App\Services\PaymentProofFingerprintService::class)->accept($request);
         if (! app(\App\Services\PostPurchaseInvoiceService::class)->isEnabled()) {
             app(CustomerActivationInvoiceService::class)->createForPaidOrderGroup($orderIds);
         }

@@ -67,7 +67,13 @@ class VendorFulfillmentDecisionService
     {
         return DB::transaction(function () use ($seller, $id, $action, $reason, $proofId, $expectedPenaltyRevision, $lineId) {
             $requestId = $this->individualRequest($seller, $id, $lineId);
-            return $this->transition((int)$seller->id,$requestId,$action,$reason,'seller',(int)$seller->id,$proofId,$expectedPenaltyRevision);
+            $row = $this->transition((int)$seller->id,$requestId,$action,$reason,'seller',(int)$seller->id,$proofId,$expectedPenaltyRevision);
+            // Accepting a portion starts its preparation right away: the vendor no longer
+            // has to press a separate "start preparing" step after the explicit acceptance.
+            if ($action === 'accept' && $row->status === 'accepted') {
+                $row = $this->transition((int)$seller->id,$requestId,'preparing',null,'seller',(int)$seller->id);
+            }
+            return $row;
         }, 3);
     }
 
@@ -216,6 +222,17 @@ class VendorFulfillmentDecisionService
             }
             if(in_array($target,['rejected','canceled'],true))$this->closePortion($order,$row,$lineIds->all(),$reason);
             else OrderDetail::where('order_id',$order->id)->whereIn('id',$lineIds)->update(['delivery_status'=>match($target){'accepted'=>'confirmed','preparing','ready'=>'processing','shipping'=>'out_for_delivery','delivered'=>'delivered',default=>'confirmed'}]);
+            if($action==='cancel'&&$row->accepted_at)$this->notifyCancellationAfterAcceptance($order,$row,$rule,$actor);
+            if ($target === 'ready' && !VendorFulfillmentRequest::where('order_id', $order->id)
+                ->whereNotIn('status', ['ready', 'shipping', 'delivered', 'rejected', 'canceled', 'reassigned'])->exists()) {
+                DB::afterCommit(function () use ($order) {
+                    try {
+                        app(CustomerCommunicationService::class)->recordOrderStage($order, 'ready');
+                    } catch (\Throwable $exception) {
+                        report($exception);
+                    }
+                });
+            }
             $this->record($order,$row,$event,$reason,$actor,$actorId);
             $this->aggregate($order, $actor, $actorId);
             return $row->fresh();
@@ -244,9 +261,43 @@ class VendorFulfillmentDecisionService
         // Customer refunds stay in the established administration-owned workflow.
         // No customer-price amount is charged against vendor receivables here.
         app(OrderFinancialAuditService::class)->holdForReview($order,'vendor_portion_'.$row->status);
+        if($order->payment_status==='paid'&&Schema::hasTable('notifications')){
+            $paid=(float)DB::table('order_details')->where('order_id',$order->id)->whereIn('id',$lineIds)
+                ->selectRaw("COALESCE(SUM(price*qty - discount + CASE WHEN tax_model = 'include' THEN 0 ELSE tax END),0) as total")->value('total');
+            AdminNotificationInbox::recordVendorAlert('admin-order:'.$order->id.':refund-due:'.$row->id, ['sent_by'=>'system','sent_to'=>'admin','seller_id'=>$row->seller_id,
+                'title'=>'مطلوب رد مبلغ للعميل',
+                'description'=>'طلب #'.$order->id.' — العميل دفع وتم '.($row->status==='rejected'?'رفض':'إلغاء').' جزء التنفيذ #'.$row->id
+                    .'. قيمة المنتجات المدفوعة: '.number_format($paid,2).' ج.م'.(VendorFulfillmentRequest::where('order_id',$order->id)->whereNotIn('status',['rejected','canceled','reassigned'])->where('id','!=',$row->id)->exists()?'':' + الشحن المدفوع')
+                    .'. افتح الطلب واضغط «رد المبلغ للعميل الآن».',
+                'notification_count'=>1,'status'=>1]);
+        }
         if(Schema::hasTable('order_operational_alerts'))OrderOperationalAlert::firstOrCreate(['idempotency_key'=>'vendor-portion-review-'.$row->id],
             ['order_id'=>$order->id,'seller_id'=>$order->seller_id,'alert_type'=>'vendor_portion_financial_review','level'=>'escalation',
                 'order_status'=>$order->order_status,'due_at'=>now(),'notified_at'=>now(),'metadata'=>['request_id'=>$row->id,'line_ids'=>$lineIds,'reason'=>$reason]]);
+    }
+
+    /** Cancellation after acceptance: the admin and the vendor are told, including the penalty. */
+    private function notifyCancellationAfterAcceptance(Order $order,VendorFulfillmentRequest $row,?array $rule,string $actor): void
+    {
+        if(!Schema::hasTable('notifications'))return;
+        $penalty=(float)($rule['assessed_amount']??0);
+        $collected=(float)($rule['wallet_collected']??0);$debt=(float)($rule['debt_assessed']??0);
+        $who=['seller'=>'التاجر','admin'=>'الإدارة','customer'=>'العميل'][$actor]??'النظام';
+        AdminNotificationInbox::recordVendorAlert('admin-order:'.$order->id.':canceled:'.$row->id, ['sent_by'=>$actor==='seller'?'seller':'system','sent_to'=>'admin','seller_id'=>$row->seller_id,
+            'title'=>$penalty>0?'إلغاء بعد القبول وغرامة على التاجر':'إلغاء طلب بعد قبول التاجر',
+            'description'=>'طلب #'.$order->id.'، جزء #'.$row->id.' — ألغاه '.$who.' بعد القبول'
+                .($penalty>0?'. الغرامة '.number_format($penalty,2).' ج.م (محصل '.number_format($collected,2).' — مديونية '.number_format($debt,2).')':'')
+                .($row->decision_reason?'. السبب: '.\Illuminate\Support\Str::limit($row->decision_reason,120):''),
+            'notification_count'=>1,'status'=>1]);
+        if($penalty>0){
+            // Written without "#<order>" on purpose: the vendor inbox folds "#id" notices into the order alert.
+            Notification::create(['sent_by'=>'system','sent_to'=>'seller','seller_id'=>$row->seller_id,
+                'title'=>'غرامة إلغاء طلب بعد القبول',
+                'description'=>'تم تسجيل غرامة '.number_format($penalty,2).' ج.م على حسابك لإلغاء الطلب رقم '.$order->id.' بعد قبوله. '
+                    .'المخصوم من رصيد المدفوعات: '.number_format($collected,2).' ج.م — المسجل مديونية: '.number_format($debt,2).' ج.م. تظهر التفاصيل في المحفظة ضمن «المديونيات».',
+                'notification_count'=>1,'status'=>1]);
+        }
+        DB::afterCommit(fn()=>VendorInboxService::forget((int)$row->seller_id));
     }
 
     public function record(Order $order,VendorFulfillmentRequest $row,string $event,string $note,string $actor='seller',?int $actorId=null): void

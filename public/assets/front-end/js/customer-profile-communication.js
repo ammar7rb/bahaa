@@ -24,6 +24,8 @@
     const row = (item, full) => {
         const element = document.createElement(item.url ? 'a' : 'article');
         element.className = full ? 'customer-communication-item' : 'customer-preview-row';
+        if (item.current === false) element.classList.add('is-previous');
+        if (item.current === true) element.classList.add('is-current');
         // All navigation comes from the authenticated, ownership-scoped server feed.
         if (item.url) {
             const url = new URL(item.url, location.origin);

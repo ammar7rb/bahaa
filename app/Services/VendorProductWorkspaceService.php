@@ -96,6 +96,7 @@ class VendorProductWorkspaceService
             $content = array_intersect_key($content, array_flip(self::CONTENT));
             $next = array_replace($state->seller_content, $content);
             if ($next === $state->seller_content) return $state;
+            $previousContent = $state->seller_content ?: [];
             $reviewState = $state->review_state === SellerProductReviewService::SUSPENDED
                 ? SellerProductReviewService::SUSPENDED : SellerProductReviewService::SUBMITTED;
             $state->update([
@@ -110,6 +111,7 @@ class VendorProductWorkspaceService
             ]);
             $this->recordSubmission($state->fresh());
             $this->notifyAdminSubmission($state->fresh());
+            $this->notifyAdminPriceChange($state->fresh(), $previousContent, $next);
             DB::afterCommit(fn () => cacheRemoveByType(type: 'products'));
             return $state->fresh();
         });
@@ -315,10 +317,34 @@ class VendorProductWorkspaceService
         $description = ($state->revision > 1 ? 'تعديل منتج من البائع ' : 'منتج جديد من البائع ')
             .trim(($seller?->f_name ?? '').' '.($seller?->l_name ?? ''))
             .' #'.$state->seller_id.' · المنتج #'.$state->product_id.' · الإصدار '.$state->revision;
-        \App\Models\Notification::firstOrCreate([
+        AdminNotificationInbox::recordVendorAlert('admin-product:'.$state->product_id.':submission:'.$state->revision, [
             'sent_by' => 'seller', 'sent_to' => 'admin', 'seller_id' => $state->seller_id,
             'title' => 'منتج بانتظار مراجعة الإدارة', 'description' => $description,
-        ], ['notification_count' => 1, 'status' => 1]);
+            'notification_count' => 1, 'status' => 1,
+        ]);
+    }
+
+    /**
+     * An approved (published) product whose vendor price changed gets its own admin alert,
+     * separate from the generic "awaiting review" notice, so the price change is never missed.
+     */
+    public function notifyAdminPriceChange(VendorProductWorkspace $state, array $before, array $after): void
+    {
+        if (!$state->approved_seller_content || !\Illuminate\Support\Facades\Schema::hasTable('notifications')) return;
+        $old = $before['unit_price'] ?? null;
+        $new = $after['unit_price'] ?? null;
+        if ($new === null || $old === null || abs((float) $old - (float) $new) < 0.005) return;
+        $approved = $state->approved_seller_content['unit_price'] ?? $old;
+        $seller = Seller::find($state->seller_id);
+        $sellerName = trim(($seller?->f_name ?? '').' '.($seller?->l_name ?? '')) ?: ('#'.$state->seller_id);
+        $productName = \Illuminate\Support\Str::limit(strip_tags((string) ($after['name'] ?? '')), 80);
+        AdminNotificationInbox::recordVendorAlert('admin-product:'.$state->product_id.':price:'.$state->revision, [
+            'sent_by' => 'seller', 'sent_to' => 'admin', 'seller_id' => $state->seller_id,
+            'title' => 'التاجر '.$sellerName.' غيّر سعر المنتج',
+            'description' => '«'.$productName.'» · المنتج #'.$state->product_id.' · السعر المعتمد '
+                .number_format((float) $approved, 2).' ج.م ← السعر الجديد '.number_format((float) $new, 2).' ج.م (بانتظار المراجعة)',
+            'notification_count' => 1, 'status' => 1,
+        ]);
     }
 
     public function approvedPrice(Product $product): ?array

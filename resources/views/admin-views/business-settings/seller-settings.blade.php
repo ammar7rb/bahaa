@@ -276,16 +276,16 @@
                         <div class="row g-4">
                             <div class="col-xl-4 col-md-6">
                                 <label class="form-label" for="seller-settlement-hold-days">{{ translate('Settlement_Hold_Working_Days') }}</label>
-                                <input type="number" min="0" max="45" class="form-control" name="seller_settlement_hold_days" id="seller-settlement-hold-days" value="{{ old('seller_settlement_hold_days', $settlementHoldDays) }}" required>
-                                <small class="text-muted">{{ translate('maximum_45_working_days') }}</small>
+                                <input type="number" min="0" max="15" class="form-control" name="seller_settlement_hold_days" id="seller-settlement-hold-days" value="{{ old('seller_settlement_hold_days', min(15, (int) $settlementHoldDays)) }}" required>
+                                <small class="text-muted">الحد الأقصى 15 يوم عمل. المدة لا تظهر للتاجر؛ يرى تاريخ الاستحقاق فقط.</small>
                             </div>
                             <div class="col-xl-8 col-md-6">
                                 <label class="form-label d-block">{{ translate('Settlement_Working_Days') }}</label>
                                 <div class="d-flex flex-wrap gap-3">
-                                    @foreach([0 => 'Sunday', 1 => 'Monday', 2 => 'Tuesday', 3 => 'Wednesday', 4 => 'Thursday', 5 => 'Friday', 6 => 'Saturday'] as $dayValue => $dayLabel)
+                                    @foreach([0 => 'الأحد', 1 => 'الاثنين', 2 => 'الثلاثاء', 3 => 'الأربعاء', 4 => 'الخميس', 5 => 'الجمعة', 6 => 'السبت'] as $dayValue => $dayLabel)
                                         <label class="form-check d-flex align-items-center gap-2 mb-0">
-                                            <input class="form-check-input" type="checkbox" name="seller_settlement_working_days[]" value="{{ $dayValue }}" @checked(in_array($dayValue, old('seller_settlement_working_days', $settlementWorkingDays), true))>
-                                            <span>{{ translate($dayLabel) }}</span>
+                                            <input class="form-check-input" type="checkbox" name="seller_settlement_working_days[]" value="{{ $dayValue }}" @checked(in_array($dayValue, array_map('intval', (array) old('seller_settlement_working_days', $settlementWorkingDays)), true))>
+                                            <span>{{ $dayLabel }}</span>
                                         </label>
                                     @endforeach
                                 </div>

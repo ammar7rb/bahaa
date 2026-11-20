@@ -120,6 +120,7 @@ class PaymentReviewController extends Controller
             } elseif ($type === 'customer_order') {
                 $order = Order::query()->where('payment_method', 'offline_payment')->findOrFail($id);
                 $this->reviewOrder($order, true, $request);
+                if ($order->fresh()?->payment_status === 'paid') app(\App\Services\CustomerCommunicationService::class)->recordOrderStage($order, 'payment_accepted');
             } else {
                 throw new DomainException('offline_payment_review_not_found');
             }

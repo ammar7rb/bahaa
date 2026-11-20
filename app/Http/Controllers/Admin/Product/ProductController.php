@@ -1064,9 +1064,22 @@ class ProductController extends BaseController
         return response()->json(['message' => translate('product_request_denied') . '.']);
     }
 
+    /** Published and its current vendor revision (if any) already approved. */
+    private function alreadyApproved(Product $product): bool
+    {
+        if ((int) $product->request_status !== 1 || (int) $product->status !== 1) return false;
+        if ($product->added_by !== 'seller') return true;
+        if ($product->seller_review_status !== SellerProductReviewService::APPROVED_PUBLISHED) return false;
+        $state = app(\App\Services\VendorProductWorkspaceService::class)->state($product);
+        return !$state || (int) $state->approved_revision === (int) $state->revision;
+    }
+
     public function approveStatus(Request $request): JsonResponse
     {
         $product = $this->productRepo->getFirstWhereWithoutGlobalScope(params: ['id' => $request['id']]);
+        if ($product && $this->alreadyApproved($product)) {
+            return response()->json(['message' => 'المنتج معتمد ومنشور بالفعل.'], 200);
+        }
         $pendingWorkspace = config('vendor_product_workspace.enabled') && in_array(app(\App\Services\VendorProductWorkspaceService::class)->state($product)?->review_state, ['submitted', 'under_review'], true);
         if ((int) $product->request_status !== 0 && !$pendingWorkspace) {
             return response()->json([
@@ -1117,6 +1130,18 @@ class ProductController extends BaseController
         $product = $this->productRepo->getFirstWhereWithoutGlobalScope(params: ['id' => $validated['product_id']]);
         if ($validated['decision'] === 'approve' && !config('vendor_product_workspace.enabled') && !$product->no_production_expiry_dates && (! $product->expiry_date || ! $product->expiry_date->isFuture())) {
             return back()->withErrors(['decision' => translate('expired_product_cannot_be_approved')]);
+        }
+        if ($validated['decision'] === 'approve' && $this->alreadyApproved($product)) {
+            // Approving twice must not add another decision row or notification;
+            // only the homepage visibility (the one setting on this form) may change.
+            $homepage = $request->boolean('show_on_homepage') ? 1 : 0;
+            if ((int) $product->is_homepage_visible !== $homepage) {
+                $this->productRepo->update(id: $product->id, data: ['is_homepage_visible' => $homepage]);
+                ToastMagic::success('تم حفظ ظهور المنتج في الصفحة الرئيسية.');
+            } else {
+                ToastMagic::info('المنتج معتمد ومنشور بالفعل.');
+            }
+            return back();
         }
         $fromRequestStatus = (int) $product->request_status;
         $fromStatus = (int) $product->status;

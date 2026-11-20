@@ -4,7 +4,22 @@
     var MAX_EXTRA = 5;
 
     function toast(msg) {
-        if (window.toastMagic && toastMagic.error) toastMagic.error(msg); else alert(msg);
+        if (window.toastMagic && window.toastMagic.warning) window.toastMagic.warning(msg);
+        else if (window.toastMagic && window.toastMagic.error) window.toastMagic.error(msg);
+        else alert(msg);
+    }
+    // A persistent note under the image grid, so an ignored image is never silent.
+    function note(section, msg) {
+        var box = section.querySelector('[data-bulk-image-note]');
+        if (!box) {
+            box = document.createElement('p');
+            box.setAttribute('data-bulk-image-note', '');
+            box.setAttribute('role', 'status');
+            box.className = 'vendor-image-note';
+            section.appendChild(box);
+        }
+        box.textContent = msg || '';
+        box.hidden = !msg;
     }
     function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
     function setFile(input, file) {
@@ -59,7 +74,8 @@
             input.value = '';
             if (!files.length) return;
             if (typeof DataTransfer === 'undefined') { toast('المتصفح لا يدعم اختيار عدة صور مرة واحدة.'); return; }
-            if (files.length > 6) { toast('الحد الأقصى 6 صور في المرة الواحدة؛ تم أخذ أول 6 فقط.'); files = files.slice(0, 6); }
+            var dropped = 0;
+            if (files.length > 6) { dropped = files.length - 6; files = files.slice(0, 6); }
 
             var thumb = findThumb();
             if (thumb && thumbnailIsEmpty(thumb)) {
@@ -67,9 +83,9 @@
                 fire(thumb);
                 if (window.jQuery) jQuery(thumb).trigger('change');
             }
-            if (!files.length) return;
+            var skipped = dropped;
+            if (!files.length) { report(); return; }
 
-            var skipped = 0;
             if (slots.length) {
                 var empty = slots.filter(function (s) { return !s.files || !s.files.length; });
                 files.forEach(function (file, i) {
@@ -99,7 +115,18 @@
                     await wait(120);
                 }
             }
-            if (skipped) toast('تم تجاهل ' + skipped + ' صورة لأن الحد الأقصى 5 صور إضافية.');
+            report();
+            function report() {
+                if (!skipped) { note(section, ''); return; }
+                var msg = 'تم تجاهل ' + skipped + (skipped === 1 ? ' صورة' : ' صور') +
+                    ' لأن الحد الأقصى 6 صور للمنتج (صورة رئيسية + 5 صور إضافية). احذف صورة ثم أضف غيرها.';
+                note(section, msg);
+                toast(msg);
+            }
+        });
+        // Removing an image clears the "ignored" note.
+        section.addEventListener('click', function (e) {
+            if (e.target.closest('[data-vendor-image-remove]')) note(section, '');
         });
     }
 

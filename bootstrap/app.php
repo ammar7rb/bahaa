@@ -62,6 +62,7 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\Localization::class,
             \App\Http\Middleware\DetectMobile::class,
             \App\Http\Middleware\RecordPrivacySafePlatformMetric::class,
+            \App\Http\Middleware\RejectDuplicatePaymentProof::class,
         ]);
         $middleware->group('api', [
             'throttle:3000,1,api-global:',
@@ -69,6 +70,7 @@ return Application::configure(basePath: dirname(__DIR__))
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
             \App\Http\Middleware\RequireCustomerPasswordChange::class,
             \App\Http\Middleware\RecordPrivacySafePlatformMetric::class,
+            \App\Http\Middleware\RejectDuplicatePaymentProof::class,
         ]);
         /*
         |--------------------------------------------------------------------------

@@ -40,12 +40,15 @@ class VendorPackageOfflinePaymentService
             }
             $subscription = $service->getOrCreatePendingSubscription($seller, $package);
             app(VendorTransferReferenceService::class)->reserve($method->id,$reference,'package_subscription',$subscription->id);
+            app(\App\Services\PaymentProofFingerprintService::class)->stage($request, $request->file('payment_proof'));
             $proof = $this->upload(dir: 'seller-package/payment-proof/', format: 'webp', image: $request->file('payment_proof'));
-            return $service->submitOfflinePayment($subscription, [
+            $result = $service->submitOfflinePayment($subscription, [
                 'transfer_reference'=>$reference, 'method_id' => $method->id, 'method_name' => $method->method_name, 'method_information' => $info,
                 'payment_proof' => ['image_name' => $proof, 'storage' => config('filesystems.disks.default') ?? 'public'],
                 'payment_note' => $data['payment_note'] ?? null,
             ]);
+            app(\App\Services\PaymentProofFingerprintService::class)->accept($request);
+            return $result;
         });
     }
 }

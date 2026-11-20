@@ -163,6 +163,6 @@ class VendorFinanceWorkspaceController extends Controller
         } catch (\DomainException | \InvalidArgumentException $error) {
             throw ValidationException::withMessages(['amount' => translate($error->getMessage())]);
         }
-        return $request->is('api/*') ? response()->json(['request' => $result], 201) : back()->with('success', 'تم حجز المبلغ وإرسال طلب استرداد رصيد التشغيل للإدارة.');
+        return $request->is('api/*') ? response()->json(['request' => $result], 201) : back()->with('success', 'تم حجز المبلغ وإرسال طلب استرداد رصيد المدفوعات للإدارة.');
     }
 }

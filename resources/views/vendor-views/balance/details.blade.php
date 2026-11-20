@@ -13,8 +13,8 @@
 @include('vendor-views.balance._transactions')
 @if($walletSection === 'operating')
     <section class="card card-body mb-4" dir="rtl">
-        <h2>استرداد رصيد التشغيل</h2>
-        <p>يُحجز المبلغ من رصيد التشغيل عند إرسال الطلب. تبدأ مهلة الصرف من اعتماد الإدارة، وتتواصل الإدارة معك لتنسيق وسيلة الصرف.</p>
+        <h2>استرداد رصيد المدفوعات</h2>
+        <p>يُحجز المبلغ من رصيد المدفوعات عند إرسال الطلب. تبدأ مهلة الصرف من اعتماد الإدارة، وتتواصل الإدارة معك لتنسيق وسيلة الصرف.</p>
         <form method="post" action="{{ route('vendor.balance.operating-refund') }}">
             @csrf
             <input type="hidden" name="request_key" value="{{ old('request_key', (string) \Illuminate\Support\Str::uuid()) }}">

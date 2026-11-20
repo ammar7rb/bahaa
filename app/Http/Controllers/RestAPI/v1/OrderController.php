@@ -177,6 +177,7 @@ class OrderController extends Controller
             return ['validation_errors' => Helpers::validationErrorProcessor($validator)];
         }
 
+        app(\App\Services\PaymentProofFingerprintService::class)->stage($request, $proofFile);
         return [
             'image_name' => $this->upload(dir: $dir, format: 'webp', image: $proofFile),
             'storage' => config('filesystems.disks.default') ?? 'public',
@@ -534,6 +535,7 @@ class OrderController extends Controller
             'requestObj' => $request,
         ]);
 
+        if ($orderIds) app(\App\Services\PaymentProofFingerprintService::class)->accept($request);
         $secondStageInvoices = app(\App\Services\PostPurchaseInvoiceService::class)
             ->createForPaidOrderGroup($orderIds, includeSubmittedOffline: true);
         $activationInvoice = ! app(\App\Services\PostPurchaseInvoiceService::class)->isEnabled() && $activationRequired && $user != 'offline'
@@ -650,9 +652,9 @@ class OrderController extends Controller
 
     public function refund_request(Request $request): JsonResponse
     {
-        $order_details = OrderDetail::find($request->order_details_id);
-
         $user = $request->user();
+        $order_details = OrderDetail::forRegisteredCustomer($user->id)->findOrFail($request->integer('order_details_id'));
+
         $loyaltyPointStatus = getWebConfig(name: 'loyalty_point_status');
         if ($loyaltyPointStatus == 1) {
             $loyaltyPoint = CustomerManager::countLoyaltyPointForAmount($request->order_details_id);
@@ -700,10 +702,11 @@ class OrderController extends Controller
     public function store_refund(RefundStoreRequest $request): JsonResponse
     {
         return \Illuminate\Support\Facades\DB::transaction(function () use ($request): JsonResponse {
-        $orderDetails = OrderDetail::find($request->order_details_id);
         $user = $request->user();
-        $refundOrder = Order::whereKey($orderDetails->order_id)->lockForUpdate()->firstOrFail();
-        if ((int) $refundOrder->customer_id !== (int) $user->id || $refundOrder->order_status !== 'delivered'
+        $orderDetails = OrderDetail::forRegisteredCustomer($user->id)->findOrFail($request->integer('order_details_id'));
+        $refundOrder = Order::whereKey($orderDetails->order_id)->where('customer_id', $user->id)->where('is_guest', false)->lockForUpdate()->firstOrFail();
+        $orderDetails->refresh();
+        if ($refundOrder->order_status !== 'delivered'
             || (\Illuminate\Support\Facades\Schema::hasTable('order_admin_purchase_refunds') && \Illuminate\Support\Facades\DB::table('order_admin_purchase_refunds')->where('order_id', $refundOrder->id)->where('reason', 'customer_canceled_waiting_for_package')->exists())) {
             return response()->json(['message' => 'لا يمكن إنشاء طلب استرداد لهذا الطلب.'], 422);
         }
@@ -767,8 +770,9 @@ class OrderController extends Controller
 
     public function refund_details(Request $request): JsonResponse
     {
-        $orderDetails = OrderDetail::find($request->id);
-        $refund = RefundRequest::where('customer_id', $request->user()->id)
+        $customerId = $request->user()->id;
+        $orderDetails = OrderDetail::forRegisteredCustomer($customerId)->findOrFail($request->integer('id'));
+        $refund = RefundRequest::where('customer_id', $customerId)->where('order_id', $orderDetails->order_id)
             ->with(['refundStatus'])
             ->where('order_details_id', $orderDetails->id)->get();
 

@@ -26,7 +26,7 @@
         <tbody>@foreach($withdrawals as $row)<tr>
             <td>#{{ $row->id }} · {{ \App\Services\AdministrativeReferenceService::format('customer', $row->customer_id) }}</td>
             <td>{{ webCurrencyConverter($row->amount) }}<br>{{ $row->fee_percent }}% · {{ webCurrencyConverter($row->fee_amount) }}<br>الصافي {{ webCurrencyConverter($row->net_amount) }}</td>
-            <td>{{ $row->status }}<br>{{ $row->due_at }}<br>{{ $row->reference }}</td>
+            <td>{{ translate($row->status) }}<br>{{ $row->due_at }}<br>{{ $row->reference }}</td>
             <td>@if(in_array($row->status, ['pending', 'approved'], true))
                 <form method="post" action="{{ route('admin.customer-withdrawals.review', $row->id) }}">
                     @csrf

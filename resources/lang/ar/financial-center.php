@@ -1,7 +1,7 @@
 <?php
 return [
     'Sales_Total'=>'إجمالي المبيعات التاريخي', 'Pending_Balance'=>'الرصيد المعلق', 'Available_Balance'=>'الرصيد المتاح',
-    'Operating_Balance'=>'الرصيد التشغيلي', 'Pending_Withdraw'=>'طلبات السحب', 'Withdrawn'=>'المبالغ المسحوبة',
+    'Operating_Balance'=>'رصيد المدفوعات', 'Pending_Withdraw'=>'طلبات السحب', 'Withdrawn'=>'المبالغ المسحوبة',
     'financial_reconciliation'=>'مطابقة السجلات المالية', 'admin_commission'=>'العمولات المسجلة',
     'shipping_customer_revenue'=>'الشحن المحصل من العملاء', 'shipping_seller_cost'=>'تكلفة الشحن المسجلة',
     'shipping_seller_entitlement'=>'استحقاق التاجر من الشحن', 'seller_package_revenue'=>'مدفوعات باقات التجار المسجلة',

@@ -1034,8 +1034,8 @@ class UserProfileController extends Controller
 
     public function refund_request(Request $request, $id): View|RedirectResponse
     {
-        $orderDetails = OrderDetail::find($id);
         $user = auth('customer')->user();
+        $orderDetails = OrderDetail::forRegisteredCustomer($user->id)->findOrFail($id);
 
         $loyaltyPointStatus = getWebConfig(name: 'loyalty_point_status');
         if ($loyaltyPointStatus == 1) {
@@ -1055,11 +1055,20 @@ class UserProfileController extends Controller
     {
         return \Illuminate\Support\Facades\DB::transaction(function () use ($request): RedirectResponse {
         $request->validate([
-            'order_details_id' => 'required',
+            'order_details_id' => 'required|integer|min:1',
             'amount' => 'required',
             'refund_reason' => 'required'
 
         ]);
+        $user = auth('customer')->user();
+        $orderDetails = OrderDetail::forRegisteredCustomer($user->id)->findOrFail($request->integer('order_details_id'));
+        $refundOrder = Order::whereKey($orderDetails->order_id)->where('customer_id', $user->id)->where('is_guest', false)->lockForUpdate()->firstOrFail();
+        $orderDetails->refresh();
+        if ($refundOrder->order_status !== 'delivered' || $orderDetails->refund_request != 0
+            || (\Illuminate\Support\Facades\Schema::hasTable('order_admin_purchase_refunds') && \Illuminate\Support\Facades\DB::table('order_admin_purchase_refunds')->where('order_id', $refundOrder->id)->where('reason', 'customer_canceled_waiting_for_package')->exists())) {
+            Toastr::warning('لا يمكن إنشاء طلب استرداد لهذا الطلب.');
+            return back();
+        }
         if ($request->file('images')) {
             foreach ($request->file('images') as $img) {
                 $extension = $img->getClientOriginalExtension();
@@ -1070,17 +1079,6 @@ class UserProfileController extends Controller
             }
         }
         $orderDetailsReward = $this->orderDetailsRewardsRepo->getFirstWhere(params: ['order_details_id' => $request['order_details_id'], 'reward_type' => 'loyalty_point']);
-        $orderDetails = OrderDetail::find($request->order_details_id);
-        $user = auth('customer')->user();
-        if (!$orderDetails) {
-            abort(404);
-        }
-        $refundOrder = Order::whereKey($orderDetails->order_id)->lockForUpdate()->firstOrFail();
-        if ((int) $refundOrder->customer_id !== (int) $user->id || $refundOrder->order_status !== 'delivered'
-            || (\Illuminate\Support\Facades\Schema::hasTable('order_admin_purchase_refunds') && \Illuminate\Support\Facades\DB::table('order_admin_purchase_refunds')->where('order_id', $refundOrder->id)->where('reason', 'customer_canceled_waiting_for_package')->exists())) {
-            Toastr::warning('لا يمكن إنشاء طلب استرداد لهذا الطلب.');
-            return back();
-        }
 
         if ($orderDetailsReward && $user->loyalty_point < $orderDetailsReward['reward_amount']) {
             Toastr::warning(translate('you_have_not_sufficient_loyalty_point_to_refund_this_order') . '!!');
@@ -1128,8 +1126,9 @@ class UserProfileController extends Controller
 
     public function refund_details($id)
     {
-        $order_details = OrderDetail::find($id);
-        $refund = RefundRequest::with(['product', 'order'])->where('customer_id', auth('customer')->id())
+        $customerId = auth('customer')->id();
+        $order_details = OrderDetail::forRegisteredCustomer($customerId)->findOrFail($id);
+        $refund = RefundRequest::with(['product', 'order'])->where('customer_id', $customerId)->where('order_id', $order_details->order_id)
             ->where('order_details_id', $order_details->id)->first();
         $product = $this->product->find($order_details->product_id);
         $order = $this->order->find($order_details->order_id);

@@ -24,6 +24,11 @@ trait PushNotificationTrait
      */
     protected function sendOrderNotification(string $key, string $type, object|array $order, object|array $data = []): void
     {
+        $isGuest = (bool) data_get($order, 'is_guest');
+        if ($isGuest && in_array($type, ['customer', 'promoter'], true)) {
+            return;
+        }
+
         try {
             $lang = getDefaultLanguage();
             /** for customer  */
@@ -83,7 +88,8 @@ trait PushNotificationTrait
                     $value_seller = $this->pushNotificationMessage($key, 'seller', $lang);
 
                     if ($value_seller) {
-                        $value_seller = $this->textVariableDataFormat(value: $value_seller, key: $key, userName: "{$order->customer?->f_name} {$order->customer?->l_name}", shopName: $order->seller?->shop?->name, deliveryManName: "{$order->deliveryMan?->f_name} {$order->deliveryMan?->l_name}", time: now()->diffForHumans(), orderId: $order->id);
+                        $customerName = $isGuest ? 'ضيف' : "{$order->customer?->f_name} {$order->customer?->l_name}";
+                        $value_seller = $this->textVariableDataFormat(value: $value_seller, key: $key, userName: $customerName, shopName: $order->seller?->shop?->name, deliveryManName: "{$order->deliveryMan?->f_name} {$order->deliveryMan?->l_name}", time: now()->diffForHumans(), orderId: $order->id);
                         $postData = [
                             'title' => translate('order'),
                             'description' => $value_seller,

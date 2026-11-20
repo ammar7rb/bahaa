@@ -127,6 +127,12 @@ class OrderDetail extends Model
             ->where('seller_is', 'seller')->where('seller_id', $sellerId));
     }
 
+    public function scopeForRegisteredCustomer(Builder $query, int $customerId): Builder
+    {
+        return $query->whereHas('order', fn (Builder $order) => $order
+            ->where('customer_id', $customerId)->where('is_guest', false));
+    }
+
     public function workItem(): HasOne
     {
         return $this->hasOne(OrderWorkItem::class, 'order_detail_id');

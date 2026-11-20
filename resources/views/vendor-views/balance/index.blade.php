@@ -12,8 +12,16 @@
     {{-- Two balances only: sales (withdrawable) and payments (packages, renewals, extra ad slots). --}}
     <div class="vendor-balance-grid">
         <a class="vendor-balance-panel is-sales" href="#available"><span>{{ translate('available_balance') }}</span><strong><bdi>{{ webCurrencyConverter(amount:$summary['available']) }}</bdi></strong><small>{{ translate('available_purpose_hint') }}</small></a>
+        <a class="vendor-balance-panel is-pending" href="#pending-sales"><span>مبيعات معلقة حتى الاستحقاق</span><strong><bdi>{{ webCurrencyConverter(amount:$pendingSalesTotal) }}</bdi></strong><small>@if($pendingSettlements->isNotEmpty())أقرب استحقاق: <bdi>{{ $pendingSettlements->first()->due_at?->format('Y/m/d') }}</bdi>@else أموال الطلبات المسلّمة تظهر هنا حتى تاريخ استحقاقها، ثم تنتقل للرصيد المتاح.@endif</small></a>
         <div class="vendor-balance-panel is-payments"><span>{{ translate('payments_balance') }}</span><strong><bdi>{{ webCurrencyConverter(amount:$summary['operating']) }}</bdi></strong><small>{{ translate('operating_purpose_hint') }}</small><a class="btn btn--primary vendor-balance-action" href="{{ route('vendor.balance.payments') }}">@include('layouts.vendor.partials.v2._workspace-icon', ['icon'=>'add']) {{ translate('fund_wallet') }}</a></div>
     </div>
+
+    @if($pendingSettlements->isNotEmpty())
+    <section class="card card-body mb-4" id="pending-sales"><h2>مبيعات معلقة حتى الاستحقاق</h2><p class="text-muted mb-3">أموال طلبات تم تسليمها، وتصبح متاحة للسحب تلقائيًا في تاريخ الاستحقاق.</p>
+        <div class="table-responsive"><table class="table"><thead><tr><th>{{ translate('order') }}</th><th>{{ translate('amount') }}</th><th>تاريخ التسليم</th><th>تاريخ الاستحقاق</th><th>{{ translate('status') }}</th></tr></thead><tbody>
+        @foreach($pendingSettlements as $settlement)<tr><td><a href="{{ route('vendor.orders.details', $settlement->order_id) }}"><bdi>#{{ $settlement->order_id }}</bdi></a></td><td><bdi>{{ webCurrencyConverter(amount:$settlement->amount) }}</bdi></td><td>{{ $settlement->delivered_at?->format('Y/m/d') ?? '—' }}</td><td><strong>{{ $settlement->due_at?->format('Y/m/d') ?? '—' }}</strong></td><td>{{ $settlement->status === 'disputed' ? 'قيد مراجعة الإدارة' : 'معلق حتى الاستحقاق' }}</td></tr>@endforeach
+        </tbody></table></div></section>
+    @endif
 
     {{-- The whole payout flow (method + amount + review) happens in the withdrawal request. --}}
     <section class="card card-body mb-4" id="available"><h2>{{ translate('withdraw_request') }}</h2><p>{{ translate('withdraw_reserved_hint') }} {{ translate('pending_withdraw') }}: <bdi>{{ webCurrencyConverter(amount:$summary['pending_withdraw']) }}</bdi></p>

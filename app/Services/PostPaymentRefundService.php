@@ -35,7 +35,11 @@ class PostPaymentRefundService
         $key = "stock-out:{$order->id}";
 
         $ledger = DB::transaction(function () use ($order, $purchaseAmount, $insuranceAmount, $adminId, $note, $availableAt, $key) {
-            Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if ($order->payment_status !== 'paid') {
+                throw new RuntimeException('Only paid orders can use the post-payment stock-out refund.');
+            }
+            app(OrderRefundBoundary::class)->assertAccountRefundAllowed($order);
             if (Schema::hasTable('order_admin_purchase_refunds') && DB::table('order_admin_purchase_refunds')
                 ->where('order_id', $order->id)->where('reason', 'customer_canceled_waiting_for_package')->where('status', '!=', 'rejected')->exists()) {
                 throw new RuntimeException('يوجد مسار رد مشتريات لهذا الطلب؛ لا يمكن إنشاء رد ثانٍ.');
@@ -100,7 +104,7 @@ class PostPaymentRefundService
             $order->forceFill(['order_status' => 'canceled'])->save();
 
             return $ledger;
-        });
+        }, 3);
 
         if ($ledger->wasRecentlyCreated) {
             DB::afterCommit(fn () => OrderStatusEvent::dispatch(
@@ -123,9 +127,11 @@ class PostPaymentRefundService
                     ->orWhere('insurance_available_at', '<=', now());
             })->orderBy('id')->chunkById(100, function ($ledgers) use (&$released) {
                 foreach ($ledgers as $ledger) {
-                    $releasedOrder = DB::transaction(function () use ($ledger, &$released) {
+                    $releasedOrder = DB::transaction(function () use ($ledger) {
+                        $order = Order::whereKey($ledger->order_id)->lockForUpdate()->first();
                         $locked = OrderRefundLedger::whereKey($ledger->id)->lockForUpdate()->first();
-                        if (! $locked || $locked->status !== 'held') {
+                        if (!$order || !$locked || $locked->status !== 'held' || (int)$locked->customer_id !== (int)$order->customer_id
+                            || app(OrderRefundBoundary::class)->accountRefundBlockReason($order) !== null) {
                             return null;
                         }
 
@@ -149,12 +155,11 @@ class PostPaymentRefundService
                         }
 
                         $locked->update(['status' => 'available']);
-                        $released++;
-
-                        return $locked->order()->first();
-                    });
+                        return $order;
+                    }, 3);
 
                     if ($releasedOrder) {
+                        $released++;
                         OrderStatusEvent::dispatch('post_payment_refund_available', 'customer', $releasedOrder);
                     }
                 }

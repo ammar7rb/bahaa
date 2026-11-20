@@ -178,6 +178,7 @@ class SellerInsuranceController extends Controller
 
         try {
             $insurance = $this->sellerInsuranceService->getOrCreatePayableInsurance($request->seller);
+            app(\App\Services\PaymentProofFingerprintService::class)->stage($request, $request->file('payment_proof'));
             $proofName = $this->upload(
                 dir: 'seller-insurance/payment-proof/',
                 format: 'webp',
@@ -195,6 +196,7 @@ class SellerInsuranceController extends Controller
                 'submitted_at' => now()->toDateTimeString(),
             ]);
 
+            app(\App\Services\PaymentProofFingerprintService::class)->accept($request);
             return response()->json([
                 'message' => translate('offline_payment_submitted_and_waiting_for_admin_review'),
                 'insurance' => $this->formatInsurance($insurance),

@@ -22,6 +22,7 @@ class OrderPaymentRetryController extends Controller
         if ($sender) $request->merge(['payment_reference' => 'order-transfer-'.$customerId.':'.$request->input('request_key')]);
         $data = $request->validate(['request_key' => 'required|uuid', 'payment_reference' => 'required|string|max:191',
             'payment_proof' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120']);
+        app(\App\Services\PaymentProofFingerprintService::class)->stage($request, $request->file('payment_proof'));
         $path = 'customer-order-retries/'.Str::uuid().'.enc';
         if (!Storage::disk('local')->put($path, Crypt::encryptString(file_get_contents($request->file('payment_proof')->getRealPath())))) {
             throw ValidationException::withMessages(['payment_proof' => 'تعذر حفظ إثبات الدفع. حاول مرة أخرى.']);
@@ -33,6 +34,7 @@ class OrderPaymentRetryController extends Controller
             Storage::disk('local')->delete($path);
             throw $e;
         }
+        if ($used) app(\App\Services\PaymentProofFingerprintService::class)->accept($request);
         return $request->is('api/*') ? response()->json(['message' => 'الدفع قيد المراجعة'])
             : back()->with('payment_retry_message', 'الدفع قيد المراجعة');
     }

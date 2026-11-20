@@ -103,7 +103,13 @@
                         @csrf
                         <input type="hidden" name="product_id" value="{{ $product->id }}">
                         <input type="hidden" name="decision" value="approve">
-                        <div class="col-12 order-last"><button class="btn btn-primary" type="submit"><i class="fi fi-rr-check" aria-hidden="true"></i> <span data-review-submit-label>اعتماد ونشر المنتج</span></button></div>
+                        @php($productApproved = (int) $product->request_status === 1 && (int) $product->status === 1 && $product->seller_review_status === 'approved_published' && (!$sigmaWorkspace || (int) $sigmaWorkspace->approved_revision === (int) $sigmaWorkspace->revision))
+                        @if($productApproved)
+                            <div class="col-12"><div class="alert alert-success mb-0 py-2" role="status"><i class="fi fi-rr-check" aria-hidden="true"></i> المنتج معتمد ومنشور. لا حاجة لاعتماده مرة أخرى.</div></div>
+                            <div class="col-12 order-last"><button class="btn btn-outline-primary" type="submit">حفظ ظهور المنتج في الرئيسية</button></div>
+                        @else
+                        <div class="col-12 order-last"><button class="btn btn-primary" type="submit" onclick="this.disabled=true;this.form.submit();"><i class="fi fi-rr-check" aria-hidden="true"></i> <span data-review-submit-label>اعتماد ونشر المنتج</span></button></div>
+                        @endif
                         <div class="col-12">
                             <div class="form-check form-switch mb-0">
                                 <input class="form-check-input" type="checkbox" role="switch" id="show-on-homepage" name="show_on_homepage" value="1" @checked((int) $product->is_homepage_visible === 1)>

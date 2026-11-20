@@ -38,10 +38,14 @@
                             </label>
                             <div class="select-wrapper">
                                 <select class="form-select" name="payment_method">
-                                    <option value="cash">{{ translate('cash') }}</option>
-                                    <option value="digitally_paid">{{ translate('digitally_paid') }}</option>
-                                    @if ($walletStatus == 1 && $walletAddRefund == 1)
-                                        <option value="customer_wallet">{{ translate('customer_wallet') }}</option>
+                                    @if($refund->order?->is_guest)
+                                        <option value="manual">تحويل يدوي للمرسل الأصلي</option>
+                                    @else
+                                        <option value="cash">{{ translate('cash') }}</option>
+                                        <option value="digitally_paid">{{ translate('digitally_paid') }}</option>
+                                        @if ($walletStatus == 1 && $walletAddRefund == 1)
+                                            <option value="customer_wallet">{{ translate('customer_wallet') }}</option>
+                                        @endif
                                     @endif
                                 </select>
                             </div>

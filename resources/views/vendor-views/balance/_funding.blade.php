@@ -13,8 +13,10 @@
                                 @endforeach
                             </div>
                         @endif
-                        <form method="post" action="{{ route('vendor.balance.offline-payment') }}" enctype="multipart/form-data">
+                        <form method="post" action="{{ route('vendor.balance.offline-payment') }}" enctype="multipart/form-data" onsubmit="this.querySelectorAll('button').forEach(function(b){b.disabled=true;});">
                             @csrf
+                            {{-- One key per form view: a double click or a resubmit can never create a second deposit. --}}
+                            <input type="hidden" name="request_key" value="{{ old('request_key', (string) \Illuminate\Support\Str::uuid()) }}">
                     <input type="hidden" name="wallet_target" value="{{ $walletSection }}">
                             <input type="hidden" name="method_id" value="{{ $method->id }}">
                             <div class="mb-2"><label class="form-label">{{ translate('amount') }}</label><input class="form-control" type="number" step="0.01" min="{{ usdToDefaultCurrency(amount:$fundingSettings['min_amount']) }}" max="{{ $fundingSettings['max_amount'] > 0 ? usdToDefaultCurrency(amount:$fundingSettings['max_amount']) : '' }}" name="amount" value="{{ (string) old('method_id') === (string) $method->id ? old('amount') : '' }}" required></div>

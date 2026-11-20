@@ -281,12 +281,13 @@ class CustomerPostPurchaseInsuranceService
     public function schedulePurchaseRefundForInvestigation(OrderInsurance $insurance, string $reason): OrderInsurance
     {
         return DB::transaction(function () use ($insurance, $reason): OrderInsurance {
+            $order = Order::query()->lockForUpdate()->findOrFail($insurance->order_id);
             $locked = OrderInsurance::query()->lockForUpdate()->findOrFail($insurance->id);
             if (in_array($locked->purchase_refund_status, ['scheduled', 'completed'], true)) {
                 return $locked;
             }
 
-            $order = Order::query()->lockForUpdate()->findOrFail($locked->order_id);
+            app(OrderRefundBoundary::class)->assertAccountRefundAllowed($order);
             if ($order->order_status !== 'canceled') {
                 OrderManager::getStockUpdateOnOrderStatusChange($order, 'canceled');
             }
@@ -308,7 +309,7 @@ class CustomerPostPurchaseInsuranceService
             ])->save();
             event(new OrderStatusEvent(key: 'customer_insurance_expired_refund_scheduled', type: 'customer', order: $order->fresh()));
             return $locked->fresh();
-        });
+        }, 3);
     }
 
     public function expireDue(int $limit = 100): int
@@ -342,8 +343,10 @@ class CustomerPostPurchaseInsuranceService
             ->orderBy('id')->limit($limit)->get()
             ->each(function (OrderInsurance $insurance) use (&$count): void {
                 $released = DB::transaction(function () use ($insurance): bool {
+                    $order = Order::query()->lockForUpdate()->find($insurance->order_id);
                     $locked = OrderInsurance::query()->lockForUpdate()->find($insurance->id);
-                    if (! $locked || $locked->purchase_refund_status !== 'scheduled') {
+                    if (!$order || !$locked || $locked->purchase_refund_status !== 'scheduled' || (int)$locked->customer_id !== (int)$order->customer_id
+                        || app(OrderRefundBoundary::class)->accountRefundBlockReason($order) !== null) {
                         return false;
                     }
                     $reference = 'post-purchase-insurance-refund-order-' . $locked->order_id;
@@ -369,7 +372,7 @@ class CustomerPostPurchaseInsuranceService
                         order: Order::query()->find($locked->order_id),
                     ));
                     return true;
-                });
+                }, 3);
                 $count += $released ? 1 : 0;
             });
         return $count;
@@ -384,6 +387,7 @@ class CustomerPostPurchaseInsuranceService
     private function cancelAndScheduleRefund(OrderInsurance $insurance, string $status, string $reason): OrderInsurance
     {
         return DB::transaction(function () use ($insurance, $status, $reason): OrderInsurance {
+            $order = Order::query()->lockForUpdate()->findOrFail($insurance->order_id);
             $locked = OrderInsurance::query()->lockForUpdate()->findOrFail($insurance->id);
             if ($locked->payment_status === 'paid') {
                 throw new DomainException('paid_insurance_cannot_be_declined');
@@ -392,7 +396,7 @@ class CustomerPostPurchaseInsuranceService
                 return $locked;
             }
 
-            $order = Order::query()->lockForUpdate()->findOrFail($locked->order_id);
+            app(OrderRefundBoundary::class)->assertAccountRefundAllowed($order);
             if ($order->order_status !== 'canceled') {
                 OrderManager::getStockUpdateOnOrderStatusChange($order, 'canceled');
                 $order->forceFill([
@@ -416,7 +420,7 @@ class CustomerPostPurchaseInsuranceService
                 order: $order->fresh(),
             ));
             return $locked->fresh();
-        });
+        }, 3);
     }
 
     private function sendDueReminders(int $limit): int

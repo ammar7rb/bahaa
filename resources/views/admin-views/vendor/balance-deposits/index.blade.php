@@ -59,6 +59,8 @@
                                                 @endforeach
                                             </div>
                                         </div>
+                                    @else
+                                        <div class="small text-muted mb-1">لا توجد مديونيات على التاجر؛ يضاف المبلغ كاملًا.</div>
                                     @endif
                                     <button class="btn btn-sm btn-success">تأكيد الإيداع</button>
                                 </form>

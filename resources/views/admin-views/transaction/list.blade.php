@@ -161,11 +161,11 @@
                             <td>
                                 @if($transaction['status'] == 'disburse')
                                     <span class="badge badge-soft-success">
-                                        {{$transaction['status']}}
+                                        {{ translate($transaction['status']) }}
                                     </span>
                                 @else
                                     <span class="badge badge-soft-warning ">
-                                        {{$transaction['status']}}
+                                        {{ translate($transaction['status']) }}
                                     </span>
                                 @endif
                             </td>

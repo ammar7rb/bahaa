@@ -474,6 +474,7 @@ class CustomerPurchasePackageController extends Controller
 
             if ($isImageField) {
                 if ($request->hasFile($inputName)) {
+                    app(\App\Services\PaymentProofFingerprintService::class)->stage($request, $request->file($inputName));
                     $offlinePaymentInfo[$inputName] = [
                         'image_name' => $this->upload(dir: $proofDirectory, format: 'webp', image: $request->file($inputName)),
                         'storage' => config('filesystems.disks.default') ?? 'public',
@@ -510,6 +511,7 @@ class CustomerPurchasePackageController extends Controller
             'metadata' => $metadata,
         ]);
 
+        app(\App\Services\PaymentProofFingerprintService::class)->accept($request);
         Toastr::success(translate('offline_payment_information_submitted_successfully'));
         return redirect()->route('customer.purchase-package.index');
     }

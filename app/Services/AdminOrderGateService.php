@@ -319,9 +319,12 @@ class AdminOrderGateService
         if (! in_array($action, $allowed, true) || trim($note) === '') throw new DomainException('invalid_order_investigation_resolution');
 
         return DB::transaction(function () use ($investigation, $action, $note, $adminId): OrderRiskInvestigation {
-            $locked = OrderRiskInvestigation::query()->with('order.insurance')->lockForUpdate()->findOrFail($investigation->id);
+            $order = Order::query()->lockForUpdate()->findOrFail($investigation->order_id);
+            $locked = OrderRiskInvestigation::query()->where('order_id', $order->id)->lockForUpdate()->findOrFail($investigation->id);
             if ($locked->status !== OrderRiskInvestigation::STATUS_OPEN) return $locked;
-            $order = $locked->order;
+
+            $refund = in_array($action, ['cancel_and_refund', 'confiscate_customer_and_refund', 'confiscate_both_and_refund'], true);
+            if ($refund) app(OrderRefundBoundary::class)->assertAccountRefundAllowed($order);
 
             if (in_array($action, ['confiscate_customer_and_refund', 'confiscate_both_and_refund'], true)) {
                 $customerInsurance = $order->insurance;
@@ -336,7 +339,7 @@ class AdminOrderGateService
                 if ($remaining > 0) $this->governance->confiscateSellerInsurance($sellerInsurance, $remaining, 'investigation-'.$locked->id.'-seller-confiscation', $note, $adminId, ['investigation_id' => $locked->id]);
             }
 
-            if (in_array($action, ['cancel_and_refund', 'confiscate_customer_and_refund', 'confiscate_both_and_refund'], true)) {
+            if ($refund) {
                 $this->schedulePurchaseRefund($order, $note, $adminId);
             } else {
                 $restore = $locked->previous_flow_status ?: OrderCommerceState::PENDING_ADMIN_REVIEW;
@@ -359,7 +362,7 @@ class AdminOrderGateService
                 'note' => $note, 'snapshot' => ['investigation_id' => $locked->id, 'resolution_action' => $action],
             ]);
             return $locked->fresh();
-        });
+        }, 3);
     }
 
     public function releaseDueUninsuredRefunds(int $limit = 100): int
@@ -368,21 +371,23 @@ class AdminOrderGateService
         OrderAdminPurchaseRefund::query()->where('status', 'scheduled')->where('due_at', '<=', now())->orderBy('id')->limit($limit)->get()
             ->each(function (OrderAdminPurchaseRefund $refund) use (&$count): void {
                 $done = DB::transaction(function () use ($refund): bool {
+                    $order = Order::query()->lockForUpdate()->find($refund->order_id);
                     $locked = OrderAdminPurchaseRefund::query()->lockForUpdate()->find($refund->id);
-                    if (! $locked || $locked->status !== 'scheduled') return false;
+                    if (!$order || !$locked || $locked->status !== 'scheduled' || (int)$locked->customer_id !== (int)$order->customer_id
+                        || app(OrderRefundBoundary::class)->accountRefundBlockReason($order) !== null) return false;
                     $reference = 'admin-investigation-refund-order-'.$locked->order_id;
                     $customer = \App\Models\User::query()->lockForUpdate()->findOrFail($locked->customer_id);
                     $walletBefore = (float) $customer->wallet_balance;
                     $this->purchaseWallet->creditPurchaseRefund($locked->customer_id, $locked->amount, $reference);
                     $locked->update(['status' => 'completed', 'completed_at' => now(), 'reference' => $reference]);
                     Order::query()->whereKey($locked->order_id)->update(['commerce_flow_status' => OrderCommerceState::CANCELLED, 'commerce_flow_status_updated_at' => now(), 'operational_blocked_by' => null, 'operational_block_reason' => 'purchase_refund_completed']);
-                    if ($order = Order::find($locked->order_id)) app(OrderFinancialAuditService::class)->record($order,
+                    app(OrderFinancialAuditService::class)->record($order->fresh(),
                         'investigation_refund_completed', 'order_admin_purchase_refunds', (int)$locked->id,
                         ['financial_before'=>['refund_status'=>'scheduled','customer_wallet'=>$walletBefore],
                             'financial_after'=>['refund_status'=>'completed','customer_wallet'=>(float)$customer->fresh()->wallet_balance],
                             'amount'=>(float)$locked->amount,'reference'=>$reference]);
                     return true;
-                });
+                }, 3);
                 $count += $done ? 1 : 0;
             });
         return $count;

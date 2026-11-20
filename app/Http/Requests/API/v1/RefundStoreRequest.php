@@ -32,7 +32,7 @@ class RefundStoreRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'order_details_id' => 'required|exists:order_details,id',
+            'order_details_id' => 'required|integer|min:1',
             'amount' => 'required|numeric|min:0',
             'refund_reason' => 'required|string',
             'images.*' => getRulesStringForImageValidation(
@@ -48,7 +48,6 @@ class RefundStoreRequest extends FormRequest
     {
         return [
             'order_details_id.required' => translate('Order details is required.'),
-            'order_details_id.exists' => translate('Invalid order details.'),
             'amount.required' => translate('Refund amount is required.'),
             'refund_reason.required' => translate('Refund reason is required.'),
             'images.*.mimes' => translate('Image type must be : '). getFileUploadFormats(skip: ['.svg'], asMessage: true),

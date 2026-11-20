@@ -43,7 +43,7 @@ class ContactPasswordResetService
             if(!$r||$r->status!=='issued'||!$user?->must_change_password||!$user->temporary_password_expires_at||now()->gte(\Carbon\Carbon::parse($user->temporary_password_expires_at))||!Hash::check($data['password'],$user->password))return 'انتهى استخدام هذه الكلمة المؤقتة. اطلب الاستعادة مجددًا إذا لزم الأمر.';
             return 'كلمة المرور المؤقتة: '.$data['password']."\n".'صالحة لمدة 24 ساعة من الإصدار. سجّل الدخول ثم غيّرها قبل استخدام الحساب. لا تشاركها مع أي شخص.';
         }
-        if ($message->sender !== 'admin_password') return $message->body;
+        if ($message->sender !== 'admin_password') return (string) \App\Models\Contact::humanize($message->body);
         $data = json_decode(Crypt::decryptString($message->body), true, 512, JSON_THROW_ON_ERROR);
         return translate('admin_password_reset_message') . "\n" . $data['email'] . "\n" . $data['password'];
     }

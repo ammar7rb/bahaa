@@ -1564,6 +1564,14 @@ class OrderManager
         // can be passed to the seller. This call is idempotent and leaves
         // historical/legacy orders untouched.
         app(\App\Services\PostPurchaseInvoiceService::class)->createForPaidOrderGroup($orderPlacedIds);
+        foreach ((array) $orderPlacedIds as $placedOrderId) {
+            DB::afterCommit(function () use ($placedOrderId) {
+                try {
+                    $placed = \App\Models\Order::find($placedOrderId);
+                    if ($placed) app(\App\Services\CustomerCommunicationService::class)->recordOrderStage($placed, 'placed');
+                } catch (\Throwable $exception) { report($exception); }
+            });
+        }
 
         foreach ($orderPlacedNotificationEvents as $orderPlacedEventGroup) {
             foreach ($orderPlacedEventGroup as $orderPlacedEvent) {

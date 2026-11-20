@@ -236,7 +236,8 @@ class DashboardController extends BaseController
 
     public function getRealTimeActivities(): JsonResponse
     {
-        $newOrder = $this->orderRepo->getListWhere(filters: ['checked' => 0], dataLimit: 'all')->count();
+        // Closed orders (canceled, delivered, failed, returned) never raise the "new order" alert.
+        $newOrder = $this->orderRepo->getListWhere(filters: ['checked' => 0, 'whereIn_order_status' => ['pending', 'confirmed']], dataLimit: 'all')->count();
         $pendingProductReviewCount = Product::query()
             ->where('added_by', 'seller')
             ->where('request_status', 0)

@@ -439,7 +439,8 @@ class SellerSettlementService
     public function holdDays(): int
     {
         $value = getWebConfig(name: 'seller_settlement_hold_days');
-        return max(0, min(45, is_numeric($value) ? (int) $value : 15));
+        // Business rule: the settlement hold never exceeds 15 working days.
+        return max(0, min(15, is_numeric($value) ? (int) $value : 15));
     }
 
     public function workingDays(): array

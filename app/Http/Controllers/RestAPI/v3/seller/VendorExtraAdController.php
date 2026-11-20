@@ -40,6 +40,7 @@ class VendorExtraAdController extends Controller
         if ($data['payment_method'] === 'offline_payment' && !$existing) {
             $method = OfflinePaymentMethod::whereKey($data['method_id'])->where('status', 1)->whereIn('payment_channel', ['wallet', 'instapay'])->firstOrFail();
             $info = app(\App\Services\VendorOfflinePaymentInputService::class)->information($request, $method);
+            app(\App\Services\PaymentProofFingerprintService::class)->stage($request, $request->file('payment_proof'));
             $proof = ['transfer_reference'=>app(\App\Services\VendorOfflinePaymentInputService::class)->reference($request,$info), 'method_id' => $method->id, 'method_name' => $method->method_name, 'method_information' => $info,
                 'payment_note' => $data['payment_note'] ?? null,
                 'payment_proof' => ['image_name' => $this->upload(dir: 'seller-package/payment-proof/', format: 'webp', image: $request->file('payment_proof')),
@@ -49,6 +50,7 @@ class VendorExtraAdController extends Controller
         try {
             $purchase = app(VendorExtraAdService::class)->purchase($request->seller, $data, $proof);
             $retained = $proof && (($purchase->payment_details['payment_proof']['image_name'] ?? null) === $proof['payment_proof']['image_name']);
+            if ($retained) app(\App\Services\PaymentProofFingerprintService::class)->accept($request);
             return response()->json(['message' => 'تم تسجيل طلب المساحات الإضافية.', 'purchase' => $purchase]);
         } catch (DomainException $e) { return response()->json(['message' => $e->getMessage()], 422); }
         finally {

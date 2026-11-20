@@ -24,15 +24,19 @@ class VendorInboxController extends Controller
         $data = $service->snapshot($seller);
         if ($request->is('api/*')) return response()->json($data)->header('Cache-Control', 'private, no-store');
         $kind = $request->routeIs('vendor.messages') ? 'messages' : 'notifications';
+        // Opening the notifications page counts as reading them: the items are highlighted
+        // as "new" on this visit only, so old notifications no longer keep a badge forever.
+        if ($kind === 'notifications') $service->readAll($seller, $data);
         return response()->view('vendor-views.account.inbox', compact('data', 'kind'))->header('Cache-Control', 'private, no-store');
     }
 
     public function read(Request $request, VendorInboxService $service)
     {
-        $input = $request->validate(['kind' => 'required|in:message,notification,order_alert', 'id' => 'required|string|max:100']);
+        $input = $request->validate(['kind' => 'required|in:message,notification,order_alert,all', 'id' => 'required_unless:kind,all|nullable|string|max:100']);
         $seller = $request->seller ?? auth('seller')->user();
         abort_unless($seller, 401);
-        $service->read($seller, $input['kind'], $input['id']);
+        if ($input['kind'] === 'all') $service->readAll($seller);
+        else $service->read($seller, $input['kind'], $input['id']);
         return $request->is('api/*') ? response()->json(['counts' => $service->snapshot($seller)['counts']]) : back();
     }
 

@@ -164,6 +164,7 @@ class SellerInsuranceController extends Controller
         try {
             $seller = auth('seller')->user();
             $insurance = $this->sellerInsuranceService->getOrCreatePayableInsurance($seller);
+            app(\App\Services\PaymentProofFingerprintService::class)->stage($request, $request->file('payment_proof'));
             $proofName = $this->upload(
                 dir: 'seller-insurance/payment-proof/',
                 format: 'webp',
@@ -183,6 +184,7 @@ class SellerInsuranceController extends Controller
             ];
             $this->sellerInsuranceService->submitOfflinePayment($insurance, $offlinePayment);
 
+            app(\App\Services\PaymentProofFingerprintService::class)->accept($request);
             ToastMagic::success(translate('offline_payment_submitted_and_waiting_for_admin_review'));
 
             return redirect()->route('vendor.insurance.index');

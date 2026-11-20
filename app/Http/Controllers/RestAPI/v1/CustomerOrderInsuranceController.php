@@ -86,11 +86,13 @@ class CustomerOrderInsuranceController extends Controller
             [, $insurance] = $this->resolve($request, $id);
             $method = OfflinePaymentMethod::query()->whereKey($request->integer('method_id'))->where('status', 1)->first();
             if (! $method || ! (getWebConfig(name: 'offline_payment')['status'] ?? 0)) throw new DomainException('offline_payment_method_not_found');
+            app(\App\Services\PaymentProofFingerprintService::class)->stage($request, $request->file('payment_proof'));
             $proof = $this->upload('customer-order-insurance/payment-proof/', 'webp', $request->file('payment_proof'));
             $this->service->submitOfflinePayment($insurance, [
                 'method_id' => $method->id, 'method_name' => $method->method_name, 'payment_note' => $request->input('payment_note'),
                 'payment_proof' => ['image_name' => $proof, 'storage' => config('filesystems.disks.default') ?? 'public'], 'submitted_at' => now()->toIso8601String(),
             ]);
+            app(\App\Services\PaymentProofFingerprintService::class)->accept($request);
             return response()->json(['message' => translate('offline_payment_submitted_and_waiting_for_admin_review'), 'claim' => $this->service->payload($insurance->order)]);
         } catch (DomainException $exception) {
             return response()->json(['message' => translate($exception->getMessage())], 422);

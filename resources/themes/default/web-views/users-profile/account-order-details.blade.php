@@ -60,7 +60,7 @@
                                     <div class="d-flex align-items-center gap-2">
                                         <span
                                             class="m-0 fs-12 title-semidark lh-1">{{ translate('payment_status') }} :</span>
-                                        <h6 class="m-0 fs-12 text-success fw-semibold lh-1">{{ $order['payment_status'] }}</h6>
+                                        <h6 class="m-0 fs-12 text-success fw-semibold lh-1">{{ translate($order['payment_status']) }}</h6>
                                     </div>
                                     <div class="d-flex align-items-center gap-2">
                                         <span
@@ -147,7 +147,7 @@
                                                                         class="text-success text-capitalize fw-semibold">{{ translate("Partially_Paid") }}</span>
                                                                 @else
                                                                     <span
-                                                                        class="text-{{$order['payment_status'] == 'paid' ? 'success' : 'danger'}} text-capitalize fw-semibold">{{$order['payment_status']}}</span>
+                                                                        class="text-{{$order['payment_status'] == 'paid' ? 'success' : 'danger'}} text-capitalize fw-semibold">{{ translate($order['payment_status']) }}</span>
                                                                 @endif
                                                             </div>
                                                             <div class="fs-12 d-flex justify-content-start gap-2">
@@ -191,7 +191,7 @@
                                                                     <span
                                                                         class="text-capitalize text-dark font-weight-bold">{{translate('Another Payment Info')}} :</span>
                                                                     <span
-                                                                        class="fs-12 fw-semibold text-{{ $order?->latestEditHistory?->order_due_payment_status == 'paid' ? 'success' : 'danger'}} text-capitalize">{{ $order?->latestEditHistory?->order_due_payment_status }}</span>
+                                                                        class="fs-12 fw-semibold text-{{ $order?->latestEditHistory?->order_due_payment_status == 'paid' ? 'success' : 'danger'}} text-capitalize">{{ translate($order?->latestEditHistory?->order_due_payment_status) }}</span>
                                                                 </div>
                                                                 <div class="fs-12 d-flex justify-content-start gap-2">
                                                                     <span class="text-muted text-capitalize">{{translate('payment_method')}} :</span>

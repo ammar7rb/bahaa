@@ -18,12 +18,12 @@
  <script src="{{ dynamicAsset(path: 'public/assets/new/back-end/js/single-image-upload.js') }}"></script>
 <script src="{{ dynamicAsset(path: 'public/assets/new/back-end/js/multiple-image-upload.js') }}"></script>
 
-<script src="{{ dynamicAsset(path: 'public/assets/back-end/js/new-order-alert.js') }}?v=20261114"></script>
-<script src="{{ dynamicAsset(path: 'public/assets/back-end/js/custom.js') }}"></script>
+<script src="{{ dynamicAsset(path: 'public/assets/back-end/js/new-order-alert.js') }}?v={{ filemtime(public_path('assets/back-end/js/new-order-alert.js')) }}"></script>
+<script src="{{ dynamicAsset(path: 'public/assets/back-end/js/custom.js') }}?v={{ filemtime(public_path('assets/back-end/js/custom.js')) }}"></script>
 <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/app-script.js') }}"></script>
 <script src="{{ dynamicAsset(path: 'public/assets/backend/vendor/js/custom-modal-plugin.js') }}"></script>
 <script src="{{ dynamicAsset(path: 'public/assets/backend/common-script.js') }}"></script>
-<script src="{{ dynamicAsset(path: 'public/assets/backend/vendor/custom.js') }}"></script>
+<script src="{{ dynamicAsset(path: 'public/assets/backend/vendor/custom.js') }}?v={{ filemtime(public_path('assets/backend/vendor/custom.js')) }}"></script>
 <script src="{{ dynamicAsset(path: 'public/assets/new/back-end/js/select-2-init.js') }}"></script>
 
 

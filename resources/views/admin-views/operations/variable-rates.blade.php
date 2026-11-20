@@ -16,4 +16,17 @@
 <form class="card card-body" method="post" action="{{ route('admin.operations.variable-rates.extra-slots') }}">@csrf<h2 class="h4">المساحات الإعلانية الإضافية</h2><p>المدة حتى انتهاء الاشتراك. عند امتلاء المساحات، يعرض للتاجر السعر والخصم والدين قبل تأكيد التخصيص. لا استبدال صامت ولا مساحة مجانية.</p>
 <label class="mb-3"><input type="checkbox" name="enabled" value="1" @checked($extra['enabled'])> تفعيل المساحات الإضافية</label><div class="row"><div class="col-md-6"><label>سعر المساحة بالجنيه<input class="form-control my-2" type="number" name="unit_price" min="0.01" max="999999999.99" step="0.01" value="{{ $extra['unit_price'] }}" required></label></div><div class="col-md-6"><label>الحد الأقصى للمساحات الإضافية في الدورة<input class="form-control my-2" type="number" name="max_slots" min="1" max="10000" value="{{ $extra['max_slots'] }}" required></label></div></div><button class="btn btn-primary align-self-start">حفظ سعر المساحة وحدّها</button></form>
 </div>
+<script>
+(function () {
+    // Only one calculation method applies: show the field that matches the chosen method.
+    var mode = document.getElementById('penalty-mode');
+    if (!mode) return;
+    var sync = function () {
+        var fixed = mode.value === 'fixed';
+        var f = document.getElementById('penalty-fixed'), p = document.getElementById('penalty-percentage');
+        f.closest('.col-md-4').hidden = !fixed; p.closest('.col-md-4').hidden = fixed;
+    };
+    mode.addEventListener('change', sync); sync();
+})();
+</script>
 @endsection

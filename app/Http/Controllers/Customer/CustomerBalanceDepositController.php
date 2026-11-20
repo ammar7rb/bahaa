@@ -60,8 +60,11 @@ class CustomerBalanceDepositController extends Controller
             throw \Illuminate\Validation\ValidationException::withMessages(['amount' => translate('invalid_deposit_amount')]);
         }
         $request->validate(['payment_reference' => [Rule::unique('customer_balance_deposits')->where('offline_payment_method_id', $method->id)]]);
+        app(\App\Services\PaymentProofFingerprintService::class)->stage($request, $request->file('payment_proof'));
         $path = 'customer-balance-deposits/' . \Illuminate\Support\Str::uuid() . '.enc';
-        Storage::disk('local')->put($path, \Illuminate\Support\Facades\Crypt::encryptString(file_get_contents($request->file('payment_proof')->getRealPath())));
+        if (!Storage::disk('local')->put($path, \Illuminate\Support\Facades\Crypt::encryptString(file_get_contents($request->file('payment_proof')->getRealPath())))) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['payment_proof' => 'تعذر حفظ إثبات الدفع. حاول مرة أخرى.']);
+        }
         try {
             \Illuminate\Support\Facades\DB::transaction(function () use ($customerId, $data, $amount, $currency, $method, $information, $path, $requestKey): void {
             $deposit = CustomerBalanceDeposit::create([
@@ -78,6 +81,7 @@ class CustomerBalanceDepositController extends Controller
             if (CustomerBalanceDeposit::where('request_key', $requestKey)->exists()) return $success();
             throw $exception;
         }
+        app(\App\Services\PaymentProofFingerprintService::class)->accept($request);
         return $success();
     }
 

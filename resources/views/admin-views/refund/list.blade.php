@@ -139,7 +139,9 @@
                                 </div>
                             </td>
                             <td>
-                                @if ($refund->customer !=null)
+                                @if ($refund->order?->is_guest)
+                                    ضيف
+                                @elseif ($refund->customer !=null)
                                     <div class="d-flex flex-column gap-1">
                                         <a href="{{route('admin.customer.view', [$refund->customer->id]) }}"
                                            class="text-dark fw-bold hover-primary">

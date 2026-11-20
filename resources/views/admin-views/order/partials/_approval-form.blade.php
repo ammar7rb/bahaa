@@ -63,6 +63,9 @@
             @endforeach
         </details>
     </div>
+    @if($order->seller_is === 'seller' && $order->seller_id && app(\App\Services\VendorAdvertisingAccessService::class)->requiresSubscription((int) $order->seller_id))
+        <div class="alert alert-warning m-3 mb-0" role="alert"><strong>تنبيه: التاجر غير مشترك في أي باقة حاليًا.</strong> لو أرسلت الطلب سيظهر له مقيدًا حتى يشترك خلال 24 ساعة، أو أعد تعيين المنتج لتاجر مشترك.</div>
+    @endif
     <div class="card-footer vendor-review__footer"><span class="small text-muted"><i class="fi fi-rr-lock" aria-hidden="true"></i> مبلغ العميل محفوظ كما هو</span><button type="submit" class="btn btn-primary px-4" @disabled(!$pricing['complete'] || $order->payment_status !== 'paid' || $order->commerce_flow_status === 'under_investigation')><i class="fi fi-rr-paper-plane" aria-hidden="true"></i> اعتماد وإرسال للتاجر</button></div>
 </form>
 @endif

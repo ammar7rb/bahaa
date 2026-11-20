@@ -53,7 +53,7 @@
                 </span>
             @else
                 <span class="fs-12 font-semibold badge __badge-soft-primary rounded">
-                    {{ $order['order_status']}}
+                    {{ translate($order['order_status']) }}
                 </span>
             @endif
         </div>

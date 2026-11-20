@@ -159,6 +159,33 @@ class VendorInboxService
         self::forget((int) $seller->id);
     }
 
+    /** Marks every notification/order alert currently listed for the vendor as read. */
+    public function readAll(Seller $seller, ?array $snapshot = null): void
+    {
+        $snapshot ??= $this->snapshot($seller);
+        $unread = collect($snapshot['notifications'] ?? [])->where('unread', true);
+        if ($unread->isEmpty()) return;
+        $now = now();
+        foreach ($unread->where('kind', 'notification') as $item) {
+            NotificationSeen::updateOrCreate(['seller_id' => $seller->id, 'notification_id' => $item['id']], ['created_at' => $now]);
+        }
+        $orderIds = [];
+        foreach ($unread->where('kind', 'order_alert') as $item) {
+            $order = $this->orders($seller)->where(fn ($q) => ctype_digit((string) $item['id']) ? $q->whereKey((int) $item['id']) : $q->where('seller_restricted_access_token', (string) $item['id']))->first(['id']);
+            if (!$order) continue;
+            $orderIds[] = (int) $order->id;
+            DB::table('vendor_inbox_reads')->updateOrInsert(['seller_id' => $seller->id, 'kind' => 'order_alert', 'record_id' => $order->id], ['created_at' => $now, 'updated_at' => $now]);
+        }
+        if ($orderIds) {
+            foreach ($this->notifications($seller)->get(['id', 'description']) as $notification) {
+                if (preg_match('/#(\d+)/', (string) $notification->description, $match) && in_array((int) $match[1], $orderIds, true)) {
+                    NotificationSeen::updateOrCreate(['seller_id' => $seller->id, 'notification_id' => $notification->id], ['created_at' => $now]);
+                }
+            }
+        }
+        self::forget((int) $seller->id);
+    }
+
     public function thread(Seller $seller, int $id): array
     {
         $thread = VendorSupportThread::where('seller_id', $seller->id)->with('messages')->findOrFail($id);

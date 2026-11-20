@@ -8,7 +8,7 @@
     <div class="card"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead><tr><th>الطلب</th><th>الاسم والهاتف</th><th>المنتجات</th><th>الدفع</th><th>التاريخ</th><th>الإجراء</th></tr></thead><tbody>
     @forelse($orders as $order)
         @php($address = is_array($order->shipping_address_data) ? $order->shipping_address_data : (json_decode((string) $order->getRawOriginal('shipping_address_data'), true) ?: []))
-        <tr><td>#{{ $order->id }}</td><td>{{ $address['contact_person_name'] ?? '—' }}<div class="small" dir="ltr">{{ $address['phone'] ?? '—' }}</div></td><td>{{ $order->details->count() }}</td><td>{{ $order->payment_status }}</td><td>{{ $order->created_at?->format('Y-m-d H:i') }}</td><td>
+        <tr><td>#{{ $order->id }}</td><td>{{ $address['contact_person_name'] ?? '—' }}<div class="small" dir="ltr">{{ $address['phone'] ?? '—' }}</div></td><td>{{ $order->details->count() }}</td><td>{{ translate($order->payment_status) }}</td><td>{{ $order->created_at?->format('Y-m-d H:i') }}</td><td>
             <a class="btn btn-outline-primary btn-sm" href="{{ route('admin.orders.details', $order->id) }}">فتح الطلب</a>
             <form class="d-flex gap-1 mt-2" method="post" action="{{ route('admin.guest-orders.convert') }}">
                 @csrf

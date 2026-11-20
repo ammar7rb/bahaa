@@ -108,7 +108,7 @@ if ($order->is_guest) {
                     <div class="mt-1">
                         <span>{{ str_replace('_',' ',$order->payment_method) }}</span><br>
                         <span style="color: {{$order->payment_status=='paid'?'green':'red'}};">
-                          {{$order->payment_status}}
+                          {{ translate($order->payment_status) }}
                         </span><br>
                         <span>
                           {{ date('d-m-y H:i:s',strtotime($order['created_at'])) }}

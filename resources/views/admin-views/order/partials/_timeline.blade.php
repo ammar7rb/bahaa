@@ -16,13 +16,14 @@
         @forelse($timeline as $entry)
         <details class="border rounded mb-2">
             <summary class="p-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
-                <span><strong>{{ $entry['source'] }}</strong><span class="small text-muted ms-2">{{ translate($entry['type'] ?? '') }}</span></span>
+                <span><strong>{{ $entry['label'] ?: $entry['source'] }}</strong><span class="small text-muted ms-2">{{ $entry['source'] }}@if(!empty($entry['related'])) · سُجّل في {{ count($entry['related']) + 1 }} سجلات@endif</span></span>
                 <time class="small text-muted" dir="ltr">{{ $entry['at'] }}</time>
             </summary>
             <div class="p-3 border-top">
                 <div class="d-flex flex-wrap gap-3 mb-2">
                     <span>المنفذ: {{ ['admin'=>'الإدارة','seller'=>'التاجر','customer'=>'العميل','system'=>'النظام'][$entry['actor'] ?? 'system'] ?? $entry['actor'] }} {{ $entry['actorId'] ? '#'.$entry['actorId'] : '' }}</span>
-                    @if($entry['before'] || $entry['after'])<span>الحالة: <span class="badge bg-secondary">{{ translate($entry['before'] ?? '—') }}</span> ← <span class="badge bg-primary">{{ translate($entry['after'] ?? '—') }}</span></span>@endif
+                    @if($entry['before'] || $entry['after'])<span>الحالة: <span class="badge bg-secondary">{{ $entry['before'] ? translate($entry['before']) : '—' }}</span> ← <span class="badge bg-primary">{{ $entry['after'] ? translate($entry['after']) : '—' }}</span></span>@endif
+                    @if($entry['type'])<code class="small text-muted" dir="ltr">{{ $entry['type'] }}</code>@endif
                 </div>
                 @if($entry['note'])<p class="mb-2 text-break">{{ $entry['note'] }}</p>@endif
                 @if($entry['snapshot'])<details><summary class="text-primary">البيانات والتغييرات المالية المحفوظة</summary><pre dir="auto" class="p-3 mt-2 border rounded text-wrap text-break small">{{ json_encode($entry['snapshot'], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_INVALID_UTF8_SUBSTITUTE) }}</pre></details>@endif

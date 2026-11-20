@@ -1135,8 +1135,23 @@
                                             </div>
                                             @if($order->logisticsEvents?->isNotEmpty())
                                                 <div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>{{ translate('date') }}</th><th>{{ translate('shipping_status') }}</th><th>{{ translate('shipping_party') }}</th><th>{{ translate('tracking_number') }}</th><th>{{ translate('note') }}</th></tr></thead><tbody>
-                                                    @foreach($order->logisticsEvents as $event)
-                                                        <tr><td>{{ optional($event->created_at)->format('Y-m-d H:i') }}</td><td>{{ translate($event->shipping_status ?: '-') }}</td><td>{{ translate($event->responsible_party ?: 'not_assigned') }}</td><td>{{ $event->tracking_number ?: '-' }}</td><td>{{ $event->note ?: '-' }}</td></tr>
+                                                    <?php
+                                                        // Several internal events share one shipping state; show each state change once.
+                                                        $shippingRows = [];
+                                                        foreach ($order->logisticsEvents->sortBy('created_at') as $event) {
+                                                            $sig = ($event->shipping_status ?: '-').'|'.($event->responsible_party ?: '').'|'.($event->tracking_number ?: '');
+                                                            $last = end($shippingRows);
+                                                            if ($last && $last['sig'] === $sig) {
+                                                                if ($event->note && !in_array($event->note, $shippingRows[key($shippingRows)]['notes'], true)) $shippingRows[key($shippingRows)]['notes'][] = $event->note;
+                                                                continue;
+                                                            }
+                                                            $shippingRows[] = ['sig' => $sig, 'event' => $event, 'notes' => array_filter([$event->note])];
+                                                        }
+                                                        $shippingRows = array_reverse($shippingRows);
+                                                    ?>
+                                                    @foreach($shippingRows as $shippingRow)
+                                                        <?php $event = $shippingRow['event']; ?>
+                                                        <tr><td>{{ optional($event->created_at)->format('Y-m-d H:i') }}</td><td>{{ translate($event->shipping_status ?: '-') }}</td><td>{{ translate($event->responsible_party ?: 'not_assigned') }}</td><td>{{ $event->tracking_number ?: '-' }}</td><td>{{ $shippingRow['notes'] ? implode(' · ', $shippingRow['notes']) : '-' }}</td></tr>
                                                     @endforeach
                                                 </tbody></table></div>
                                             @endif
@@ -1530,6 +1545,17 @@
                                                 class="mt-1" alt="">
                                             {{ $order->seller->shop->address }}
                                         </div>
+                                        <?php
+                                            // Shown before releasing the order: a vendor without an active paid package cannot see its details.
+                                            $vendorSubscription = \App\Models\SellerPackageSubscription::where('seller_id', $order->seller->id)->where('payment_status', 'paid')
+                                                ->whereIn('status', ['active', 'scheduled'])->where('starts_at', '<=', now())->where('expires_at', '>', now())
+                                                ->orderByDesc('expires_at')->first();
+                                        ?>
+                                        @if($vendorSubscription)
+                                            <div class="alert alert-success py-2 px-3 mb-0 mt-1 fs-12" role="status"><strong>مشترك</strong> — {{ $vendorSubscription->package_name ?? 'باقة' }} · ينتهي {{ $vendorSubscription->expires_at?->format('Y/m/d') }}</div>
+                                        @else
+                                            <div class="alert alert-warning py-2 px-3 mb-0 mt-1 fs-12" role="alert"><strong>غير مشترك</strong> — لا توجد باقة نشطة. لو أرسلت الطلب له سيظهر له مقيدًا حتى يشترك (مهلة 24 ساعة)، ويمكنك إعادة تعيينه لتاجر آخر.</div>
+                                        @endif
                                     </div>
                                 @else
                                     <div class="text-center p-4">

@@ -1,6 +1,6 @@
 @extends('layouts.front-end.app')
 @section('title','الإشعارات')
-@push('css_or_js')<link rel="stylesheet" href="{{ asset('assets/front-end/css/customer-communication.css') }}?v=20261013">@endpush
+@push('css_or_js')<link rel="stylesheet" href="{{ asset('assets/front-end/css/customer-communication.css') }}?v=20261120">@endpush
 @section('content')
 <main class="container customer-communication-page" dir="rtl"><div class="row g-4">
     @includeFirst(['theme-views.partials._profile-aside','web-views.partials._profile-aside'])

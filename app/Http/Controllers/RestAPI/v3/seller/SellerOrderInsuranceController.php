@@ -112,6 +112,7 @@ class SellerOrderInsuranceController extends Controller
         try {
             [, $insurance] = $this->resolve($request, $id);
             if (! $insurance) return response()->json(['message' => translate('seller_order_insurance_is_disabled')], 422);
+            app(\App\Services\PaymentProofFingerprintService::class)->stage($request, $request->file('payment_proof'));
             $proof = $this->upload(dir: 'seller-order-insurance/payment-proof/', format: 'webp', image: $request->file('payment_proof'));
             $insurance = $this->service->submitOfflinePayment($insurance, [
                 'method_id' => $method->id, 'method_name' => $method->method_name,
@@ -119,6 +120,7 @@ class SellerOrderInsuranceController extends Controller
                 'payment_proof' => ['image_name' => $proof, 'storage' => config('filesystems.disks.default') ?? 'public'],
                 'submitted_at' => now()->toIso8601String(),
             ]);
+            app(\App\Services\PaymentProofFingerprintService::class)->accept($request);
             return response()->json(['message' => translate('offline_payment_submitted_and_waiting_for_admin_review'), 'seller_order_insurance' => $this->service->payload($insurance)]);
         } catch (DomainException $exception) {
             return response()->json(['message' => translate($exception->getMessage())], 422);

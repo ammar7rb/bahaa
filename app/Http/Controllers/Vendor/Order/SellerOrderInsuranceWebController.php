@@ -135,6 +135,7 @@ class SellerOrderInsuranceWebController extends Controller
                 }
             }
             [, $insurance] = $this->resolve($reference);
+            app(\App\Services\PaymentProofFingerprintService::class)->stage($request, $request->file('payment_proof'));
             $proof = $this->upload(dir: 'seller-order-insurance/payment-proof/', format: 'webp', image: $request->file('payment_proof'));
             $this->insuranceService->submitOfflinePayment($insurance, [
                 'method_id' => $method->id,
@@ -145,6 +146,7 @@ class SellerOrderInsuranceWebController extends Controller
                 'payment_proof' => ['image_name' => $proof, 'storage' => config('filesystems.disks.default') ?? 'public'],
                 'submitted_at' => now()->toIso8601String(),
             ]);
+            app(\App\Services\PaymentProofFingerprintService::class)->accept($request);
             ToastMagic::success(translate('offline_payment_submitted_and_waiting_for_admin_review'));
         } catch (DomainException $exception) {
             ToastMagic::error(translate($exception->getMessage()));

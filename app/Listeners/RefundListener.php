@@ -49,6 +49,10 @@ class RefundListener
             $this->sendOrderNotification(key: $key, type: 'seller', order: $order, data: $data);
         }
 
+        if (data_get($order, 'is_guest')) {
+            return;
+        }
+
         if ($status == 'refunded') {
             $this->sendOrderNotification(key: 'order_refunded_message', type: 'customer', order: $order, data: $data);
         } elseif ($status == 'rejected') {

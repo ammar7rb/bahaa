@@ -312,6 +312,7 @@ class CustomerPurchasePackageController extends Controller
 
         $proofFile = $request->file('payment_proof') ?: $request->file('payment_screenshot');
         if ($proofFile) {
+            app(\App\Services\PaymentProofFingerprintService::class)->stage($request, $proofFile);
             $offlinePaymentInfo['payment_proof'] = [
                 'image_name' => $this->upload(dir: 'offline-payment/activation-invoice-proof/', format: 'webp', image: $proofFile),
                 'storage' => config('filesystems.disks.default') ?? 'public',
@@ -328,6 +329,7 @@ class CustomerPurchasePackageController extends Controller
             'metadata' => $metadata,
         ]);
 
+        app(\App\Services\PaymentProofFingerprintService::class)->accept($request);
         return response()->json([
             'message' => translate('offline_payment_information_submitted_successfully'),
             'invoice' => $this->formatActivationInvoice($invoice->fresh()),

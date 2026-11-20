@@ -46,6 +46,7 @@ class VendorFundingSubmissionService
                     if (($existing->metadata['request_fingerprint'] ?? null) !== $fingerprint) throw new DomainException('مفتاح الطلب مستخدم لشحن مختلف.');
                     return $existing;
                 }
+                app(\App\Services\PaymentProofFingerprintService::class)->stage($request, $request->file('payment_proof'));
                 $proof = $this->upload(dir:'seller-balance/payment-proof/',format:'webp',image:$request->file('payment_proof'));
                 $deposit = app(SellerBalanceDepositService::class)->createOffline($seller,[
                     'amount'=>$amount,'currency_code'=>getCurrencyCode(type:'default'),'payment_method'=>'offline_payment',
@@ -60,6 +61,7 @@ class VendorFundingSubmissionService
                 return $deposit->fresh();
             });
             $retained = $proof && ($deposit->payment_proof['image_name'] ?? null) === $proof;
+            if ($retained) app(\App\Services\PaymentProofFingerprintService::class)->accept($request);
             return $deposit;
         } finally {
             if ($proof && !$retained) Storage::disk(config('filesystems.disks.default') ?? 'public')->delete('seller-balance/payment-proof/'.$proof);

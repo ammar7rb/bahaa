@@ -263,7 +263,7 @@ class SellerShippingResponseService
         if (! Schema::hasTable('notifications')) {
             return;
         }
-        Notification::query()->create([
+        AdminNotificationInbox::recordVendorAlert('admin-order:'.$order->id.':shipping:'.\Illuminate\Support\Str::uuid(), [
             'sent_by' => 'seller',
             'sent_to' => 'admin',
             'seller_id' => $order->seller_id,

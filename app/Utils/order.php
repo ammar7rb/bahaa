@@ -64,6 +64,13 @@ if (!function_exists('formatOrderPaymentInfoValue')) {
         }
 
         if (is_scalar($value)) {
+            // Payment method names stored in English (InstaPay, Vodafone Cash...) are shown in Arabic.
+            $arabicNames = ['instapay' => 'إنستا باي', 'insta pay' => 'إنستا باي', 'vodafone cash' => 'فودافون كاش',
+                'electronic wallet' => 'محفظة إلكترونية', 'wallet' => 'محفظة إلكترونية', 'bank transfer' => 'تحويل بنكي',
+                'paid' => 'مدفوع', 'unpaid' => 'غير مدفوع', 'delivered' => 'تم التسليم'];
+            if (in_array(app()->getLocale(), ['ar', 'sa'], true) && isset($arabicNames[strtolower(trim((string) $value))])) {
+                return $arabicNames[strtolower(trim((string) $value))];
+            }
             return (string) $value;
         }
 

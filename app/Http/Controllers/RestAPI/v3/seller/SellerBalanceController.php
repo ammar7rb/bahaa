@@ -122,8 +122,10 @@ class SellerBalanceController extends Controller
         try {
             $amount = (float) \App\Utils\Convert::usd($request->get('amount'));
             $this->fundingSettings->assertAmountAllowed($amount);
+            app(\App\Services\PaymentProofFingerprintService::class)->stage($request, $request->file('payment_proof'));
             $proofName = $this->upload(dir: 'seller-balance/payment-proof/', format: 'webp', image: $request->file('payment_proof'));
             $deposit = $this->depositService->createOffline($request->seller, ['amount' => $amount, 'currency_code' => getCurrencyCode(type: 'default'), 'payment_method' => 'offline_payment', 'offline_payment_method_id' => $method->id, 'offline_information' => $information, 'payment_proof' => ['image_name' => $proofName, 'storage' => config('filesystems.disks.default') ?? 'public'], 'payment_note' => $request->get('payment_note'), 'wallet_target' => $request->get('wallet_target', 'operating')]);
+            app(\App\Services\PaymentProofFingerprintService::class)->accept($request);
             return response()->json(['message' => 'تم استلام طلب الإيداع، وجارٍ التحقق من عملية الدفع.', 'deposit' => $deposit], 200);
         } catch (DomainException $exception) { return response()->json(['message' => translate($exception->getMessage())], 422); }
     }

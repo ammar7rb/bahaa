@@ -194,6 +194,8 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
         ->whereNumber('id')->middleware('module:orders')->name('orders.fulfillment.financial-review');
     Route::post('orders/fulfillment-requests/{id}/customer-refund', [\App\Http\Controllers\Admin\Order\VendorFulfillmentController::class,'prepareRefund'])
         ->whereNumber('id')->middleware('module:orders')->name('orders.fulfillment.refund');
+    Route::post('orders/fulfillment-requests/{id}/refund-now', [\App\Http\Controllers\Admin\Order\VendorFulfillmentController::class,'refundNow'])
+        ->whereNumber('id')->middleware('module:orders')->name('orders.fulfillment.refund-now');
     Route::prefix('operations/medical-devices')->name('operations.medical-devices.')->middleware('module:catalog')->controller(\App\Http\Controllers\Admin\Operations\MedicalDeviceController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('create', 'edit')->name('create');

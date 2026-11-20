@@ -2171,7 +2171,7 @@ class ProductController extends Controller
             return response()->json(['message' => 'Image not found'], 404);
         }
         $images = $this->productService->deleteImage($request, $product);
-        if (json_decode((string) $product->images, true) && $images['images'] === []) {
+        if (json_decode((string) $product->images, true) && $images['images'] === [] && blank($product->thumbnail)) {
             return response()->json(['message' => translate('you_can_not_delete_all_images')], 403);
         }
         $updateData = [

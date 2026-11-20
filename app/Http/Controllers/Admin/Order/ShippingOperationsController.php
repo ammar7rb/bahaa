@@ -11,6 +11,7 @@ use App\Services\PostPaymentRefundService;
 use App\Services\ShippingPromiseService;
 use Carbon\Carbon;
 use Devrabiul\ToastMagic\Facades\ToastMagic;
+use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -117,14 +118,18 @@ class ShippingOperationsController extends Controller
             'note' => 'required|string|max:1000',
         ]);
 
-        $service->refundStockOut(
-            $order,
-            (float) $data['purchase_amount'],
-            (float) ($data['insurance_amount'] ?? 0),
-            (int) auth('admin')->id(),
-            $data['note'],
-            isset($data['available_at']) ? Carbon::parse($data['available_at']) : null
-        );
+        try {
+            $service->refundStockOut(
+                $order,
+                (float) $data['purchase_amount'],
+                (float) ($data['insurance_amount'] ?? 0),
+                (int) auth('admin')->id(),
+                $data['note'],
+                isset($data['available_at']) ? Carbon::parse($data['available_at']) : null
+            );
+        } catch (DomainException $error) {
+            return back()->withErrors(['purchase_amount' => $error->getMessage()]);
+        }
 
         ToastMagic::success(translate('order_purchase_refund_recorded'));
         return back();

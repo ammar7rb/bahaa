@@ -144,6 +144,7 @@ class OrderEditController extends Controller
             if ($modern) {
                 $offlinePaymentInfo = app(\App\Services\CustomerTransferInformationService::class)->sender($values);
                 $request->validate(['payment_proof'=>'required|image|mimes:jpg,jpeg,png,webp|max:5120']);
+                app(\App\Services\PaymentProofFingerprintService::class)->stage($request, $request->file('payment_proof'));
                 $offlinePaymentInfo['payment_proof'] = ['image_name'=>$this->upload(dir:'offline-payment/order-proof/',format:'webp',image:$request->file('payment_proof')), 'storage'=>config('filesystems.disks.default') ?? 'public'];
                 $offlinePaymentInfo['transferred_amount'] = (string)$order->latestEditHistory->order_due_amount;
             }
@@ -162,6 +163,7 @@ class OrderEditController extends Controller
             'order_due_payment_info' => $offlinePaymentInfo,
             'order_due_payment_note' => $request['order_due_payment_note'] ?? '',
         ]);
+        app(\App\Services\PaymentProofFingerprintService::class)->accept($request);
         return response()->json(['message' => translate('Payment_Method_Updated')], 200);
     }
 

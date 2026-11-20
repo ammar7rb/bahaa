@@ -138,7 +138,62 @@ class OrderTimelineService
                     $message->sent_by_customer ? $order->customer_id : ($message->sent_by_seller ? $order->seller_id : $message->admin_id),
                     null, null, ['message_id'=>$message->id], $message->message)));
         }
-        return $events->sortByDesc('at')->values();
+        return $this->collapse($events->sortByDesc('at')->values());
+    }
+
+    /** Arabic wording per step; the same step is written to several ledgers. */
+    private const STEPS = [
+        'forwarded' => 'تحويل الطلب للتاجر', 'pending_vendor' => 'معلق من جهة التاجر', 'unlocked' => 'إتاحة التفاصيل للتاجر',
+        'accepted' => 'قبول التاجر للطلب', 'rejected' => 'رفض التاجر قبل القبول', 'preparing' => 'بدء التجهيز', 'processing' => 'قيد التجهيز',
+        'ready' => 'جاهز للشحن', 'shipping' => 'بدء الشحن', 'out_for_delivery' => 'في الطريق للتسليم', 'shipped' => 'تم الشحن',
+        'delivered' => 'تم التسليم', 'canceled' => 'إلغاء', 'cancelled' => 'إلغاء', 'failed' => 'تعذر التسليم', 'returned' => 'مرتجع',
+        'confirmed' => 'تأكيد الطلب', 'pending' => 'قيد المراجعة', 'completed' => 'اكتمال الحصة', 'individual_split' => 'فصل منتج',
+    ];
+
+    public function stepOf(?string $type): ?string
+    {
+        $type = strtolower((string) $type);
+        foreach (array_keys(self::STEPS) as $step) {
+            if ($type === $step || str_ends_with($type, '_'.$step)) return $step;
+        }
+        return null;
+    }
+
+    /**
+     * One row per real step: the same transition recorded at the same minute by the
+     * fulfillment part, the product share and the logistics log is shown once, with
+     * the other records kept inside its details. Financial audits stay separate rows.
+     */
+    private function collapse(Collection $events): Collection
+    {
+        $process = ['حصة المنتج', 'التنفيذ والشحن', 'جزء التنفيذ', 'قرار الطلب'];
+        $priority = ['جزء التنفيذ' => 0, 'قرار الطلب' => 1, 'التنفيذ والشحن' => 2, 'حصة المنتج' => 3];
+        $rows = []; $index = [];
+        foreach ($events as $event) {
+            $step = $this->stepOf($event['type'] ?? null) ?? $this->stepOf($event['after'] ?? null);
+            $event['label'] = $step ? self::STEPS[$step] : $this->label($event['type'] ?? null);
+            if (!$step || !in_array($event['source'], $process, true)) { $rows[] = $event; continue; }
+            $key = $step.'|'.substr((string) $event['at'], 0, 16);
+            if (!isset($index[$key])) { $index[$key] = count($rows); $event['related'] = []; $rows[] = $event; continue; }
+            $kept = &$rows[$index[$key]];
+            $kept['related'][] = ['source' => $event['source'], 'type' => $event['type'], 'snapshot' => $event['snapshot']];
+            if (($priority[$event['source']] ?? 9) < ($priority[$kept['source']] ?? 9)) {
+                foreach (['source', 'type', 'actor', 'actorId', 'note', 'snapshot'] as $field) {
+                    if ($event[$field] !== null && $event[$field] !== '') $kept[$field] = $event[$field];
+                }
+            }
+            $kept['before'] ??= $event['before']; $kept['after'] ??= $event['after'];
+            unset($kept);
+        }
+        return collect($rows)->values();
+    }
+
+    private function label(?string $type): string
+    {
+        if ($type === null || $type === '') return '';
+        try { $text = (string) translate($type); } catch (\Throwable) { $text = $type; }
+        // Untranslated keys come back as English words; never show those in the Arabic timeline.
+        return preg_match('/\p{Arabic}/u', $text) ? $text : (preg_match('/\p{Arabic}/u', $type) ? $type : 'حدث مسجل');
     }
 
     private function event(string $source, ?string $type, ?string $at, ?string $actor, mixed $actorId,

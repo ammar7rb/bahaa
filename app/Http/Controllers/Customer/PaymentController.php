@@ -609,6 +609,7 @@ class PaymentController extends Controller
                 if ($modern) {
                     $offlinePaymentInfo = app(\App\Services\CustomerTransferInformationService::class)->sender($request->all());
                     $request->validate(['payment_proof'=>'required|image|mimes:jpg,jpeg,png,webp|max:5120']);
+                    app(\App\Services\PaymentProofFingerprintService::class)->stage($request, $request->file('payment_proof'));
                     $offlinePaymentInfo['payment_proof']=['image_name'=>$this->upload(dir:'offline-payment/order-proof/',format:'webp',image:$request->file('payment_proof')),'storage'=>config('filesystems.disks.default') ?? 'public'];
                     $offlinePaymentInfo['transferred_amount']=(string)$orderEditHistory->order_due_amount;
                 }
@@ -628,6 +629,7 @@ class PaymentController extends Controller
                 'order_due_payment_method' => 'offline_payment',
                 'order_due_payment_info' => $offlinePaymentInfo,
             ]);
+            app(\App\Services\PaymentProofFingerprintService::class)->accept($request);
             OrderManager::sendPushNotificationAfterDuePayment(order: $order);
             Toastr::success('الدفع قيد المراجعة');
             return back();

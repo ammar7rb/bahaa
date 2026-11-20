@@ -112,26 +112,28 @@ class SellerSettlementServiceTest extends TestCase
         $this->assertSame(SellerSettlement::STATUS_REVERSED, $settlement->fresh()->status);
     }
 
-    public function test_forty_five_working_days_are_allowed_and_the_settings_are_snapshotted(): void
+    public function test_hold_is_capped_at_fifteen_working_days_and_the_settings_are_snapshotted(): void
     {
+        // Business rule (2026-11-20): the settlement hold never exceeds 15 working days.
         $this->setting('seller_settlement_hold_days', '45');
         $this->setting('seller_settlement_working_days', json_encode([0, 1, 2, 3, 4]));
         $this->setting('seller_settlement_holidays', json_encode(['2026-08-10']));
         $service = app(SellerSettlementService::class);
 
-        $this->assertSame(45, $service->holdDays());
-        $this->assertTrue($service->calculateDueAt(Carbon::parse('2026-08-07 10:00:00'))->gt(Carbon::parse('2026-10-01')));
+        $this->assertSame(15, $service->holdDays());
+        $due = $service->calculateDueAt(Carbon::parse('2026-08-07 10:00:00'));
+        $this->assertTrue($due->gt(Carbon::parse('2026-08-27')) && $due->lt(Carbon::parse('2026-09-05')));
 
         $seller = Seller::create();
         $order = Order::create(['seller_id' => $seller->id, 'seller_is' => 'seller']);
         $settlement = $service->holdDeliveredOrder($order, 75);
 
-        $this->assertSame(45, data_get($settlement->metadata, 'hold_days'));
+        $this->assertSame(15, data_get($settlement->metadata, 'hold_days'));
         $this->assertSame([0, 1, 2, 3, 4], data_get($settlement->metadata, 'working_days'));
         $this->assertSame(['2026-08-10'], data_get($settlement->metadata, 'holidays'));
 
         \App\Models\BusinessSetting::where('type', 'seller_settlement_hold_days')->update(['value' => '3']);
-        $this->assertSame(45, data_get($settlement->fresh()->metadata, 'hold_days'));
+        $this->assertSame(15, data_get($settlement->fresh()->metadata, 'hold_days'));
     }
 
     public function test_due_alerts_are_targeted_and_idempotent(): void

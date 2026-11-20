@@ -25,7 +25,7 @@ class VendorFulfillmentController extends Controller
     public function unlock(Request $request,int $id)
     {
         $data=$request->validate(['token'=>'required|string|max:20000']);
-        try {$row=app(VendorFulfillmentUnlockService::class)->unlock($this->seller($request),$id,$data['token']);return $this->success($request,$row);}
+        try {$row=app(VendorFulfillmentUnlockService::class)->unlock($this->seller($request),$id,$data['token']);return $this->success($request,$row,'unlock');}
         catch(DomainException $e){return $this->failure($request,$e);}
     }
 
@@ -35,10 +35,10 @@ class VendorFulfillmentController extends Controller
             'reason'=>'required_if:action,reject,cancel|nullable|string|max:1000',
             'penalty_revision'=>'required_if:action,cancel|nullable|integer|min:0', 'line_id'=>'required_if:action,separate|nullable|integer|min:1']);
         try {
-            if ($data['action'] === 'separate') return $this->success($request, app(VendorFulfillmentDecisionService::class)->separate($this->seller($request), $id, (int) $data['line_id']));
+            if ($data['action'] === 'separate') return $this->success($request, app(VendorFulfillmentDecisionService::class)->separate($this->seller($request), $id, (int) $data['line_id']), 'separate');
             $row=app(VendorFulfillmentDecisionService::class)->decide($this->seller($request),$id,$data['action'],$data['reason']??null,
                 expectedPenaltyRevision:$data['penalty_revision']??null, lineId:isset($data['line_id']) ? (int) $data['line_id'] : null);
-            return $this->success($request,$row);
+            return $this->success($request,$row,$data['action']);
         }catch(DomainException $e){return $this->failure($request,$e);}
     }
 
@@ -60,14 +60,29 @@ class VendorFulfillmentController extends Controller
                     'mime_type'=>$file->getMimeType(),'sha256'=>hash_file('sha256',$file->getRealPath()),'note'=>$request->input('note'),'review_status'=>'pending']);
                 return app(VendorFulfillmentDecisionService::class)->decide($seller,$id,'delivered',$request->input('note'),$proof->id);
             },3);
-            return $this->success($request,$row);
+            return $this->success($request,$row,'delivered');
         }catch(\Throwable $e){if($path)Storage::disk('local')->delete($path);if($e instanceof DomainException)return $this->failure($request,$e);throw $e;}
     }
 
-    private function success(Request $request,VendorFulfillmentRequest $row)
+    /** One clear confirmation per step; the API returns the same text for the app. */
+    private const SUCCESS = [
+        'accept' => 'تم قبول الطلب وبدأ تجهيزه تلقائيًا. جهّز المنتجات ثم اضغط «جاهز للتسليم».',
+        'reject' => 'تم رفض الجزء قبل القبول دون أي غرامة، وتم إبلاغ الإدارة.',
+        'preparing' => 'بدأ تجهيز الطلب.',
+        'ready' => 'تم تسجيل أن الطلب جاهز للتسليم للشحن.',
+        'shipping' => 'تم تسجيل بدء الشحن وإبلاغ العميل.',
+        'delivered' => 'تم تأكيد التسليم وإرفاق الإثبات. ستتم مراجعته من الإدارة.',
+        'cancel' => 'تم إلغاء الجزء بعد القبول وتسجيل الغرامة. تم إبلاغ الإدارة لرد المبلغ للعميل.',
+        'separate' => 'تم فصل المنتج؛ يمكنك الآن اتخاذ قرار مستقل له.',
+        'unlock' => 'تم تخصيص المساحة وإتاحة التفاصيل. راجعها ثم اضغط «قبول الطلب» أو ارفضه دون غرامة.',
+    ];
+
+    private function success(Request $request,VendorFulfillmentRequest $row,string $action='')
     {
-        if($request->is('api/*'))return response()->json(['fulfillment_request'=>app(VendorOrderPresentationService::class)->order(Order::findOrFail($row->order_id))])->header('Cache-Control','private, no-store');
-        return redirect()->route('vendor.orders.details',$row->order_id)->with('success','تم حفظ الإجراء. شراء الباقة أو عرض التفاصيل لا يعد قبولًا.');
+        $message=self::SUCCESS[$action]??'تم حفظ الإجراء.';
+        if($request->is('api/*'))return response()->json(['message'=>$message,'fulfillment_request'=>app(VendorOrderPresentationService::class)->order(Order::findOrFail($row->order_id))])->header('Cache-Control','private, no-store');
+        // Shown as the page's success banner (fulfillment page) right above the order.
+        return redirect()->route('vendor.orders.details',$row->order_id)->with('success',$message);
     }
 
     private function failure(Request $request,DomainException $exception)

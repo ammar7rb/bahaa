@@ -960,7 +960,9 @@ class ProductController extends BaseController
             return back();
         }
         $imageProcessing = $service->deleteImage(request: $request, product: $product);
-        if ($current !== [] && $imageProcessing['images'] === []) {
+        // Additional images are optional: the thumbnail is the product's required image,
+        // so the last additional image may be removed as long as a thumbnail exists.
+        if ($current !== [] && $imageProcessing['images'] === [] && blank($product['thumbnail'])) {
             ToastMagic::warning(translate('you_can_not_delete_all_images'));
             return back();
         }

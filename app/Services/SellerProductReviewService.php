@@ -50,6 +50,17 @@ class SellerProductReviewService
         if ($status === self::SUBMITTED && $product->getRawOriginal('seller_review_status') === self::SUSPENDED) {
             return $product;
         }
+        // Repeating the same decision (double click, back button, resubmitted form) is a no-op:
+        // it must not add duplicate history rows or notifications.
+        if ($status === $product->getRawOriginal('seller_review_status')) {
+            if ($status === self::APPROVED_PUBLISHED) {
+                $state = app(\App\Services\VendorProductWorkspaceService::class)->state($product);
+                if (!$state || (int) $state->approved_revision === (int) $state->revision) return $product;
+            } elseif (in_array($status, [self::REJECTED, self::SUSPENDED, self::DELETED], true)
+                && trim((string) $reason) === trim((string) $product->getRawOriginal('seller_review_reason'))) {
+                return $product;
+            }
+        }
         if (in_array($status, [self::SUSPENDED, self::REJECTED, self::DELETED], true) && trim((string) $reason) === '') {
             throw new DomainException('seller_product_review_reason_is_required');
         }

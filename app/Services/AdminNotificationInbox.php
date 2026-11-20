@@ -9,7 +9,15 @@ use Illuminate\Support\Facades\Schema;
 /** Read existing events directly. Rendering and polling never insert notifications. */
 class AdminNotificationInbox
 {
-    public const CATEGORIES = ['vendor_deposits', 'customer_deposits', 'medical', 'vendor_messages', 'customer_messages', 'support'];
+    public const CATEGORIES = ['orders', 'vendor_orders', 'vendor_products', 'vendor_deposits', 'customer_deposits', 'medical', 'vendor_messages', 'customer_messages', 'support'];
+
+    public static function recordVendorAlert(string $key, array $attributes): void
+    {
+        if (Schema::hasColumn('notifications', 'customer_event_key')) {
+            DB::table('notifications')->insertOrIgnore(['customer_event_key' => $key, 'image' => '',
+                'created_at' => now(), 'updated_at' => now()] + $attributes);
+        }
+    }
 
     public function items(): \Illuminate\Support\Collection
     {
@@ -28,7 +36,9 @@ class AdminNotificationInbox
                 foreach ($rows as $row) {
                     $actorId = $audience === 'vendor' ? $row->seller_id : $row->customer_id;
                     $actor = $actors->get($actorId);
-                    $items->push($this->item("deposit:$audience:$row->id", $audience.'_deposits', translate('inbox_'.$audience.'_deposits'), trim(($actor->f_name ?? '').' '.($actor->l_name ?? '')).' · '.translate($audience).' #'.$actorId, number_format($row->amount, 2).' '.($row->currency_code ?? '').' · '.translate($row->status), $row->created_at, $workspace->paymentUrl($table, $row), 'credit-card'));
+                    // Each line is one deposit record; its reference and status tell repeated submissions apart.
+                    $depositRef = AdministrativeReferenceService::format($audience === 'vendor' ? 'seller_balance_deposit' : 'customer_balance_deposit', (int) $row->id);
+                    $items->push($this->item("deposit:$audience:$row->id", $audience.'_deposits', translate('inbox_'.$audience.'_deposits').' '.$depositRef.' — '.translate('deposit_status_'.$row->status), trim(($actor->f_name ?? '').' '.($actor->l_name ?? '')).' · '.translate($audience).' #'.$actorId, number_format($row->amount, 2).' '.($row->currency_code ?? '').' · '.translate($row->status), $row->created_at, $workspace->paymentUrl($table, $row), 'credit-card'));
                 }
             }
         }
@@ -66,12 +76,100 @@ class AdminNotificationInbox
                 }
             }
         }
+        $this->pushVendorAlerts($items);
+        $this->pushOrders($items);
         $read = Schema::hasTable('admin_notification_reads') ? DB::table('admin_notification_reads')->where('admin_id', auth('admin')->id())->pluck('event_key')->flip() : collect();
         return $items->unique('key')->map(fn ($item) => $item + ['unread' => !$read->has($item['key'])])->sortByDesc('time')->values();
     }
 
+    /**
+     * Alerts that vendors' actions write for the administration (fulfillment updates,
+     * cancellations after acceptance, penalties, refunds due, product submissions and
+     * price changes). They were stored but never surfaced in the admin bell.
+     */
+    private function pushVendorAlerts(\Illuminate\Support\Collection $items): void
+    {
+        $orders = Helpers::module_permission_check('orders');
+        $catalog = Helpers::module_permission_check('catalog');
+        if ((!$orders && !$catalog) || !Schema::hasColumn('notifications', 'customer_event_key')) return;
+        $rows = DB::table('notifications')->where('sent_to', 'admin')->where('status', 1)
+            ->where(function ($query) use ($catalog, $orders) {
+                if ($catalog) {
+                    $query->orWhere('customer_event_key', 'like', 'admin-product:%')
+                        ->orWhere(fn ($legacy) => $legacy->whereNull('customer_event_key')
+                            ->where('sent_by', 'seller')->where('title', 'منتج بانتظار مراجعة الإدارة'));
+                }
+                if ($orders) {
+                    $query->orWhere('customer_event_key', 'like', 'admin-order:%')
+                        ->orWhere('customer_event_key', 'like', 'vendor-fulfillment-%');
+                }
+            })
+            ->where('created_at', '>=', now()->subDays(14))->orderByDesc('id')->limit(300)
+            ->get(['id', 'seller_id', 'title', 'description', 'created_at', 'customer_event_key']);
+        if ($rows->isEmpty()) return;
+        $sellers = DB::table('sellers')->whereIn('id', $rows->pluck('seller_id')->filter()->unique())->get(['id', 'f_name', 'l_name'])->keyBy('id');
+        foreach ($rows as $row) {
+            $key = (string) $row->customer_event_key;
+            $productId = preg_match('/^admin-product:(\d+):/', $key, $match) ? (int) $match[1] : null;
+            $orderId = preg_match('/^admin-order:(\d+):/', $key, $match) ? (int) $match[1] : null;
+            if (!$key && preg_match('/ · المنتج #(\d+) · الإصدار \d+\z/u', $row->description, $match)) {
+                $productId = (int) $match[1];
+            }
+            if (str_starts_with($key, 'vendor-fulfillment-')
+                && preg_match('/^طلب #(\d+)، جزء #\d+ — /u', $row->description, $match)) {
+                $orderId = (int) $match[1];
+            }
+            if (!$productId && !$orderId) continue;
+            $category = $productId ? 'vendor_products' : 'vendor_orders';
+            if (($category === 'vendor_products' && !$catalog) || ($category === 'vendor_orders' && !$orders)) continue;
+            $seller = $row->seller_id ? $sellers->get($row->seller_id) : null;
+            $url = $productId ? route('admin.products.view', ['addedBy' => 'vendor', 'id' => $productId])
+                : route('admin.orders.details', $orderId);
+            $detail = $seller ? trim(($seller->f_name ?? '').' '.($seller->l_name ?? '')).' · '.translate('vendor').' #'.$row->seller_id : translate('vendor');
+            $items->push($this->item('admin-notice:'.$row->id, $category, (string) $row->title, $detail, $row->description, $row->created_at, $url, $productId ? 'box' : 'shopping-cart'));
+        }
+    }
+
+    /** New orders and customer payment proofs for orders (last 14 days). */
+    private function pushOrders(\Illuminate\Support\Collection $items): void
+    {
+        if (!Helpers::module_permission_check('orders') || !Schema::hasTable('orders')) return;
+        $since = now()->subDays(14);
+        $orders = DB::table('orders')->where('created_at', '>=', $since)->orderByDesc('id')->limit(200)
+            ->get(['id', 'customer_id', 'is_guest', 'order_amount', 'payment_method', 'payment_status', 'order_status', 'created_at']);
+        $proofs = Schema::hasTable('offline_payments')
+            ? DB::table('offline_payments')->where('created_at', '>=', $since)->orderByDesc('id')->limit(200)->get(['id', 'order_id', 'created_at'])
+            : collect();
+        $proofOrders = DB::table('orders')->whereIn('id', $proofs->pluck('order_id')->unique())
+            ->get(['id', 'customer_id', 'is_guest', 'order_amount', 'payment_status'])->keyBy('id');
+        $customers = DB::table('users')->whereIn('id', $orders->concat($proofOrders)->where('is_guest', 0)
+            ->pluck('customer_id')->filter()->unique())->get(['id', 'f_name', 'l_name'])->keyBy('id');
+        $subject = function ($order) use ($customers) {
+            if ($order->is_guest) {
+                return 'ضيف';
+            }
+            $customer = $customers->get($order->customer_id);
+            $name = trim(($customer->f_name ?? '').' '.($customer->l_name ?? ''));
+            return ($name !== '' ? $name.' · ' : '').translate('customer').' #'.$order->customer_id;
+        };
+        foreach ($orders as $order) {
+            $items->push($this->item('order:new:'.$order->id, 'orders', 'طلب جديد #'.$order->id, $subject($order),
+                number_format((float) $order->order_amount, 2).' ج.م · '.translate($order->payment_method).' · '.translate($order->payment_status).' · '.translate($order->order_status),
+                $order->created_at, route('admin.orders.details', $order->id), 'shopping-cart'));
+        }
+        foreach ($proofs as $proof) {
+            $order = $proofOrders->get($proof->order_id);
+            if (!$order) continue;
+            $items->push($this->item('order:payment:'.$proof->id, 'orders', 'إثبات دفع لطلب #'.$order->id, $subject($order),
+                number_format((float) $order->order_amount, 2).' ج.م · '.($order->payment_status === 'paid' ? 'تم اعتماد الدفع' : 'بانتظار مراجعة الدفع'),
+                $proof->created_at, route('admin.orders.details', $order->id), 'credit-card'));
+        }
+    }
+
     private function item(string $key, string $category, string $title, string $detail, ?string $preview, $time, string $url, string $icon): array
     {
+        $title = (string) \App\Models\Contact::humanize($title);
+        $preview = \App\Models\Contact::humanize($preview);
         return compact('key', 'category', 'title', 'detail', 'url', 'icon') + ['badge' => translate('inbox_'.$category), 'preview' => \Illuminate\Support\Str::limit(strip_tags($preview ?? ''), 120), 'time' => $time ? \Carbon\Carbon::parse($time)->toIso8601String() : null];
     }
 

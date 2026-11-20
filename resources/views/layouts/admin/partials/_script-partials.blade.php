@@ -36,13 +36,13 @@
 <script src="{{ dynamicAsset(path: 'public/assets/new/back-end/js/script.js') }}"></script>
 <script src="{{ dynamicAsset(path: 'public/assets/new/back-end/js/script-extended.js') }}"></script>
 <script src="{{ dynamicAsset(path: 'public/assets/backend/common-script.js') }}"></script>
-<script src="{{ dynamicAsset(path: 'public/assets/back-end/js/new-order-alert.js') }}?v=20261114"></script>
+<script src="{{ dynamicAsset(path: 'public/assets/back-end/js/new-order-alert.js') }}?v={{ filemtime(public_path('assets/back-end/js/new-order-alert.js')) }}"></script>
 <script src="{{ dynamicAsset(path: 'public/assets/backend/admin/js/custom.js') }}"></script>
-<script src="{{ dynamicAsset(path: 'public/assets/new/back-end/js/custom_old.js') }}"></script>
+<script src="{{ dynamicAsset(path: 'public/assets/new/back-end/js/custom_old.js') }}?v={{ filemtime(public_path('assets/new/back-end/js/custom_old.js')) }}"></script>
 <script src="{{ dynamicAsset(path: 'public/assets/new/back-end/js/app-utils.js') }}"></script>
 
 <script src="{{ dynamicAsset(path: 'public/assets/backend/admin/js/common/custom-modal-plugin.js') }}"></script>
-<script src="{{ dynamicAsset(path: 'public/assets/backend/admin/js/auto-load-func.js') }}"></script>
+<script src="{{ dynamicAsset(path: 'public/assets/backend/admin/js/auto-load-func.js') }}?v={{ filemtime(public_path('assets/backend/admin/js/auto-load-func.js')) }}"></script>
 <script src="{{ dynamicAsset(path: 'public/assets/backend/admin/js/advance-search/keyword-highlight.js') }}"></script>
 <script src="{{ dynamicAsset(path: 'public/assets/backend/admin/js/AI/products/ai-sidebar.js') }}"></script>
 <script src="{{ dynamicAsset(path: 'public/assets/backend/admin/js/AI/image-compressor/image-compressor.js') }}"></script>

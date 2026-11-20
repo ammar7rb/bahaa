@@ -68,6 +68,8 @@
                                 @endforeach
                             </div>
                         </div>
+                    @else
+                        <p class="pr-debt-none" dir="rtl">لا توجد مديونيات مستحقة على هذا التاجر الآن، فسيُضاف الإيداع كاملًا لرصيد المدفوعات. (اختيار خصم المديونيات يظهر هنا تلقائيًا عند وجود مديونية.)</p>
                     @endif
                 @endif
                 <label for="{{ $detailId }}-note">{{ __('payments.note') }}</label><textarea id="{{ $detailId }}-note" name="review_note" maxlength="1000" class="form-control" rows="2"></textarea>

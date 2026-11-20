@@ -31,7 +31,7 @@
             <input type="hidden" name="transfer_schema" value="sender_v2">
             <label for="retry-amount-{{ $order->id }}">مبلغ الطلب</label><input id="retry-amount-{{ $order->id }}" class="form-control fs-16 mb-3" readonly value="{{ webCurrencyConverter($order->order_amount) }}">
             <label for="retry-phone-{{ $order->id }}">الرقم الذي حولت منه</label><input id="retry-phone-{{ $order->id }}" class="form-control fs-16 mb-3" name="sender_phone" type="tel" dir="ltr" required maxlength="40" value="{{ old('sender_phone') }}">
-            <label for="retry-name-{{ $order->id }}">اسم المحفظة أو الحساب الخاص بك</label><input id="retry-name-{{ $order->id }}" class="form-control fs-16 mb-3" name="sender_name" required maxlength="150" value="{{ old('sender_name') }}">
+            <label for="retry-name-{{ $order->id }}">اسم المحوّل (صاحب المحفظة أو الحساب)</label><input id="retry-name-{{ $order->id }}" class="form-control fs-16 mb-3" name="sender_name" required maxlength="150" value="{{ old('sender_name') }}">
             <label for="retry-proof-{{ $order->id }}">صورة إثبات الدفع</label><input class="form-control fs-16 mb-3" type="file" id="retry-proof-{{ $order->id }}" name="payment_proof" required accept="image/jpeg,image/png,image/webp">
             <button class="btn btn-primary" type="submit" data-loading-label="جارٍ إرسال الإثبات…">إرسال للمراجعة</button>
             <p class="small mt-2 mb-0" data-checkout-form-status role="status" aria-live="polite"></p>

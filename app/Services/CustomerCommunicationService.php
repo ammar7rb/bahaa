@@ -68,6 +68,16 @@ class CustomerCommunicationService
             && Order::whereKey($match[1])->where('customer_id', $customerId)->where('is_guest', 0)->exists()) {
             $target = ['type' => 'order', 'id' => (int) $match[1]];
             $url = route('account-order-details', ['id' => (int) $match[1]]);
+            // Several updates of one order can arrive within a minute (e.g. "preparing" then
+            // "canceled"). Label which one is the order's current status and which is history.
+            $latestId = $this->latestOrderStatusNoticeId($customerId, (int) $match[1]);
+            $status = trim((string) preg_replace('/^حالة طلبك(?: الآن)?:\s*/u', '', (string) $notice->description));
+            $description = $latestId === (int) $notice->id
+                ? 'حالة طلبك الآن: '.$status
+                : 'تحديث سابق: '.$status.' — تغيّرت حالة الطلب بعدها، راجع آخر تحديث بالأعلى.';
+            return ['id' => $notice->id, 'title' => $notice->title, 'description' => $description,
+                'created_at' => $notice->created_at?->toIso8601String(), 'target' => $target, 'url' => $url,
+                'current' => $latestId === (int) $notice->id];
         } elseif (preg_match('/^support-reply-(\d+)-/', $key, $match)
             && SupportTicket::visibleToSubject()->whereKey($match[1])->where('customer_id', $customerId)->exists()) {
             $target = ['type' => 'message', 'id' => (int) $match[1]];
@@ -75,6 +85,19 @@ class CustomerCommunicationService
         }
         return ['id' => $notice->id, 'title' => $notice->title, 'description' => $notice->description,
             'created_at' => $notice->created_at?->toIso8601String(), 'target' => $target, 'url' => $url];
+    }
+
+    /** @var array<string, int|null> */
+    private array $latestOrderNotice = [];
+
+    private function latestOrderStatusNoticeId(int $customerId, int $orderId): ?int
+    {
+        $cacheKey = $customerId.':'.$orderId;
+        if (!array_key_exists($cacheKey, $this->latestOrderNotice)) {
+            $this->latestOrderNotice[$cacheKey] = $this->notifications($customerId)->where('customer_id', $customerId)
+                ->where('customer_event_key', 'like', 'order-status-'.$orderId.'-%')->max('id');
+        }
+        return $this->latestOrderNotice[$cacheKey] !== null ? (int) $this->latestOrderNotice[$cacheKey] : null;
     }
 
     public function messageItem(SupportTicket $ticket): array
@@ -93,13 +116,32 @@ class CustomerCommunicationService
         $orderId = (int) data_get($order, 'id');
         $orderStatus = (string) data_get($order, 'order_status');
         if (data_get($order, 'is_guest') || !$customerId || !$orderId) return;
-        $labels = ['pending' => 'قيد الانتظار', 'confirmed' => 'تم التأكيد', 'processing' => 'قيد التجهيز',
+        $labels = ['pending' => 'قيد مراجعة الإدارة', 'confirmed' => 'تم تأكيد الطلب وإرساله للتاجر', 'processing' => 'تم قبول الطلب وجارٍ تجهيزه',
             'out_for_delivery' => 'في الطريق للتسليم', 'delivered' => 'تم التسليم', 'returned' => 'تم الإرجاع',
             'failed' => 'تعذر التسليم', 'canceled' => 'ملغي'];
         $status = $labels[$orderStatus] ?? $orderStatus;
         $version = hash('sha256', (string) data_get($order, 'updated_at').'|'.$orderStatus);
         $this->record($customerId, 'order-status-'.$orderId.'-'.$version,
             'تحديث الطلب #'.$orderId, 'حالة طلبك: '.$status);
+    }
+
+    /**
+     * Milestones that do not change the order status column (order received, payment
+     * accepted, order ready for shipping) still reach the customer, once each.
+     */
+    public function recordOrderStage(object|array $order, string $stage): void
+    {
+        $customerId = (int) data_get($order, 'customer_id');
+        $orderId = (int) data_get($order, 'id');
+        if (data_get($order, 'is_guest') || !$customerId || !$orderId) return;
+        $text = [
+            'placed' => 'تم استلام طلبك، وهو الآن قيد مراجعة الإدارة. سنبلغك بكل خطوة.',
+            'payment_accepted' => 'تم قبول الدفع، وجارٍ إرسال الطلب للتاجر.',
+            'ready' => 'طلبك جاهز وسيتم تسليمه للشحن قريبًا.',
+        ][$stage] ?? null;
+        if (!$text) return;
+        // Same key family as status updates so the feed labels the latest one as current.
+        $this->record($customerId, 'order-status-'.$orderId.'-stage-'.$stage, 'تحديث الطلب #'.$orderId, 'حالة طلبك: '.$text);
     }
 
     public function recordSupportReply(SupportTicketConv $reply): void

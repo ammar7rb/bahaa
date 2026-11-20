@@ -17,26 +17,7 @@
     </div>
 </div>
 
-<div class="modal" id="popup-modal">
-    <div class="modal-dialog modal-dialog-centered" role="document">
-        <div class="modal-content">
-            <div class="modal-body">
-                <div class="row">
-                    <div class="col-12">
-                        <div class="text-center">
-                            <h2 class="__color-8a8a8a">
-                                <i class="tio-shopping-cart-outlined"></i> {{translate('you_have_new order').','.translate('check_Please')}}.
-                            </h2>
-                            <hr>
-                            <button class="btn btn-warning ignore-check-order">{{ translate('Ignore_this_now') }}</button>
-                            <button class="btn btn--primary check-order">{{translate('ok').','.translate('let_me_check')}}</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
+{{-- The blocking "new order" modal was replaced by the non-blocking card in new-order-alert.js. --}}
 
 <div class="modal fade" id="NotificationModal" tabindex="-1" aria-labelledby="shiftNotificationModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">

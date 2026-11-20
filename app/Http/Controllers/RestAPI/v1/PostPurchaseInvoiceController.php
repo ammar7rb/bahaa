@@ -173,6 +173,7 @@ class PostPurchaseInvoiceController extends Controller
             return response()->json(['message' => translate('post_purchase_invoice_is_not_payable')], 422);
         }
         $metadata = $invoice->metadata ?: [];
+        app(\App\Services\PaymentProofFingerprintService::class)->stage($request, $request->file('payment_proof'));
         $metadata['offline_payment'] = [
             'method_id' => $method->id,
             'method_name' => $method->method_name,
@@ -183,6 +184,7 @@ class PostPurchaseInvoiceController extends Controller
             'external_amount_due' => $this->invoices->paymentSummary($invoice)['external_amount_due'], 'submitted_at' => now()->toDateTimeString(),
         ];
         $invoice->update(['status' => PostPurchaseInvoice::STATUS_AWAITING_REVIEW, 'metadata' => $metadata]);
+        app(\App\Services\PaymentProofFingerprintService::class)->accept($request);
 
         return response()->json(array_merge(['message' => translate('offline_payment_submitted_and_waiting_for_admin_review')], $this->mobileEnvelope($invoice->fresh())));
     }

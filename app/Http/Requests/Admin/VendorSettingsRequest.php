@@ -28,7 +28,7 @@ class VendorSettingsRequest extends FormRequest
             'seller_order_insurance_pending_days' => 'exclude_unless:seller_order_insurance_status,1|required|integer|min:1|max:90',
             'seller_order_insurance_reuse_after_days' => 'exclude_unless:seller_order_insurance_status,1|required|integer|min:1|max:365',
             'seller_order_insurance_expiry_action' => 'nullable|in:admin_review,suspend',
-            'seller_settlement_hold_days' => 'nullable|integer|min:0|max:45',
+            'seller_settlement_hold_days' => 'nullable|integer|min:0|max:15',
             'seller_settlement_working_days' => 'nullable|array|min:1',
             'seller_settlement_working_days.*' => 'integer|between:0,6',
             'seller_settlement_holidays' => 'nullable|string|max:2000',

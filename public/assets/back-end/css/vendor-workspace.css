@@ -268,3 +268,9 @@ html[data-vendor-theme="dark"] :is(.vendor-debts-head p,.vendor-debts-empty){col
 html[data-vendor-theme="dark"] .vendor-debts-table td.is-due{color:#ffadad}
 .vendor-withdraw-actions .vendor-methods-button{background:#14356f;border-color:#14356f}
 .vendor-withdraw-hint{margin:0 0 14px;padding:10px 14px;border-radius:10px;background:#fff4e5;color:#8a4a00;font-size:13px;font-weight:600}
+
+.vendor-new-pill{display:inline-flex;align-items:center;margin-inline-start:8px;padding:2px 10px;border-radius:999px;background:#e8f0fd;color:#204b91;font-size:11px;font-weight:700;vertical-align:middle}
+.vendor-notification-row.is-unread{background:#f7faff;border-inline-start:3px solid #204b91}
+
+.vendor-balance-grid{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.vendor-balance-panel.is-pending{background:linear-gradient(135deg,#fff4e0,#fff 70%);border-color:#f2d39a;text-decoration:none}

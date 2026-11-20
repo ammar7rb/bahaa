@@ -7370,7 +7370,7 @@ return array_replace([
 	"ledger_sales_total" => "إجمالي المبيعات",
 	"ledger_pending" => "قيد التعليق",
 	"ledger_available" => "المتاح",
-	"ledger_operating" => "رصيد التشغيل",
+	"ledger_operating" => "رصيد المدفوعات",
 	"ledger_pending_withdraw" => "قيد السحب",
 	"ledger_withdrawn" => "تم سحبه",
 	"activation_ticket_open" => "تذكرة التفعيل مفتوحة",

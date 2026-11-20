@@ -65,9 +65,11 @@ class RefundController extends BaseController
             ],
             whereHas: 'order',
             whereHasFilters: ['seller_is' => $request['type']],
-            relations: ['order', 'order.seller', 'order.deliveryMan', 'product', 'customer', 'orderDetails'],
+            relations: ['order', 'order.seller', 'order.deliveryMan', 'product', 'orderDetails'],
             dataLimit: getWebConfig('pagination_limit'),
         );
+        $refundRows = $refundList instanceof LengthAwarePaginator ? $refundList->getCollection() : $refundList;
+        $refundRows->filter(fn ($refund) => $refund->order && !$refund->order->is_guest)->load('customer');
         return view('admin-views.refund.list', compact('refundList', 'status', 'walletStatus', 'walletAddRefund'));
     }
 
@@ -125,6 +127,11 @@ class RefundController extends BaseController
             return response()->json(['error' => translate('The_payment_info_field_is_required')]);
         }
 
+        $order = $this->orderRepo->getFirstWhere(params: ['id' => $refund['order_id']]);
+        if ($order?->is_guest) {
+            return response()->json(['error' => 'راجع رد طلب الزائر يدويًا مع مرجع التحويل للمرسل الأصلي.'], 422);
+        }
+
         $user = $this->customerRepo->getFirstWhere(params: ['id' => $refund['customer_id']]);
 
         if (!isset($user)) {
@@ -137,7 +144,6 @@ class RefundController extends BaseController
             return response()->json(['error' => translate('customer_has_not_sufficient_loyalty_point_to_take_refund_for_this_order') . '.']);
         }
 
-        $order = $this->orderRepo->getFirstWhere(params: ['id' => $refund['order_id']]);
         if ($request['refund_status'] == 'refunded' && $refund['status'] != 'refunded') {
             if ($order['seller_is'] == 'admin') {
                 $adminWallet = $this->adminWalletRepo->getFirstWhere(params: ['admin_id' => $order['seller_id']]);

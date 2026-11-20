@@ -17,6 +17,17 @@ class VendorFulfillmentController extends Controller
         return redirect()->route('admin.refund-section.refund.details',$refund->id);
     }
 
+    public function refundNow(Request $request,int $id)
+    {
+        $data=$request->validate(['amounts'=>'required|array|min:1','amounts.*'=>'nullable|numeric|min:0|max:999999999.99',
+            'method'=>'required|in:purchase_wallet,manual','reference'=>'required_if:method,manual|nullable|string|max:191','note'=>'required|string|min:3|max:1000']);
+        try{
+            $refunds=app(\App\Services\VendorFulfillmentRefundService::class)->refundNow($id,$data['amounts'],$data['method'],$data['reference']??null,$data['note'],(int)auth('admin')->id());
+        }catch(DomainException $e){return back()->withErrors(['refund'=>$e->getMessage()]);}
+        $total=collect($refunds)->sum(fn($r)=>(float)$r->amount);
+        return back()->with('success','تم رد '.number_format($total,2).' ج.م للعميل '.($data['method']==='purchase_wallet'?'في رصيد المشتريات':'يدويًا').' وتسجيل المراجعة المالية للجزء.');
+    }
+
     public function financialReview(Request $request,int $id)
     {
         $data=$request->validate(['financial_reference'=>'required|string|max:191','note'=>'required|string|min:3|max:2000']);

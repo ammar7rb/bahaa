@@ -71,11 +71,12 @@ class RefundRequestRepository implements RefundRequestRepositoryInterface
                 foreach ($key as $value) {
                     $subQuery->orWhere('order_id', 'like', "%{$value}%")
                         ->orWhere('id', 'like', "%{$value}%")
-                        ->orWhereHas('customer', function ($q) use ($value) {
-                            $q->where('f_name', 'like', "%{$value}%")
+                        ->orWhere(function ($registered) use ($value) {
+                            $registered->whereHas('order', fn ($order) => $order->where('is_guest', false))
+                                ->whereHas('customer', fn ($customer) => $customer->where('f_name', 'like', "%{$value}%")
                                 ->orWhere('l_name', 'like', "%{$value}%")
                                 ->orWhereRaw("CONCAT(f_name, ' ', l_name) LIKE ?", ["%{$value}%"])
-                                ->orWhere('phone', 'like', "%{$value}%");
+                                ->orWhere('phone', 'like', "%{$value}%"));
                         });
                 }
             });

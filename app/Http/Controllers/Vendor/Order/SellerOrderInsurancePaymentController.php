@@ -99,11 +99,13 @@ class SellerOrderInsurancePaymentController extends Controller
             }
             $insurance = $this->insuranceService->getOrCreate($order, $seller);
             if (! $insurance) throw new DomainException('seller_order_insurance_order_not_found');
+            app(\App\Services\PaymentProofFingerprintService::class)->stage($request, $request->file('payment_proof'));
             $proof = $this->upload(dir: 'seller-order-insurance/payment-proof/', format: 'webp', image: $request->file('payment_proof'));
             $this->insuranceService->submitOfflinePayment($insurance, [
                 'method_id' => $method->id, 'method_name' => $method->method_name, 'payment_note' => $request->get('payment_note'),
                 'payment_proof' => ['image_name' => $proof, 'storage' => config('filesystems.disks.default') ?? 'public'], 'submitted_at' => now()->toDateTimeString(),
             ]);
+            app(\App\Services\PaymentProofFingerprintService::class)->accept($request);
             ToastMagic::success(translate('offline_payment_submitted_and_waiting_for_admin_review'));
         } catch (DomainException $exception) { ToastMagic::error(translate($exception->getMessage())); }
         return redirect()->route('vendor.orders.details', $id);

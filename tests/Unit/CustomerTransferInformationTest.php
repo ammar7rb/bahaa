@@ -14,6 +14,11 @@ class CustomerTransferInformationTest extends TestCase
     public function test_sender_account_name_is_required(): void {
         $this->expectException(ValidationException::class);app(CustomerTransferInformationService::class)->sender(['sender_phone'=>'01012345678','sender_name'=>' ']);
     }
+    public function test_sender_account_name_rejects_digits_among_letters(): void
+    {
+        $this->expectException(ValidationException::class);
+        app(CustomerTransferInformationService::class)->sender(['sender_phone' => '01012345678', 'sender_name' => 'محمد ١ أحمد']);
+    }
     public function test_only_recipient_number_is_copyable(): void {
         $service=app(CustomerTransferInformationService::class);
         foreach(['رقم المحفظة','عنوان الدفع','account_number','phone'] as $label) $this->assertTrue($service->recipientIsNumber(['input_name'=>$label]));

@@ -33,7 +33,7 @@ class SellerWithdrawalService
                 ['bucket' => SellerLedgerService::PENDING_WITHDRAW, 'direction' => 'credit', 'amount' => $amount],
             ], WithdrawRequest::class, $row->id);
             $this->syncLegacy($sellerId, 0, $amount);
-            $this->notify($row, 'تم استلام طلب استرداد رصيد التشغيل، وهو قيد مراجعة الإدارة.');
+            $this->notify($row, 'تم استلام طلب استرداد رصيد المدفوعات، وهو قيد مراجعة الإدارة.');
             return $row;
         }, 3);
     }

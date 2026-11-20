@@ -243,9 +243,9 @@ Route::group(['namespace' => 'Web', 'middleware' => ['maintenance_mode', 'guestC
         Route::get('account-order-details-reviews', 'getAccountOrderDetailsReviewsView')->name('account-order-details-reviews')->middleware('customer');
         Route::get('generate-invoice/{id}', 'generate_invoice')->name('generate-invoice');
         Route::get('account-wishlist', 'account_wishlist')->name('account-wishlist'); //add to card not work
-        Route::get('refund-request/{id}', 'refund_request')->name('refund-request');
-        Route::get('refund-details/{id}', 'refund_details')->name('refund-details');
-        Route::post('refund-store', 'store_refund')->name('refund-store');
+        Route::get('refund-request/{id}', 'refund_request')->whereNumber('id')->middleware('customer')->name('refund-request');
+        Route::get('refund-details/{id}', 'refund_details')->whereNumber('id')->middleware('customer')->name('refund-details');
+        Route::post('refund-store', 'store_refund')->middleware('customer')->name('refund-store');
         Route::get('account-tickets', [\App\Http\Controllers\Customer\SupportConversationController::class, 'index'])->middleware('customer')->name('account-tickets');
         Route::get('account-notifications', [\App\Http\Controllers\Customer\NotificationCenterController::class, 'index'])->middleware('customer')->name('customer.notifications.index');
         Route::get('account-order-tracking', [\App\Http\Controllers\Customer\OrderTrackingController::class, 'index'])->middleware('customer')->name('customer.tracking.index');

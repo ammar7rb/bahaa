@@ -129,7 +129,7 @@
     }
     const noDates = document.getElementById('no_production_expiry_dates');
     if (noDates) {
-        const sync = () => ['production_date','expiry_date'].forEach(id => { const input = document.getElementById(id); if (!input) return; input.disabled = noDates.checked; input.required = !noDates.checked; if(noDates.checked) input.value=''; });
+        const sync = () => ['production_date','expiry_date'].forEach(id => { const input = document.getElementById(id); if (!input) return; input.disabled = noDates.checked; input.required = false; if(noDates.checked) input.value=''; });
         noDates.addEventListener('change', sync); sync();
     }
     const stock = document.querySelector('[name="current_stock"]'), unit = document.getElementById('sale_unit_type');

@@ -1,8 +1,20 @@
-/* تنبيه "طلب جديد": بطاقة صغيرة غير حاجبة، تظهر مرة واحدة لكل زيادة في عدد الطلبات الجديدة. */
+/* تنبيه "طلب جديد": بطاقة صغيرة غير حاجبة.
+ * - تظهر فورًا عند وصول طلب جديد (زيادة العدد).
+ * - لو اتقفلت تلقائيًا من غير أي إجراء، تتكرر كل 10 دقائق طالما الطلبات لسه جديدة.
+ * - لو المستخدم عمل أي إجراء (عرض / لاحقًا / إغلاق) متظهرش تاني لنفس الطلبات.
+ * الحالة مشتركة بين كل التبويبات (localStorage) عشان البطاقة متتكررش في كل صفحة. */
 (function () {
     'use strict';
-    var KEY = 'sigma_new_order_alert_seen';
+    var KEY = 'sigma_new_order_alert_v2:' + (location.pathname.indexOf('/admin') === 0 ? 'admin' : 'vendor');
     var AUTO_HIDE_MS = 15000;
+    var REMIND_MS = 10 * 60 * 1000;
+
+    function readState() {
+        try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; }
+    }
+    function writeState(state) {
+        try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+    }
 
     function chime() {
         try {
@@ -65,11 +77,14 @@
         return el ? el.getAttribute('data-action') : null;
     }
 
-    function dismiss(card, markSeen) {
+    function dismiss(card, markSeen, count) {
         if (!card) return;
         card.classList.remove('is-in');
         setTimeout(function () { if (card.parentNode) card.parentNode.removeChild(card); }, 320);
         if (markSeen) {
+            var state = readState();
+            state.acknowledged = Math.max(parseInt(state.acknowledged, 10) || 0, count || 0);
+            writeState(state);
             var url = ordersUrl();
             if (url) { try { fetch(url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } }); } catch (e) {} }
         }
@@ -78,10 +93,17 @@
     window.sigmaNewOrderAlert = function (count) {
         count = parseInt(count, 10) || 0;
         if (count <= 0) return;
-        var seen = 0;
-        try { seen = parseInt(sessionStorage.getItem(KEY), 10) || 0; } catch (e) {}
-        if (count <= seen || document.querySelector('.sigma-noa')) return;
-        try { sessionStorage.setItem(KEY, String(count)); } catch (e) {}
+        if (document.querySelector('.sigma-noa')) return;
+        var state = readState();
+        var acknowledged = parseInt(state.acknowledged, 10) || 0;
+        var lastCount = parseInt(state.count, 10) || 0;
+        var shownAt = parseInt(state.shownAt, 10) || 0;
+        // Fewer new orders than before means some were handled; keep the acknowledgement in range.
+        if (count < acknowledged) acknowledged = count;
+        if (count <= acknowledged) { state.count = count; state.acknowledged = acknowledged; writeState(state); return; }
+        if (count <= lastCount && Date.now() - shownAt < REMIND_MS) return;
+        state.count = count; state.shownAt = Date.now(); state.acknowledged = acknowledged;
+        writeState(state);
         styles();
         var card = document.createElement('div');
         card.className = 'sigma-noa';
@@ -102,8 +124,12 @@
             var t = e.target.closest('button');
             if (!t) return;
             clearTimeout(timer);
-            if (t.getAttribute('data-act') === 'open') { var u = ordersUrl(); if (u) location.href = u; return; }
-            dismiss(card, t.getAttribute('data-act') === 'later');
+            if (t.getAttribute('data-act') === 'open') {
+                var st = readState(); st.acknowledged = count; writeState(st);
+                var u = ordersUrl(); if (u) location.href = u; return;
+            }
+            // "Later" and the close button are both an explicit action: do not remind again.
+            dismiss(card, true, count);
         });
     };
 })();

@@ -190,6 +190,35 @@ class AdminOrderGatePhaseThreeTest extends TestCase
         $this->assertDatabaseHas('order_admin_gate_decisions', ['order_id'=>$order->id,'action'=>'investigation_resolved']);
     }
 
+    public function test_existing_line_refund_blocks_whole_order_refund_scheduling_and_release(): void
+    {
+        [$service, , , , $customerFlow] = $this->service();
+        $customerFlow->shouldNotReceive('schedulePurchaseRefundForInvestigation');
+        $order = $this->order();
+        $investigation = $service->openInvestigation($order, ['risk_level' => 'high', 'reason' => 'Review'], 2);
+        Schema::create('refund_requests', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('order_id');
+            $table->string('status');
+        });
+        \DB::table('refund_requests')->insert(['order_id' => $order->id, 'status' => 'refunded']);
+        try {
+            $service->resolveInvestigation($investigation, 'cancel_and_refund', 'Test', 4);
+            $this->fail('Expected the partial refund to block the whole-order refund.');
+        } catch (\DomainException $error) {
+            $this->assertStringContainsString('يوجد رد قائم', $error->getMessage());
+        }
+        $this->assertSame(OrderRiskInvestigation::STATUS_OPEN, $investigation->fresh()->status);
+        $this->assertDatabaseCount('order_admin_purchase_refunds', 0);
+
+        \DB::table('order_admin_purchase_refunds')->insert([
+            'order_id' => $order->id, 'customer_id' => $order->customer_id, 'amount' => $order->order_amount,
+            'status' => 'scheduled', 'due_at' => now()->subDay(), 'reason' => 'Legacy scheduling',
+        ]);
+        $this->assertSame(0, $service->releaseDueUninsuredRefunds());
+        $this->assertDatabaseHas('order_admin_purchase_refunds', ['order_id' => $order->id, 'status' => 'scheduled']);
+    }
+
     public function test_phase_three_routes_migration_dashboard_and_feature_are_present(): void
     {
         $routes = file_get_contents(base_path('routes/admin/routes.php'));

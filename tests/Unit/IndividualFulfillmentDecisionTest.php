@@ -47,7 +47,8 @@ class IndividualFulfillmentDecisionTest extends TestCase
         $seller=new Seller(); $seller->id=2; $service=app(VendorFulfillmentDecisionService::class);
         $accepted=$service->decide($seller,1,'accept',lineId:1);
         $rejected=$service->decide($seller,1,'reject','غير متاح',lineId:2);
-        $this->assertSame('accepted',$accepted->status); $this->assertSame('rejected',$rejected->status);
+        // Explicit acceptance starts preparation automatically.
+        $this->assertSame('preparing',$accepted->status); $this->assertNotNull($accepted->accepted_at); $this->assertSame('rejected',$rejected->status);
         $this->assertEquals(30,$accepted->vendor_amount); $this->assertEquals(10,$rejected->vendor_amount);
         $this->assertSame(['accepted','rejected'],DB::table('order_work_items')->orderBy('id')->pluck('status')->all());
         $this->assertSame(1,DB::table('vendor_fulfillment_financial_reviews')->count());

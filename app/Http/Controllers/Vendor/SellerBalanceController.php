@@ -47,7 +47,16 @@ class SellerBalanceController extends Controller
             ->values();
         $summary = $this->ledger->summary((int) $seller->id);
 
+        // Delivered sales still inside the settlement hold: shown with their due date only
+        // (the hold period itself is an administrative setting and is not shown to vendors).
+        $pendingSettlements = \Illuminate\Support\Facades\Schema::hasTable('seller_settlements')
+            ? \App\Models\SellerSettlement::where('seller_id', $seller->id)
+                ->whereIn('status', [\App\Models\SellerSettlement::STATUS_HELD, \App\Models\SellerSettlement::STATUS_DISPUTED])
+                ->orderBy('due_at')->limit(50)->get(['id', 'order_id', 'amount', 'status', 'due_at', 'delivered_at'])
+            : collect();
         $data = [
+            'pendingSettlements' => $pendingSettlements,
+            'pendingSalesTotal' => max((float) ($summary[SellerLedgerService::PENDING] ?? 0), (float) $pendingSettlements->sum('amount')),
             'vendorDebt' => app(\App\Services\VendorDebtService::class)->presentation((int) $seller->id),
             'walletSection' => $section,
             'transactions' => app(\App\Services\VendorFinancialWorkspaceService::class)->transactions((int) $seller->id, $request->integer('transactions_page', 1), $bucket),
@@ -113,7 +122,9 @@ class SellerBalanceController extends Controller
         if ($request->get('wallet_target') === 'insurance') return back()->withErrors(['wallet_target' => translate('seller_insurance_retired')]);
         try {
             app(\App\Services\VendorFundingSubmissionService::class)->submit(auth('seller')->user(),$request);
-            return back()->with('success','تم استلام طلب الإيداع، وجارٍ التحقق من عملية الدفع.');
+            $message = 'تم إرسال طلب الإيداع بنجاح. ستراجع الإدارة التحويل، ويضاف المبلغ لرصيد المدفوعات بعد التأكيد، وسيصلك إشعار بالنتيجة.';
+            \Devrabiul\ToastMagic\Facades\ToastMagic::success($message);
+            return back()->with('success', $message);
         } catch (DomainException $e) { return back()->withErrors(['amount'=>translate($e->getMessage())])->withInput(); }
     }
 
