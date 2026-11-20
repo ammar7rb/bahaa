@@ -1,15 +1,25 @@
+@php
+    // Each header channel: [count key, label, icon, "view all" route].
+    // Orders have their own button; the notifications list leaves them out.
+    $vendorChannels = [
+        'messages' => ['messages', translate('administration_messages'), 'messages', route('vendor.messages')],
+        'orders' => ['order_notifications', 'طلبات', 'orders', route('vendor.orders.list', ['status' => 'all'])],
+        'notifications' => ['general_notifications', translate('notifications'), 'notifications', route('vendor.notifications')],
+    ];
+@endphp
 <nav class="vendor-global-links" aria-label="{{ translate('vendor_navigation') }}">
-    @foreach(['messages', 'notifications'] as $channel)
-        <div class="v2-dropdown vendor-inbox-dropdown">
-            <button class="vendor-inbox-trigger" type="button" data-v2-dropdown-toggle aria-expanded="false" aria-controls="vendor-popover-{{ $channel }}" aria-label="{{ translate($channel === 'messages' ? 'administration_messages' : 'notifications') }}">
-                @include('layouts.vendor.partials.v2._workspace-icon', ['icon'=>$channel])<span class="vendor-inbox-label">{{ translate($channel === 'messages' ? 'administration_messages' : 'notifications') }}</span><span class="vendor-count {{ $channel === 'messages' ? 'is-green' : '' }}" data-inbox-count="{{ $channel }}" {{ $vendorInboxCounts[$channel] ? '' : 'hidden' }}>{{ $vendorInboxCounts[$channel] }}</span>
+    @foreach($vendorChannels as $channel => [$countKey, $channelLabel, $channelIcon, $channelUrl])
+        @php($channelCount = (int) ($vendorInboxCounts[$countKey] ?? 0))
+        <div class="v2-dropdown vendor-inbox-dropdown is-{{ $channel }}">
+            <button class="vendor-inbox-trigger" type="button" data-v2-dropdown-toggle aria-expanded="false" aria-controls="vendor-popover-{{ $channel }}" aria-label="{{ $channelLabel }}">
+                @include('layouts.vendor.partials.v2._workspace-icon', ['icon'=>$channelIcon])<span class="vendor-inbox-label">{{ $channelLabel }}</span><span class="vendor-count {{ $channel === 'messages' ? 'is-green' : '' }}" data-inbox-count="{{ $countKey }}" {{ $channelCount ? '' : 'hidden' }}>{{ $channelCount }}</span>
             </button>
-            <div class="v2-dropdown-menu vendor-inbox-popover" id="vendor-popover-{{ $channel }}">
-                <div class="vendor-popover-heading"><strong>{{ translate($channel === 'messages' ? 'administration_messages' : 'notifications') }}</strong><span class="vendor-popover-total" data-unread-label="{{ translate('vendor_unread') }}">{{ $vendorInboxCounts[$channel] }} {{ translate('vendor_unread') }}</span></div>
+            <div class="v2-dropdown-menu vendor-inbox-popover" id="vendor-popover-{{ $channel }}" data-count-key="{{ $countKey }}">
+                <div class="vendor-popover-heading"><strong>{{ $channelLabel }}</strong><span class="vendor-popover-total" data-unread-label="{{ translate('vendor_unread') }}">{{ $channelCount }} {{ translate('vendor_unread') }}</span></div>
                 <div class="vendor-popover-list">
                 @include('layouts.vendor.partials.v2._inbox-previews')
                 </div>
-                <a class="vendor-popover-footer" href="{{ route($channel === 'messages' ? 'vendor.messages' : 'vendor.notifications') }}">{{ translate('vendor_view_all') }} @include('layouts.vendor.partials.v2._workspace-icon', ['icon'=>'arrow'])</a>
+                <a class="vendor-popover-footer" href="{{ $channelUrl }}">{{ translate('vendor_view_all') }} @include('layouts.vendor.partials.v2._workspace-icon', ['icon'=>'arrow'])</a>
             </div>
         </div>
     @endforeach

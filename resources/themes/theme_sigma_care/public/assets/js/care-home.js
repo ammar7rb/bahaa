@@ -6,7 +6,7 @@
         const prev = row.querySelector('[data-care-row-prev]');
         const next = row.querySelector('[data-care-row-next]');
         const pause = row.querySelector('[data-care-row-pause]');
-        if (!rail || !prev || !next || rail.children.length < 2) return;
+        if (!rail || !prev || !next || !rail.children.length) return;
         const track = document.createElement('div');
         track.className = 'care-product-track';
         while (rail.firstChild) track.appendChild(rail.firstChild);
@@ -29,11 +29,64 @@
                 centered = card;
             }
         };
+        const originals = Array.from(track.children);
+        let copyCount = 0;
+        const fill = () => {
+            const rounds = reduceMotion.matches || !step
+                ? 0 : Math.max(0, Math.ceil((viewportWidth + step * 2) / (step * originals.length)) - 1);
+            const needed = rounds * originals.length;
+            if (needed === copyCount) return;
+
+            const first = track.firstElementChild;
+            const start = first.careOriginal || first;
+            track.querySelectorAll('[data-care-copy]').forEach(copy => copy.remove());
+            while (track.firstElementChild !== start) track.appendChild(track.firstElementChild);
+            const ordered = Array.from(track.children);
+            for (let round = 0; round < rounds; round++) {
+                ordered.forEach(original => {
+                    const copy = original.cloneNode(true);
+                    copy.setAttribute('aria-hidden', 'true');
+                    copy.removeAttribute('id');
+                    copy.setAttribute('tabindex', '-1');
+                    copy.classList.remove('is-centered');
+                    copy.dataset.careCopy = '1';
+                    copy.careOriginal = original;
+                    copy.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+                    copy.querySelectorAll('a,button,input,select,textarea,[tabindex]').forEach(node => node.setAttribute('tabindex', '-1'));
+                    track.appendChild(copy);
+                });
+            }
+            copyCount = needed;
+        };
+        track.addEventListener('pointerdown', event => {
+            if (event.target.closest('[data-care-copy]')) event.preventDefault();
+        });
+        track.addEventListener('click', event => {
+            const copy = event.target.closest('[data-care-copy]');
+            if (!copy || !copy.careOriginal) return;
+            const control = event.target.closest('a,button');
+            if (!control) {
+                const card = event.target.closest('[data-link]');
+                if (card && !suppressClick) {
+                    event.stopPropagation();
+                    window.location.href = card.dataset.link;
+                }
+                return;
+            }
+            const href = control.getAttribute('href');
+            if (control.tagName === 'A' && href && !href.startsWith('javascript') && href !== '#') return;
+            // Capture before any handlers that initialize after the copies are mounted.
+            event.preventDefault();
+            event.stopPropagation();
+            const index = Array.from(copy.querySelectorAll('a,button')).indexOf(control);
+            copy.careOriginal.querySelectorAll('a,button')[index]?.click();
+        }, true);
         const measure = () => {
             const fraction = step ? position / step : 0;
             cardWidth = track.firstElementChild.getBoundingClientRect().width;
-            step = cardWidth + parseFloat(getComputedStyle(track).columnGap);
+            step = cardWidth ? cardWidth + (parseFloat(getComputedStyle(track).columnGap) || 0) : 0;
             viewportWidth = rail.clientWidth;
+            fill();
             position = fraction * step;
             manual = null;
             const fits = track.children.length * step - (step - cardWidth) <= viewportWidth + 2;

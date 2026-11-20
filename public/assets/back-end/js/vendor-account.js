@@ -29,7 +29,7 @@ setInterval(async function () {
             const link = badge.closest('a[aria-label]');
             if (link) link.setAttribute('aria-label', link.title + (count ? ' +' + count : ''));
         });
-        ['messages', 'notifications'].forEach(function (channel) {
+        ['messages', 'orders', 'notifications'].forEach(function (channel) {
             const popover = document.getElementById('vendor-popover-' + channel);
             if (!popover) return;
             const list = popover.querySelector('.vendor-popover-list');
@@ -37,7 +37,8 @@ setInterval(async function () {
                 list.innerHTML = counts.previews[channel];
             }
             const total = popover.querySelector('.vendor-popover-total');
-            if (total) total.textContent = Number(counts[channel] || 0) + ' ' + total.dataset.unreadLabel;
+            const countKey = popover.dataset.countKey || channel;
+            if (total) total.textContent = Number(counts[countKey] || 0) + ' ' + total.dataset.unreadLabel;
         });
     } catch (error) { /* Retain server-confirmed counts during connectivity loss. */ }
 }, 30000);

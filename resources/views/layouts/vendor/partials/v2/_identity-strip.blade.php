@@ -5,7 +5,8 @@
         <div class="vendor-identity-person">
             @include('layouts.vendor.partials.v2._avatar', ['svSeller' => $seller, 'svSize' => 'lg'])
             <div class="vendor-identity-details">
-                <div class="vendor-identity-name"><strong>{{ trim(($seller->f_name ?? '').' '.($seller->l_name ?? '')) }}</strong></div>
+                @php($svStatus = match ($seller->status) { 'approved' => ['is-active', 'نشط'], 'suspended' => ['is-suspended', 'معلق'], default => ['is-pending', 'قيد المراجعة'] })
+                <div class="vendor-identity-name"><strong>{{ trim(($seller->f_name ?? '').' '.($seller->l_name ?? '')) }}</strong><span class="vendor-status-chip {{ $svStatus[0] }}" role="status" title="{{ $seller->status === 'suspended' ? 'الحساب معلق من الإدارة' : 'حالة الحساب' }}">{{ $svStatus[1] }}</span></div>
                 <div class="vendor-reference-row">
                     <span class="small text-muted">{{ translate('vendor_account_id') }}:</span>
                     <bdi dir="ltr">{{ $svRef }}</bdi>

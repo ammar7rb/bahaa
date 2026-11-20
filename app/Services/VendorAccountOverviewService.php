@@ -34,6 +34,7 @@ class VendorAccountOverviewService
             'contract_version' => 'vendor_account_v1',
             'subscription' => [
                 'package_name' => $cycle?->package_name,
+                'package_id' => $cycle?->seller_package_id,
                 'status' => $active ? 'active' : ($cycle ? ($cycle->expires_at?->lte(now()) ? 'expired' : $cycle->status) : 'none'),
                 'expires_at' => $cycle?->expires_at?->toISOString(),
                 'active' => $active,

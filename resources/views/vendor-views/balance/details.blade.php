@@ -2,7 +2,6 @@
 @section('title',translate($walletSection === 'insurance' ? 'security_deposit_balance' : 'payments_balance'))
 @section('content')
 <div class="content container-fluid vendor-finance-page">
-@include('vendor-views.balance._debt')
 <div class="vendor-page-intro"><div><h1>{{ translate($walletSection === 'insurance' ? 'security_deposit_balance' : 'payments_balance') }}</h1><p>{{ translate($walletSection === 'insurance' ? 'order_insurance_credit_purpose_hint' : 'operating_purpose_hint') }}</p></div><a class="btn btn-outline-primary" href="{{ route('vendor.balance.index') }}">{{ translate('finance_my_wallet') }}</a></div>
 @if($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
 @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
@@ -39,5 +38,6 @@
         <div class="table-responsive"><table class="table"><thead><tr><th>{{ translate('payment_reference') }}</th><th>{{ translate('paid_amount') }}</th><th>{{ translate('invoice') }}</th><th>{{ translate('nearest_return_date') }}</th><th>{{ translate('status') }}</th></tr></thead><tbody>@forelse($securityDeposits['records'] as $item)<tr><td>{{ $item['reference'] }}</td><td>{{ webCurrencyConverter(amount:$item['amount']) }}</td><td>@if($item['invoice_url'])<a href="{{ $item['invoice_url'] }}">{{ translate('view_invoice') }} #{{ $item['invoice_number'] }}</a>@else — @endif</td><td>{{ $item['return_at'] ? \Carbon\Carbon::parse($item['return_at'])->format('Y-m-d') : '—' }}</td><td>{{ translate($item['status']) }}</td></tr>@empty<tr><td colspan="5">{{ translate('no_data_found') }}</td></tr>@endforelse</tbody></table></div>{{ $securityDeposits['records']->links() }}
     </section>
 @endif
+@include('vendor-views.balance._debt')
 </div>
 @endsection

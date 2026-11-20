@@ -238,3 +238,33 @@ html[dir="ltr"] .vendor-dashboard-metric:hover,html[dir="ltr"] .vendor-account-o
 .vendor-payment-dialog-header{flex-wrap:wrap}.vendor-payment-dialog-header h2{flex:1 1 110px;min-width:0}.vendor-payment-dialog-header button[data-payment-close]{flex:0 0 44px}.vendor-payment-dialog-header .vendor-payment-back{display:inline-flex;align-items:center;gap:6px;width:auto;height:auto;min-height:44px;max-width:100%;padding:6px 8px;border-radius:10px;background:transparent;font-size:13px;color:#1a428a}.vendor-payment-back svg{flex:0 0 20px}[dir="rtl"] .vendor-payment-back svg{transform:scaleX(-1)}
 
 .vendor-payment-header-actions{display:flex;align-items:center;gap:8px;margin-inline-start:auto;max-width:100%}.vendor-payment-header-actions .vendor-payment-back{flex:0 1 auto}.vendor-payment-header-actions [data-payment-close]{flex-shrink:0}
+/* Wallet: two balance cards (sales and payments), withdraw actions and the debts table. */
+.vendor-balance-panel.is-sales{background:linear-gradient(135deg,#e8f7ef,#fff 70%);border-color:#bfe5cf}
+.vendor-balance-panel.is-payments{background:linear-gradient(135deg,#e8f0fd,#fff 70%);border-color:#c5d6f0}
+.vendor-balance-panel .vendor-balance-action{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;margin-top:6px}
+.vendor-balance-panel .vendor-balance-action svg{width:18px;height:18px}
+.vendor-withdraw-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;flex:0 0 auto!important;min-width:0!important}
+.vendor-withdraw-actions .btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding-inline:18px;font-weight:700}
+.vendor-withdraw-actions .btn svg{width:18px;height:18px}
+.vendor-debts{border-radius:16px;border:1px solid #f1d2d2}
+.vendor-debts-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:16px}
+.vendor-debts-head h2{margin:0 0 6px}
+.vendor-debts-head p{margin:0;color:#52627a;max-width:640px}
+.vendor-debts-total{display:flex;flex-direction:column;gap:4px;padding:14px 20px;border-radius:14px;background:#eef8f2;color:#11744f;min-width:200px}
+.vendor-debts-total.has-debt{background:#fdecec;color:#b42318}
+.vendor-debts-total span{font-size:13px}
+.vendor-debts-total strong{font-size:24px;font-variant-numeric:tabular-nums}
+.vendor-debts-table thead th{background:#f7f9fc;color:#52627a;font-size:13px;font-weight:700;white-space:nowrap}
+.vendor-debts-table td{vertical-align:middle;font-variant-numeric:tabular-nums}
+.vendor-debts-table td.is-due{color:#b42318;font-weight:700}
+.vendor-debts-empty{text-align:center;color:#52627a;padding:28px!important}
+.vendor-debt-status{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700}
+.vendor-debt-status.is-open{background:#fdecec;color:#b42318}
+.vendor-debt-status.is-paid{background:#e3f6ec;color:#11744f}
+.vendor-debts-subtitle{font-size:17px;margin:24px 0 12px}
+html[data-vendor-theme="dark"] .vendor-balance-panel.is-sales,html[data-vendor-theme="dark"] .vendor-balance-panel.is-payments{background:var(--vendor-dark-surface,#102239)}
+html[data-vendor-theme="dark"] .vendor-debts-table thead th{background:transparent;color:#cbd9ee}
+html[data-vendor-theme="dark"] :is(.vendor-debts-head p,.vendor-debts-empty){color:#cbd9ee}
+html[data-vendor-theme="dark"] .vendor-debts-table td.is-due{color:#ffadad}
+.vendor-withdraw-actions .vendor-methods-button{background:#14356f;border-color:#14356f}
+.vendor-withdraw-hint{margin:0 0 14px;padding:10px 14px;border-radius:10px;background:#fff4e5;color:#8a4a00;font-size:13px;font-weight:600}

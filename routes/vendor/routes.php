@@ -103,6 +103,7 @@ Route::group(['middleware' => ['maintenance_mode', 'actch:admin_panel']], functi
                 Route::get('balance/transfer-quote', 'transferQuote')->middleware('throttle:30,1')->name('balance.transfer-quote');
                 Route::post('balance/transfer', 'transferToCash')->middleware('throttle:10,1')->name('balance.transfer');
                 Route::get('account/withdrawal-methods', 'methods')->name('account.withdrawal-methods');
+                Route::get('balance/withdrawals/{withdrawal}/proof', 'withdrawalProof')->whereNumber('withdrawal')->name('balance.withdrawal-proof');
                 Route::post('account/withdrawal-methods', 'saveMethod')->name('account.withdrawal-methods.save');
                 Route::post('account/withdrawal-methods/{method}/disable', 'disableMethod')->name('account.withdrawal-methods.disable');
                 Route::post('balance/withdraw', 'withdraw')->name('balance.withdraw');

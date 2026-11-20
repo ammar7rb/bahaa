@@ -32,3 +32,40 @@
 @media(max-width:767px){.vendor-identity-strip{padding:16px;flex-wrap:wrap}.vendor-identity-person{flex:1 1 100%}.vendor-identity-person>img{width:40px;height:40px}.vendor-identity-name strong{font-size:14px}.app-v2.vendor-shell .vendor-identity-strip .vendor-global-links{flex-wrap:wrap;margin-inline-start:auto}.app-v2.vendor-shell .vendor-identity-strip .vendor-inbox-trigger{padding:10px}.vendor-identity-strip .vendor-inbox-label{display:none}.vendor-identity-strip .vendor-inbox-popover{position:fixed;top:80px;inset-inline-end:16px}}
 .vendor-avatar-form{position:relative;flex:none}.vendor-avatar-edit{position:relative;display:block;width:52px;height:52px;margin:0;cursor:pointer}.vendor-avatar-edit>img{width:100%;height:100%;border:3px solid #fff;border-radius:50%;object-fit:cover;background:#dce7f8}.vendor-avatar-edit>span{position:absolute;inset-inline-end:-3px;bottom:-3px;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#1a428a;color:#fff}.vendor-avatar-edit svg{width:12px;height:12px}.vendor-avatar-input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}.vendor-avatar-input:focus-visible+.vendor-avatar-submit,.vendor-avatar-form:focus-within .vendor-avatar-edit{outline:3px solid #1a428a;outline-offset:3px}.vendor-avatar-submit{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}.vendor-avatar-submit:focus-visible{position:static;inline-size:auto;block-size:auto;clip-path:none}.vendor-sidebar-person{display:flex;align-items:center;gap:12px;min-width:0}.vendor-sidebar-person img{flex:none;width:44px;height:44px;object-fit:cover;border-radius:50%;border:1px solid #dce4f0;background:#edf2fb}.vendor-sidebar-person>div{min-width:0}.vendor-sidebar-person strong,.vendor-sidebar-person span{display:block;overflow-wrap:anywhere}.vendor-sidebar-person span{margin-top:3px}.vendor-since{margin-top:8px}.vendor-shell .vendor-store-identity{gap:8px}
 @media(max-width:767px){.vendor-avatar-edit{width:40px;height:40px}}
+/* Header inbox popovers: the whole popover used to scroll (65vh) while its list also scrolled (370px),
+   giving two nested scrollbars. Only the list scrolls now; heading and footer stay in place. */
+.vendor-identity-strip .v2-is-open>.vendor-inbox-popover{display:flex;flex-direction:column;overflow:hidden;max-height:min(72vh,520px)}
+.vendor-identity-strip .vendor-inbox-popover .vendor-popover-heading,.vendor-identity-strip .vendor-inbox-popover .vendor-popover-footer{flex-shrink:0}
+.vendor-identity-strip .vendor-inbox-popover .vendor-popover-list{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.vendor-identity-strip .vendor-inbox-popover .vendor-popover-footer{border-top:1px solid #e1e8f2}
+.app-v2.vendor-shell .vendor-identity-strip .vendor-inbox-dropdown:nth-child(2) .vendor-inbox-trigger{background:#e1ecfc;border-color:#b9ceee;color:#1a428a}
+.app-v2.vendor-shell .vendor-identity-strip .vendor-inbox-dropdown.is-orders .vendor-inbox-trigger{background:#fff1e6;border-color:#f6c9a4;color:#9a4a0b}
+.app-v2.vendor-shell .vendor-identity-strip .vendor-inbox-dropdown.is-notifications .vendor-inbox-trigger{background:#e0f1ee;border-color:#afd7cd;color:#155e52}
+.app-v2.vendor-shell .vendor-identity-strip .vendor-inbox-dropdown.is-orders .vendor-count{background:#e8590c}
+/* Account status chip beside the vendor name */
+.vendor-status-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;line-height:1.6;border:1px solid transparent}
+.vendor-status-chip::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.vendor-status-chip.is-active{background:#e3f6ec;border-color:#a9dcc0;color:#11744f}
+.vendor-status-chip.is-suspended{background:#fde8e8;border-color:#f3b4b4;color:#b42318}
+.vendor-status-chip.is-pending{background:#fff4e0;border-color:#f3d39b;color:#8a5300}
+html[data-vendor-theme="dark"] .vendor-status-chip.is-active{background:rgba(17,135,93,.2);color:#7fe0b5}
+html[data-vendor-theme="dark"] .vendor-status-chip.is-suspended{background:rgba(198,40,40,.22);color:#ffadad}
+html[data-vendor-theme="dark"] .vendor-status-chip.is-pending{background:rgba(130,80,0,.25);color:#ffd28a}
+/* Dashboard wallet: payments balance shown like the sales balance, with its own add-balance action. */
+.sigma-balance.is-payments{background:#edf2fb;margin-top:12px;align-items:center}
+.sigma-balance.is-payments .sigma-balance-add{margin-inline-start:auto;display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:10px;font-weight:700;font-size:13px;text-decoration:none;background:#fff}
+.sigma-balance.is-payments .sigma-balance-add svg{width:16px;height:16px}
+.sigma-wallet-actions{margin-top:12px}
+.sigma-wallet-actions>a:first-child{display:inline-flex;align-items:center;gap:6px}
+.sigma-wallet-actions>a:first-child svg{width:16px;height:16px}
+/* Package card: expired warning and renew action */
+.sigma-package-name.is-expired{background:#fff4e5;border:1px solid #f6d39b}
+.sigma-package-status.is-expired{display:inline-flex;align-items:center;gap:6px;color:#9a4a0b;background:#ffe3c2}
+.sigma-package-warning{margin:12px 0 0;padding:10px 14px;border-radius:10px;background:#fff4e5;color:#8a4a00;font-size:13px;font-weight:600}
+.sigma-package-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:auto;padding-top:16px;flex-wrap:wrap}
+.sigma-package-actions form{margin:0}
+.sigma-renew-button{min-height:42px;padding-inline:22px;border-radius:10px;font-weight:700}
+html[data-vendor-theme="dark"] .sigma-balance.is-payments{background:rgba(89,201,250,.1);color:#edf3ff}
+html[data-vendor-theme="dark"] .sigma-balance.is-payments :is(span,small){color:#cbd9ee}
+html[data-vendor-theme="dark"] .sigma-balance.is-payments .sigma-balance-add{background:#203a5b;color:#edf3ff}
+html[data-vendor-theme="dark"] .sigma-package-name.is-expired,html[data-vendor-theme="dark"] .sigma-package-warning{background:rgba(255,166,0,.12);color:#ffd28a}

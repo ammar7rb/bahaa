@@ -171,7 +171,9 @@ class SellerPackageController extends Controller
         try {
             $package = SellerPackage::findOrFail($request->integer('package_id'));
             $this->purchaseService->purchaseWithPaymentsBalance(auth('seller')->user(), $package, $request->string('request_key')->toString(), $request->filled('expected_package_price') ? (float) $request->input('expected_package_price') : null);
-            ToastMagic::success(translate('seller_package_payment_completed_from_operating_balance'));
+            $message = translate('seller_package_payment_completed_from_operating_balance');
+            if ($request->boolean('dashboard_renewal')) return back()->with('success', $message);
+            ToastMagic::success($message);
         } catch (DomainException $exception) { return back()->withErrors(['payment_method' => ($exception->getMessage() === 'seller_package_payment_is_pending_admin_review' ? 'المعاملة قيد المراجعة.' : translate($exception->getMessage()))]); }
         return back();
     }

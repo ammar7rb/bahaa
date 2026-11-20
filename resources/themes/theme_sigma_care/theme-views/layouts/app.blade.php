@@ -76,7 +76,7 @@
     </style>
 
     <meta name="color-scheme" content="light">
-    <link rel="stylesheet" href="{{ theme_asset('assets/css/sigma-care.css') }}?v=28">
+    <link rel="stylesheet" href="{{ theme_asset('assets/css/sigma-care.css') }}?v=29">
     <link rel="stylesheet" href="{{ asset('assets/front-end/css/care-basket.css') }}?v=20261017.1">
 
     {!! getSystemDynamicPartials(type: 'analytics_script') !!}
@@ -285,7 +285,7 @@
         })
     }
 </script>
-<script src="{{ theme_asset('assets/js/care-home.js') }}?v=5" defer></script>
+<script src="{{ theme_asset('assets/js/care-home.js') }}?v=6" defer></script>
 @stack('script')
 @include('web-views.users-profile.partials.profile-image-shortcut')
 <script src="{{ asset('assets/front-end/js/customer-purchasing-limit.js') }}?v=20261027.2" defer></script>

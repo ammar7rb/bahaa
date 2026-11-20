@@ -135,7 +135,7 @@ class VendorFinanceWorkspaceController extends Controller
         } catch (\DomainException | \InvalidArgumentException $exception) {
             throw ValidationException::withMessages(['amount' => translate($exception->getMessage())]);
         }
-        return $request->is('api/*') ? response()->json(['request' => $result]) : back()->with('success', translate('withdraw_request_has_been_sent'));
+        return $request->is('api/*') ? response()->json(['request' => $result]) : back()->with('success', 'تم إرسال طلب السحب. ستتم مراجعة الطلب ومعالجة السحب، ويصلك المبلغ خلال 24 ساعة إلى 3 أيام كحد أقصى.');
     }
 
     public function withdrawalProof(Request $request, int $withdrawal)

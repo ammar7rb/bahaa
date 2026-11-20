@@ -12,7 +12,7 @@ class VendorInboxController extends Controller
     {
         $vendorInbox = $service->snapshot(auth('seller')->user());
         $result = $vendorInbox['counts'];
-        foreach (['messages', 'notifications'] as $channel) {
+        foreach (['messages', 'orders', 'notifications'] as $channel) {
             $result['previews'][$channel] = view('layouts.vendor.partials.v2._inbox-previews', compact('vendorInbox', 'channel'))->render();
         }
         return response()->json($result)->header('Cache-Control', 'private, no-store');

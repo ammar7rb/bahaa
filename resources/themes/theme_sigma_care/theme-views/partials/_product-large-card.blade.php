@@ -20,7 +20,7 @@
             <a href="javascript:"
                data-action="{{route('store-wishlist')}}"
                data-product-id="{{$product['id']}}"
-               id="wishlist-{{$product['id']}}"
+               id="{{ $wishlistId ?? 'wishlist-'.$product['id'] }}"
                class="btn-wishlist stopPropagation add-to-wishlist wishlist-{{$product['id']}} {{ isProductInWishList($product->id) ?'wishlist_icon_active':'' }}"
                title="{{ translate('add_to_wishlist') }}" aria-label="{{ translate('add_to_wishlist') }}">
                 <i class="bi bi-heart" aria-hidden="true"></i>

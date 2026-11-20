@@ -147,6 +147,10 @@ class DashboardController extends BaseController
         $activeVisits = array_sum(array_column($viewTotals, 'actual'));
         $activeViewAdditions = array_sum(array_column($viewTotals, 'added'));
 
+        $sellerOverview = $this->sellerDashboardOverviewService->build(auth('seller')->user());
+        $packageId = $sellerOverview['account_overview']['subscription']['package_id'];
+        $renewalPrice = $packageId ? \App\Models\SellerPackage::whereKey($packageId)->value('package_price') : null;
+
         return view('vendor-views.dashboard.index', [
             'activeAdvertisementCount' => $activeProductIds->count(),
             'activeProductVisits' => $activeVisits,
@@ -162,7 +166,8 @@ class DashboardController extends BaseController
             'dateType' => $dateType,
             'label' => $label,
             'sellerSetup' => $this->sellerDashboardSetupService->getSummary(auth('seller')->user()),
-            'sellerOverview' => $this->sellerDashboardOverviewService->build(auth('seller')->user()),
+            'sellerOverview' => $sellerOverview,
+            'renewalPrice' => $renewalPrice,
         ]);
     }
 

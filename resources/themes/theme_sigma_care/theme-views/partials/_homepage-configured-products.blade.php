@@ -3,7 +3,7 @@
         <div class="care-row-title"><h2 id="care-row-{{ $sectionKey }}">{{ $configuredTitle }}</h2><p>{{ $configuredDescription }}</p></div>
         <div class="care-row-controls">
             <a class="care-row-all" href="{{ $configuredRoute }}">{{ translate('view_all') }} <i class="bi bi-arrow-{{ session('direction') === 'rtl' ? 'left' : 'right' }}" aria-hidden="true"></i></a>
-            @if(count($configuredProducts) > 1)
+            @if(count($configuredProducts))
                 <div class="care-row-arrows">
                     <button type="button" data-care-row-pause aria-pressed="false" data-pause-label="{{ getLanguageCode(country_code:getDefaultLanguage()) === 'ar' ? 'إيقاف الحركة التلقائية' : 'Pause automatic scrolling' }}" data-play-label="{{ getLanguageCode(country_code:getDefaultLanguage()) === 'ar' ? 'تشغيل الحركة التلقائية' : 'Resume automatic scrolling' }}" aria-label="{{ getLanguageCode(country_code:getDefaultLanguage()) === 'ar' ? 'إيقاف الحركة التلقائية' : 'Pause automatic scrolling' }}" aria-controls="care-products-{{ $sectionKey }}"><i class="bi bi-pause" aria-hidden="true"></i></button>
                     <button type="button" data-care-row-prev aria-label="{{ getLanguageCode(country_code:getDefaultLanguage()) === 'ar' ? 'المنتجات السابقة' : 'Previous products' }}" aria-controls="care-products-{{ $sectionKey }}"><i class="bi bi-chevron-{{ session('direction') === 'rtl' ? 'right' : 'left' }}" aria-hidden="true"></i></button>
@@ -15,7 +15,7 @@
     @if(count($configuredProducts))
         <div class="care-product-rail" id="care-products-{{ $sectionKey }}" tabindex="0" aria-label="{{ $configuredTitle }}">
             @foreach($configuredProducts as $product)
-                @if($product)<div class="care-home-product">@include('theme-views.partials._product-large-card',compact('product'))</div>@endif
+                @if($product)<div class="care-home-product">@include('theme-views.partials._product-large-card', ['product' => $product, 'wishlistId' => 'wishlist-'.$sectionKey.'-'.$loop->index])</div>@endif
             @endforeach
         </div>
     @else

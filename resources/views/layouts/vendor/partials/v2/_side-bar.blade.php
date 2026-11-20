@@ -8,7 +8,6 @@
         ['products','products','vendor.products.list',['type'=>'all'],request()->routeIs('vendor.products.*') && !request()->routeIs('vendor.products.add')],
         ['orders','orders','vendor.orders.list',['status'=>'all'],request()->routeIs('vendor.orders.*')],
         ['marketing','vendor_subscriptions','vendor.packages.index',[],request()->routeIs('vendor.packages.*')],
-        ['settings','sigma_account_settings','vendor.account',[],false],
         ['invoices','vendor_invoices','vendor.invoices',[],request()->routeIs('vendor.invoices')],
     ];
 @endphp
