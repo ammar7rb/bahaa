@@ -125,6 +125,122 @@ class OrderItemReassignmentFinancialTest extends TestCase
         $this->assertSame(0, DB::table('order_reassignment_transfers')->count());
     }
 
+    public function test_existing_refund_ledger_blocks_reassignment_without_moving_money(): void
+    {
+        $this->table('order_refund_ledgers', ['order_id', 'status']);
+        DB::table('order_refund_ledgers')->insert(['order_id'=>1, 'status'=>'held']);
+        try {
+            app(OrderItemReassignmentService::class)->transfer(1, 3, 7, 'Alternative vendor', true);
+            $this->fail('Expected the held refund to block transfer.');
+        } catch (\DomainException $error) {
+            $this->assertStringContainsString('مسار استرداد آخر', $error->getMessage());
+        }
+        $this->assertSame(0, DB::table('order_reassignment_transfers')->count());
+        $this->assertEquals(160, Order::findOrFail(1)->paid_amount);
+    }
+
+    public function test_pre_release_choice_records_only_the_selected_vendor(): void
+    {
+        $service = Mockery::mock(OrderItemReassignmentService::class)->makePartial();
+        $target = (new \App\Models\Product)->forceFill(['id'=>3, 'user_id'=>20, 'request_status'=>1]);
+        $seller = (new \App\Models\Seller)->forceFill(['status'=>'approved']);
+        $seller->setRelation('shop', (new \App\Models\Shop)->forceFill(['name'=>'Alternative shop']));
+        $target->setRelation('seller', $seller);
+        $service->shouldReceive('candidates')->once()->andReturn(collect([$target]));
+        DB::table('orders')->where('id', 1)->update(['order_status'=>'pending', 'commerce_flow_status'=>'pending_admin_review']);
+        DB::table('order_work_items')->where('id', 1)->update(['status'=>'awaiting_admin']);
+        $order = $service->saveChoice(1, 3, 7, 'Alternative vendor', true);
+
+        $this->assertSame(20, $service->savedChoices($order)->first()->snapshot['target_seller_id']);
+        $this->assertEquals(10, $order->fresh()->seller_id);
+        $this->assertEquals(160, $order->fresh()->paid_amount);
+        $this->assertEquals(9, DB::table('products')->where('id', 3)->value('current_stock'));
+        $this->assertSame(0, DB::table('order_reassignment_transfers')->count());
+    }
+
+    public function test_approval_applies_the_saved_choice_and_releases_each_part_once(): void
+    {
+        $this->table('sellers', ['status']);
+        $this->table('order_risk_investigations', ['order_id', 'status']);
+        $this->table('order_insurances', ['order_id']);
+        $this->table('seller_order_insurances', ['order_id']);
+        $this->table('post_purchase_invoices', ['order_id']);
+        $this->table('order_shipping_decisions', ['order_id', 'mode', 'assignment_status']);
+        $this->table('order_admin_gate_decisions', ['order_id', 'admin_id', 'action', 'status_before', 'status_after', 'shipping_decision_id', 'note', 'snapshot']);
+        Schema::table('products', fn (Blueprint $table) => $table->integer('request_status')->default(1));
+        Schema::table('shops', fn (Blueprint $table) => $table->string('name')->default('Alternative shop'));
+        DB::table('sellers')->insert([['id' => 10, 'status' => 'approved'], ['id' => 20, 'status' => 'approved']]);
+        DB::table('orders')->where('id', 1)->update(['order_status' => 'pending',
+            'commerce_flow_status' => 'pending_admin_review', 'shipment_reference' => null]);
+        DB::table('order_work_items')->update(['status' => 'awaiting_admin']);
+        DB::table('order_vendor_pricings')->delete();
+        config(['vendor_order_eligibility.enabled' => false, 'order_commerce.features.vendor_subscription_order_gate' => false]);
+
+        $shipping = Mockery::mock(\App\Services\OrderShippingDecisionService::class);
+        $shipping->shouldReceive('assign')->twice()->andReturnUsing(function (Order $order) {
+            $order->forceFill(['shipping_assignment_status' => 'assigned'])->save();
+            return \App\Models\OrderShippingDecision::create(['order_id' => $order->id, 'mode' => 'seller_shipping', 'assignment_status' => 'assigned']);
+        });
+        $this->app->instance(\App\Services\OrderShippingDecisionService::class, $shipping);
+        $promise = Mockery::mock(\App\Services\ShippingPromiseService::class);
+        $promise->shouldReceive('updateSettlementDueDate')->twice()->andReturnUsing(fn (Order $order) => $order);
+        $this->app->instance(\App\Services\ShippingPromiseService::class, $promise);
+        $sellerResponse = Mockery::mock(\App\Services\SellerShippingResponseService::class);
+        $sellerResponse->shouldReceive('startResponseWindow')->twice();
+        $this->app->instance(\App\Services\SellerShippingResponseService::class, $sellerResponse);
+        $reassignment = app(OrderItemReassignmentService::class);
+        $order = $reassignment->saveChoice(1, 3, 7, 'Alternative vendor', true);
+        $gate = app(\App\Services\AdminOrderGateService::class);
+        $line = ['vendor_unit_price' => 35, 'shipping_customer_cost' => 10, 'shipping_vendor_cost' => 5,
+            'expected_delivery_at' => now()->addDay(), 'vendor_payment_due_at' => now()->addWeek()];
+        $data = ['review_version' => $gate->reviewVersion($order), 'shipping_seller_entitlement' => 10,
+            'shipping_settlement_due_at' => now()->addWeek(), 'items' => [
+                1 => $line + ['approved_line_procurement' => 38], 2 => $line + ['approved_line_procurement' => 31],
+            ]];
+
+        $decision = $gate->approveAndRelease($order, $data, 7);
+        $this->assertSame($decision->id, $gate->approveAndRelease($order, $data, 7)->id);
+        $target = Order::findOrFail(DB::table('order_details')->where('id', 1)->value('order_id'));
+        $this->assertEquals(20, $target->seller_id);
+        $this->assertSame('approved', $target->admin_order_review_status);
+        $this->assertSame('approved', $order->fresh()->admin_order_review_status);
+        $this->assertEquals(160, $order->fresh()->paid_amount + $target->paid_amount);
+        $this->assertEquals(38, DB::table('order_transactions')->where('order_id', $target->id)->value('seller_amount'));
+        $this->assertEquals(31, DB::table('order_transactions')->where('order_id', $order->id)->value('seller_amount'));
+        $this->assertSame(1, DB::table('order_reassignment_transfers')->count());
+        $this->assertSame(2, DB::table('order_admin_gate_decisions')->where('action', 'released_to_seller')->count());
+    }
+
+    public function test_transferred_line_restores_only_its_share_of_the_purchase_allowance_once(): void
+    {
+        $this->table('users', []);
+        $this->table('customer_monthly_subscriptions', ['package_id', 'committed_allowance']);
+        Schema::create('customer_monthly_limit_entries', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('order_id')->unique();
+            $table->unsignedBigInteger('customer_id');
+            $table->unsignedBigInteger('subscription_id');
+            $table->decimal('amount', 24, 3);
+            $table->decimal('restored_amount', 24, 3)->default(0);
+            $table->timestamps();
+        });
+        $this->table('customer_monthly_limit_restorations', ['order_id', 'reference', 'amount']);
+        DB::table('users')->insert(['id' => 1]);
+        DB::table('customer_monthly_subscriptions')->insert(['id' => 1, 'package_id' => 1, 'committed_allowance' => 140]);
+        DB::table('customer_monthly_limit_entries')->insert(['order_id' => 1, 'customer_id' => 1, 'subscription_id' => 1, 'amount' => 140]);
+
+        $target = app(OrderItemReassignmentService::class)->transfer(1, 3, 7, 'Alternative vendor', true);
+        $this->assertEquals(140, DB::table('customer_monthly_subscriptions')->value('committed_allowance'));
+        $this->assertEquals(70, DB::table('customer_monthly_limit_entries')->where('order_id', 1)->value('amount'));
+        $this->assertEquals(70, DB::table('customer_monthly_limit_entries')->where('order_id', $target->id)->value('amount'));
+        $limits = app(\App\Services\CustomerPurchaseLimitService::class);
+        $line = \App\Models\OrderDetail::findOrFail(1);
+        $this->assertSame('restored', $limits->returnRefundedOrderDetailLimit($target, $line, 'test')['message']);
+        $this->assertSame('already_restored', $limits->returnRefundedOrderDetailLimit($target, $line, 'test')['message']);
+        $this->assertEquals(70, DB::table('customer_monthly_subscriptions')->value('committed_allowance'));
+        $this->assertEquals(0, DB::table('customer_monthly_limit_entries')->where('order_id', 1)->value('restored_amount'));
+    }
+
     public function test_full_transfer_preserves_customer_payment_and_moves_only_one_seller_entitlement(): void
     {
         $replacement = app(OrderItemReassignmentService::class)->transfer(1, 3, 7, 'Alternative vendor', true);

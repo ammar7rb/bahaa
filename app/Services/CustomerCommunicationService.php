@@ -83,8 +83,14 @@ class CustomerCommunicationService
             $target = ['type' => 'message', 'id' => (int) $match[1]];
             $url = route('support-ticket.index', $match[1]);
         }
+        // The "order waits for a package" notice walks the customer through the steps.
+        $actions = ($target['type'] ?? null) === 'subscription' ? [
+            ['label' => '١. شحن رصيد المحفظة', 'url' => route('wallet').'#purchase-balance', 'style' => 'primary'],
+            ['label' => '٢. الاشتراك في باقة', 'url' => route('customer.subscription.index'), 'style' => 'outline'],
+            ['label' => 'الدعم الفني', 'url' => route('customer.messages.index'), 'style' => 'muted'],
+        ] : [];
         return ['id' => $notice->id, 'title' => $notice->title, 'description' => $notice->description,
-            'created_at' => $notice->created_at?->toIso8601String(), 'target' => $target, 'url' => $url];
+            'created_at' => $notice->created_at?->toIso8601String(), 'target' => $target, 'url' => $url, 'actions' => $actions];
     }
 
     /** @var array<string, int|null> */

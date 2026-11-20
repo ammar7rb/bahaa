@@ -46,6 +46,7 @@ class VendorInboxController extends Controller
         $seller = $request->is('api/*') ? $request->seller : auth('seller')->user();
         abort_unless($seller, 401);
         $thread = $service->supportThread($seller);
+        $service->markThreadRead($seller, (int) $thread->id);
         if ($request->is('api/*')) {
             return response()->json($service->thread($seller, $thread->id))->header('Cache-Control', 'private, no-store');
         }
@@ -57,7 +58,9 @@ class VendorInboxController extends Controller
         $seller = $request->seller ?? auth('seller')->user();
         abort_unless($seller, 401);
         $data = $service->thread($seller, $thread);
-        return $request->is('api/*') ? response()->json($data)->header('Cache-Control', 'private, no-store')
+        // Viewing the conversation (page or live poll) reads it; no per-message buttons.
+        $service->markThreadRead($seller, $thread);
+        return ($request->is('api/*') || $request->expectsJson()) ? response()->json($data)->header('Cache-Control', 'private, no-store')
             : response()->view('vendor-views.account.thread', compact('data'))->header('Cache-Control', 'private, no-store');
     }
 

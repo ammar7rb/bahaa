@@ -11,6 +11,7 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use RuntimeException;
 
@@ -428,6 +429,53 @@ class CustomerPurchaseLimitService
 
             return ['status' => 1, 'transaction' => $transaction, 'message' => 'debited'];
         });
+    }
+
+    /** The reassignment transaction owns both orders; the package's consumed total stays fixed. */
+    public function splitReassignedLine(Order $source, Order $target, OrderDetail $line, bool $lastLine): void
+    {
+        if ($source->is_guest) return;
+        $value = $this->getOrderDetailProductLimitAmount($line);
+
+        if (Schema::hasTable('customer_monthly_limit_entries')) {
+            $ledger = DB::table('customer_monthly_limit_entries');
+            $entry = (clone $ledger)->where('order_id', $source->id)->lockForUpdate()->first();
+            if ($entry) {
+                if ((int) $entry->customer_id !== (int) $source->customer_id || (float) $entry->restored_amount > 0) {
+                    throw new \DomainException('قيد حد الشراء الشهري غير قابل للتوزيع بعد الاسترداد أو تغير العميل.');
+                }
+                [$remaining, $moved] = $this->splitLimitAmount((float) $entry->amount, $value, 3, $lastLine);
+                (clone $ledger)->where('id', $entry->id)->update(['amount' => $remaining, 'updated_at' => now()]);
+                $ledger->insert(['order_id' => $target->id, 'customer_id' => $entry->customer_id,
+                    'subscription_id' => $entry->subscription_id, 'amount' => $moved,
+                    'created_at' => now(), 'updated_at' => now()]);
+            }
+        }
+
+        if (!Schema::hasTable('customer_purchase_limit_transactions')) return;
+        $entries = CustomerPurchaseLimitTransaction::where('order_id', $source->id)->lockForUpdate()->get();
+        if ($entries->isEmpty()) return;
+        $debits = $entries->where('transaction_type', 'order_purchase');
+        $debit = $debits->first();
+        if ($debits->count() !== 1 || (int) $debit->customer_id !== (int) $source->customer_id
+            || $entries->contains(fn ($entry) => (float) $entry->credit > 0)) {
+            throw new \DomainException('قيد حد الشراء الأصلي غير قابل للتوزيع بعد الاسترداد أو تغير العميل.');
+        }
+        [$remaining, $moved] = $this->splitLimitAmount((float) $debit->debit, $value, 8, $lastLine);
+        $debit->replicate()->fill(['order_id' => $target->id, 'transaction_id' => (string) Str::uuid(),
+            'debit' => $moved, 'product_amount' => $moved, 'reference' => (string) $target->id,
+            'metadata' => array_merge($debit->metadata ?? [], ['source_order_id' => $source->id])])->save();
+        $debit->update(['debit' => $remaining, 'product_amount' => $remaining]);
+    }
+
+    private function splitLimitAmount(float $total, float $value, int $precision, bool $lastLine): array
+    {
+        $total = round($total, $precision);
+        $value = round($value, $precision);
+        if ($value > $total || ($lastLine && $value !== $total)) {
+            throw new \DomainException('قيد حد الشراء لا يطابق قيمة البنود؛ راجع القيد قبل تغيير التاجر.');
+        }
+        return [round($total - $value, $precision), $value];
     }
 
     public function returnOrderLimit(Order $order, string $transactionType = 'order_cancel_return', ?string $reference = null, ?float $amount = null, array $metadata = []): array

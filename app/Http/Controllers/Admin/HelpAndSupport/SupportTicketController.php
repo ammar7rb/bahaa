@@ -70,6 +70,27 @@ class SupportTicketController extends BaseController
     }
 
     /** Polling endpoint used by the administrative support workspace. */
+    /** The administration opens a conversation with a customer (e.g. an order waiting for a package). */
+    public function start(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'customer_id' => 'required|integer|exists:users,id',
+            'subject' => 'required|string|max:100',
+            'message' => 'required|string|max:189',
+        ], ['message.max' => 'الرسالة الأولى بحد أقصى 189 حرفًا؛ يمكنك المتابعة برسائل أخرى داخل المحادثة.']);
+        $ticket = \Illuminate\Support\Facades\DB::transaction(function () use ($data) {
+            $ticket = \App\Models\SupportTicket::create(['customer_id' => (int) $data['customer_id'], 'subject' => trim($data['subject']),
+                'type' => 'admin_message', 'priority' => 'normal', 'description' => 'رسالة من إدارة سيجما: '.trim($data['subject']),
+                'status' => 'open', 'attachment' => []]);
+            // Creating the admin reply notifies the customer (SupportTicketConv::created).
+            \App\Models\SupportTicketConv::create(['support_ticket_id' => $ticket->id, 'admin_id' => (int) auth('admin')->id(),
+                'admin_message' => trim($data['message']), 'attachment' => []]);
+            return $ticket;
+        });
+        ToastMagic::success('تم فتح المحادثة وإرسال الرسالة للعميل.');
+        return redirect()->route('admin.support-ticket.singleTicket', $ticket->id);
+    }
+
     public function messages(int $id): JsonResponse
     {
         $ticket = SupportTicket::query()->with(['conversations' => fn ($query) => $query->orderBy('id')])->findOrFail($id);

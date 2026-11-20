@@ -38,68 +38,135 @@ class AdminOrderGateService
     /** A single locked transaction owns procurement, shipping, due dates and release. */
     public function approveAndRelease(Order $order, array $data, int $adminId): OrderAdminGateDecision
     {
-        return DB::transaction(function () use ($order, $data, $adminId) {
-            $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
-            // A retry (including one waiting on the row lock) must not reassign or notify twice.
-            if ($locked->admin_order_review_status === 'approved') {
-                $receipt = $locked->adminGateDecisions()->where('action', 'released_to_seller')->first();
-                if ($receipt) return $receipt;
+        return DB::transaction(fn () => $this->approveReview($order, $data, $adminId));
+    }
+
+    private function approveReview(Order $order, array $data, int $adminId, array $splitAmounts = []): OrderAdminGateDecision
+    {
+        $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
+        // A retry (including one waiting on the row lock) must not reassign or notify twice.
+        if ($locked->admin_order_review_status === 'approved') {
+            $receipt = $locked->adminGateDecisions()->where('action', 'released_to_seller')->first();
+            if ($receipt) return $receipt;
+        }
+        if ($locked->admin_order_review_status === 'reassigned') {
+            $receipt = $locked->adminGateDecisions()->where('action', 'released_after_reassignment')->first();
+            if ($receipt) return $receipt;
+        }
+        $this->assertGateReadyForAssignment($locked);
+        $this->assertOrderPaymentAccepted($locked);
+        if (!hash_equals($this->reviewVersion($locked), (string) ($data['review_version'] ?? ''))) {
+            throw new DomainException('تغيرت بيانات الطلب أثناء المراجعة. حدّث الصفحة وراجع القيم قبل الاعتماد.');
+        }
+        $entitlement = (float) $data['shipping_seller_entitlement'];
+        if ($entitlement < 0 || $entitlement > (float) $locked->shipping_cost) {
+            throw new DomainException('راجع مبلغ الشحن المخصص للتاجر.');
+        }
+        $choices = app(OrderItemReassignmentService::class)->savedChoices($locked);
+        if ($choices->isNotEmpty()) {
+            return $this->approveWithSavedChoices($locked, $data, $choices, $entitlement, $adminId);
+        }
+        $pricingSummary = app(OrderVendorPricingService::class)->summary($locked, null, true);
+        $data['vendor_order_amount'] = $this->vendorAmountForReview($data, (float) $pricingSummary['merchandise_sale'], (float) $pricingSummary['procurement_amount']);
+        app(OrderWorkItemService::class)->recordAdminReview($locked, $data['items'], $entitlement, $data['vendor_order_amount'], $adminId, $splitAmounts);
+        // This review always assigns fulfillment to the vendor. The single entered
+        // vendor shipping amount is also its cost in the existing accounting fields.
+        $data['shipping_mode'] = 'seller_shipping';
+        $data['shipping_seller_cost'] = $entitlement;
+        unset($data['shipping_method_id'], $data['shipping_service_name'], $data['shipping_tracking_number']);
+        $before = $locked->only(['seller_shipping_allocation', 'platform_shipping_margin', 'shipping_settlement_due_at', 'sales_settlement_due_at']);
+        $assignment = $this->saveAssignment($locked, $data, $adminId);
+        $pricing = app(OrderVendorPricingService::class)->approve($locked->fresh(), $adminId, isset($data['vendor_order_amount']) ? (float) $data['vendor_order_amount'] : null);
+        if ($splitAmounts || (\Illuminate\Support\Facades\Schema::hasTable('order_reassignment_transfers')
+            && DB::table('order_reassignment_transfers')->where('target_order_id', $locked->id)->exists())) {
+            $transaction = \App\Models\OrderTransaction::query()->where('order_id', $locked->id)->lockForUpdate()->first();
+            if ($transaction) {
+                $transactionBefore = $transaction->only(['seller_amount', 'admin_commission', 'delivery_charge']);
+                $transaction->seller_amount = (float) $pricing->procurement_amount;
+                $transaction->admin_commission = max(0, (float) $pricing->merchandise_sale - (float) $pricing->procurement_amount);
+                $transaction->delivery_charge = $entitlement;
+                $transaction->save();
+                app(OrderFinancialAuditService::class)->record($locked->fresh(), 'reassigned_vendor_entitlement_approved',
+                    'order_transactions', $transaction->id, ['procurement_amount' => $pricing->procurement_amount,
+                        'shipping_entitlement' => $entitlement, 'financial_before'=>$transactionBefore,
+                        'financial_after'=>$transaction->only(array_keys($transactionBefore))], $adminId);
             }
-            $this->assertGateReadyForAssignment($locked);
-            $this->assertOrderPaymentAccepted($locked);
-            if (!hash_equals($this->reviewVersion($locked), (string) ($data['review_version'] ?? ''))) {
-                throw new DomainException('تغيرت بيانات الطلب أثناء المراجعة. حدّث الصفحة وراجع القيم قبل الاعتماد.');
+        }
+        $locked->refresh()->forceFill([
+            'seller_shipping_allocation' => $entitlement,
+            'platform_shipping_margin' => max(0, (float) $locked->shipping_cost - $entitlement),
+        ])->save();
+        if (!empty($data['sales_settlement_due_at'])) {
+            $locked->forceFill(['sales_settlement_due_at' => \Carbon\Carbon::parse($data['sales_settlement_due_at'])])->save();
+        }
+        app(ShippingPromiseService::class)->updateSettlementDueDate(
+            $locked, \Carbon\Carbon::parse($data['shipping_settlement_due_at']),
+            'اعتماد بيانات المراجعة وإرسال الطلب إلى التاجر', $adminId
+        );
+        app(OrderFinancialAuditService::class)->record($locked->fresh(), 'shipping_assigned', 'order_shipping_decisions', $assignment->shipping_decision_id,
+            ['financial_before'=>$before, 'financial_after'=>$locked->fresh()->only(array_keys($before))], $adminId);
+        $assignment->update(['snapshot' => array_merge($assignment->snapshot ?? [], [
+            'unified_review' => ['before' => $before, 'after' => $locked->only(array_keys($before)),
+                'pricing_approval_id' => $pricing->id],
+        ])]);
+        return $this->releaseToSeller($locked, 'اعتماد وإرسال إلى التاجر', $adminId, $data);
+    }
+
+    private function approveWithSavedChoices(Order $order, array $data, \Illuminate\Support\Collection $choices,
+        float $entitlement, int $adminId): OrderAdminGateDecision
+    {
+        $items = collect($data['items']);
+        $amounts = $items->map(function ($item) {
+            $value = $item['approved_line_procurement'] ?? null;
+            if (!is_numeric($value) || !is_finite((float) $value) || (float) $value < 0 || (float) $value > 999999999999) {
+                throw new DomainException('حدد مستحق المنتجات لكل بند والتاجر الذي سينفذه.');
             }
-            $entitlement = (float) $data['shipping_seller_entitlement'];
-            if ($entitlement < 0 || $entitlement > (float) $locked->shipping_cost) {
-                throw new DomainException('راجع مبلغ الشحن المخصص للتاجر.');
-            }
-            $pricingSummary = app(OrderVendorPricingService::class)->summary($locked, null, true);
-            $data['vendor_order_amount'] = $this->vendorAmountForReview($data, (float)$pricingSummary['merchandise_sale'], (float)$pricingSummary['procurement_amount']);
-            app(OrderWorkItemService::class)->recordAdminReview($locked, $data['items'], $entitlement,
-                (float) ($data['vendor_order_amount'] ?? app(OrderVendorPricingService::class)->summary($locked, null, true)['procurement_amount']), $adminId);
-            // This review always assigns fulfillment to the vendor. The single entered
-            // vendor shipping amount is also its cost in the existing accounting fields.
-            $data['shipping_mode'] = 'seller_shipping';
-            $data['shipping_seller_cost'] = $entitlement;
-            unset($data['shipping_method_id'], $data['shipping_service_name'], $data['shipping_tracking_number']);
-            $before = $locked->only(['seller_shipping_allocation', 'platform_shipping_margin', 'shipping_settlement_due_at', 'sales_settlement_due_at']);
-            $assignment = $this->saveAssignment($locked, $data, $adminId);
-            $pricing = app(OrderVendorPricingService::class)->approve($locked->fresh(), $adminId, isset($data['vendor_order_amount']) ? (float) $data['vendor_order_amount'] : null);
-            if (\Illuminate\Support\Facades\Schema::hasTable('order_reassignment_transfers')
-                && DB::table('order_reassignment_transfers')->where('target_order_id', $locked->id)->exists()) {
-                $transaction = \App\Models\OrderTransaction::query()->where('order_id', $locked->id)->lockForUpdate()->first();
-                if ($transaction) {
-                    $transactionBefore = $transaction->only(['seller_amount', 'admin_commission', 'delivery_charge']);
-                    $transaction->seller_amount = (float) $pricing->procurement_amount;
-                    $transaction->admin_commission = max(0, (float) $pricing->merchandise_sale - (float) $pricing->procurement_amount);
-                    $transaction->delivery_charge = $entitlement;
-                    $transaction->save();
-                    app(OrderFinancialAuditService::class)->record($locked->fresh(), 'reassigned_vendor_entitlement_approved',
-                        'order_transactions', $transaction->id, ['procurement_amount' => $pricing->procurement_amount,
-                            'shipping_entitlement' => $entitlement, 'financial_before'=>$transactionBefore,
-                            'financial_after'=>$transaction->only(array_keys($transactionBefore))], $adminId);
-                }
-            }
-            $locked->refresh()->forceFill([
-                'seller_shipping_allocation' => $entitlement,
-                'platform_shipping_margin' => max(0, (float) $locked->shipping_cost - $entitlement),
-            ])->save();
-            if (!empty($data['sales_settlement_due_at'])) {
-                $locked->forceFill(['sales_settlement_due_at' => \Carbon\Carbon::parse($data['sales_settlement_due_at'])])->save();
-            }
-            app(ShippingPromiseService::class)->updateSettlementDueDate(
-                $locked, \Carbon\Carbon::parse($data['shipping_settlement_due_at']),
-                'اعتماد بيانات المراجعة وإرسال الطلب إلى التاجر', $adminId
-            );
-            app(OrderFinancialAuditService::class)->record($locked->fresh(), 'shipping_assigned', 'order_shipping_decisions', $assignment->shipping_decision_id,
-                ['financial_before'=>$before, 'financial_after'=>$locked->fresh()->only(array_keys($before))], $adminId);
-            $assignment->update(['snapshot' => array_merge($assignment->snapshot ?? [], [
-                'unified_review' => ['before' => $before, 'after' => $locked->only(array_keys($before)),
-                    'pricing_approval_id' => $pricing->id],
-            ])]);
-            return $this->releaseToSeller($locked, 'اعتماد وإرسال إلى التاجر', $adminId, $data);
+            return (float) $value;
         });
+
+        if (\App\Models\OrderVendorPricing::where('order_id', $order->id)->exists()) {
+            throw new DomainException('تم اعتماد توزيع سابق لهذا الطلب؛ يلزم إجراء تعديل مالي مستقل قبل تغيير التاجر.');
+        }
+        $original = app(OrderVendorPricingService::class)->summary($order, null, true);
+        app(OrderWorkItemService::class)->recordAdminReview($order, $data['items'], $entitlement, (float) $original['procurement_amount'], $adminId);
+        $reassignment = app(OrderItemReassignmentService::class);
+        $targets = $choices->map(fn ($choice) => $reassignment->applySavedChoice($order, $choice, $adminId));
+        $sourceHasLines = $order->details()->exists();
+        $parts = $targets->values();
+        if ($sourceHasLines) $parts->push($order);
+
+        $decisions = $parts->map(function (Order $part) use ($data, $items, $amounts, $adminId) {
+            $part->refresh();
+            $lines = collect(app(OrderVendorPricingService::class)->summary($part, null, true)['lines'])->keyBy('line_id');
+            $partItems = $items->only($lines->keys()->all())->map(function ($item, $id) use ($lines) {
+                $item['vendor_unit_price'] = $lines[$id]['vendor_unit_price'];
+                return $item;
+            });
+            $eligibility = app(VendorFulfillmentEligibilityService::class);
+            $advertised = collect();
+            if (config('vendor_order_eligibility.enabled', false) && $eligibility->available()) {
+                DB::table('sellers')->where('id', $part->seller_id)->lockForUpdate()->first();
+                $advertised = $lines->filter(fn ($line) => $eligibility->slotFor((int) $part->seller_id, (int) $line['product_id']));
+            }
+            $partAmounts = $amounts->only($partItems->keys()->all());
+
+            return $this->approveReview($part, array_replace($data, [
+                'review_version' => $this->reviewVersion($part), 'items' => $partItems->all(),
+                'vendor_pricing_mode' => 'amount', 'vendor_order_amount' => $partAmounts->sum(),
+                'shipping_seller_entitlement' => $partItems->sum('shipping_vendor_cost'),
+                'accessible_procurement_amount' => $partAmounts->only($advertised->keys()->all())->sum(),
+                'accessible_shipping_amount' => $partItems->only($advertised->keys()->all())->sum('shipping_vendor_cost'),
+            ]), $adminId, $partAmounts->all());
+        });
+        if ($sourceHasLines) return $decisions->last();
+
+        return $order->adminGateDecisions()->create([
+            'admin_id' => $adminId, 'action' => 'released_after_reassignment',
+            'status_before' => OrderCommerceState::PENDING_ADMIN_REVIEW,
+            'status_after' => $order->commerce_flow_status, 'note' => 'اعتماد وإرسال إلى التجار المختارين',
+            'snapshot' => ['target_order_ids' => $parts->pluck('id')->all(),
+                'release_decision_ids' => $decisions->pluck('id')->all()],
+        ]);
     }
 
     public function vendorAmountFromCommission(float $sale, float $percent): float
@@ -131,6 +198,7 @@ class AdminOrderGateService
             $order->shipping_settlement_due_at, $order->expected_delivery_date,
             $order->only(['shipping_fulfillment_mode', 'shipping_method_id', 'delivery_service_name', 'third_party_delivery_tracking_id', 'seller_shipping_allocation', 'sales_settlement_due_at']),
             app(OrderVendorPricingService::class)->summary($order, null, true),
+            app(OrderItemReassignmentService::class)->savedChoices($order)->pluck('id')->all(),
         ], JSON_THROW_ON_ERROR));
     }
 
@@ -181,6 +249,9 @@ class AdminOrderGateService
             if ($locked->admin_order_review_status === 'approved') {
                 $receipt = $locked->adminGateDecisions()->where('action', 'released_to_seller')->first();
                 if ($receipt) return $receipt;
+            }
+            if (app(OrderItemReassignmentService::class)->savedChoices($locked)->isNotEmpty()) {
+                throw new DomainException('تم حفظ اختيار تاجر بديل. راجع توزيع المستحقات للتاجر المختار قبل إرسال الطلب.');
             }
             if (\Illuminate\Support\Facades\Schema::hasColumn('order_details', 'vendor_unit_price_snapshot')
                 && $locked->details()->whereNotNull('vendor_unit_price_snapshot')->exists()

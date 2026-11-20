@@ -35,6 +35,17 @@
 
     @if($page==='list' && $customer)
         <section class="ca-panel"><h2>إجراءات الحساب</h2><p>التعليق لا يوقف احتساب مدة الباقة. حذف الحساب يغلق الوصول ويحفظ الأموال والتاريخ المالي.</p><div class="ca-actions">
+        @if(\App\Utils\Helpers::module_permission_check('people') && !$customer->account_deleted_at)
+            <button type="button" class="btn btn-primary" data-ca-open="ca-start-chat"><i class="fi fi-rr-comment" aria-hidden="true"></i>مراسلة العميل</button>
+            <dialog id="ca-start-chat" class="ca-dialog" aria-labelledby="ca-start-chat-title"><form method="post" action="{{ route('admin.support-ticket.start') }}">@csrf
+                <h2 id="ca-start-chat-title">بدء محادثة مع العميل</h2><p>تصل الرسالة للعميل كإشعار وتظهر في «الدعم الفني» عنده، ويمكنه الرد مباشرة.</p>
+                <input type="hidden" name="customer_id" value="{{ $customer->id }}">
+                <label>عنوان المحادثة<input class="form-control" name="subject" maxlength="100" required value="متابعة طلبك"></label>
+                <label>الرسالة (حتى 189 حرفًا، وتكمل داخل المحادثة)<textarea class="form-control" name="message" maxlength="189" rows="3" required></textarea></label>
+                <footer><button type="button" class="btn btn-secondary" data-ca-close>رجوع</button><button class="btn btn-primary">إرسال وفتح المحادثة</button></footer>
+            </form></dialog>
+            <script>if (location.hash === '#ca-start-chat') window.addEventListener('load', function () { var d = document.getElementById('ca-start-chat'); if (d && d.showModal) d.showModal(); });</script>
+        @endif
         @foreach(['suspend'=>'تعليق الحساب','reactivate'=>'تنشيط الحساب','password'=>'تعيين كلمة مرور جديدة','close'=>'حذف الحساب وإغلاق الوصول'] as $op=>$label)
             @if(!$customer->account_deleted_at && ($op!=='suspend' || $customer->is_active) && ($op!=='reactivate' || !$customer->is_active) && $can($op==='password'?'password_reset':($op==='close'?'account_close':'account_manage')))
                 <button type="button" class="btn {{ $op==='close'?'btn-outline-danger':'btn-outline-primary' }}" data-ca-open="ca-account-{{ $op }}"><i class="fi fi-rr-{{ ['suspend'=>'pause-circle','reactivate'=>'play-circle','password'=>'key','close'=>'trash'][$op] }}" aria-hidden="true"></i>{{ $label }}</button>

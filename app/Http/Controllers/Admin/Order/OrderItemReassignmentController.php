@@ -16,7 +16,7 @@ class OrderItemReassignmentController extends Controller
     {
         $request->validate(['q' => ['nullable','string','max:100']]);
         $workItem = OrderWorkItem::query()->with(['order.customer','line','seller.shop'])->findOrFail($item);
-        abort_unless(in_array($workItem->status, ['sent_to_vendor','accepted','overdue','rejected','canceled'], true), 404);
+        abort_unless(in_array($workItem->status, ['awaiting_admin','sent_to_vendor','accepted','overdue','rejected','canceled'], true), 404);
         $candidates = $service->candidates($workItem, trim((string) $request->query('q')));
         return view('admin-views.order.center.reassign', compact('workItem', 'candidates'));
     }
@@ -29,6 +29,10 @@ class OrderItemReassignmentController extends Controller
             'identity_confirmed' => ['accepted'],
         ]);
         try {
+            if (OrderWorkItem::query()->findOrFail($item)->status === 'awaiting_admin') {
+                $order = $service->saveChoice($item, (int) $data['target_product_id'], (int) auth('admin')->id(), trim($data['reason']), true);
+                return redirect()->route('admin.orders.admin-gate.show', $order->id)->with('success', 'تم حفظ اختيار التاجر للمراجعة.');
+            }
             $replacement = $service->transfer($item, (int) $data['target_product_id'],
                 (int) auth('admin')->id(), trim($data['reason']), true);
             return redirect()->route('admin.orders.admin-gate.show', $replacement->id)

@@ -350,6 +350,40 @@ class CustomerPurchaseEligibilityService
         DB::table('orders')->where('id', $order->id)->whereNull('customer_eligible_at')->update($updates);
     }
 
+    /**
+     * A first order paid by a gateway (or the verified purchase wallet) is already settled:
+     * it is approved at once, the customer is told the order waits for a package, and the
+     * administration is alerted that the customer paid without a package. Offline transfers
+     * keep the administrative payment review.
+     *
+     * @param int[] $orderIds
+     */
+    public function afterFirstOrderPlaced(array $orderIds): void
+    {
+        if (!Schema::hasColumn('orders', 'customer_initial_payment_review_status')) return;
+        $orders = Order::whereIn('id', $orderIds)->get();
+        $settled = $orders->filter(fn (Order $order) => $order->payment_status === 'paid'
+            && !in_array($order->payment_method, ['offline_payment', 'cash_on_delivery', 'cash'], true));
+        if ($settled->isEmpty()) return;
+        DB::table('orders')->whereIn('id', $settled->pluck('id'))->where('customer_initial_payment_review_status', 'pending')
+            ->update(['customer_initial_payment_review_status' => 'approved', 'customer_initial_payment_reviewed_at' => now(),
+                'customer_initial_payment_review_note' => 'تأكيد بوابة الدفع', 'updated_at' => now()]);
+        $customerId = (int) $settled->first()->customer_id;
+        $this->reevaluateCustomer($customerId);
+        foreach ($settled as $order) $this->notifyAwaitingPackage((int) $order->id);
+        $customer = User::find($customerId);
+        if (!$customer || app(CustomerMonthlySubscriptionService::class)->status($customerId)['active']) return;
+        $name = trim(($customer->f_name ?? '').' '.($customer->l_name ?? '')) ?: ($customer->name ?? ('#'.$customerId));
+        foreach ($settled as $order) {
+            AdminNotificationInbox::recordVendorAlert('admin-order:'.$order->id.':paid-without-package', [
+                'sent_by' => 'system', 'sent_to' => 'admin', 'customer_id' => $customerId,
+                'title' => 'العميل '.$name.' دفع وليس مشتركًا في باقة',
+                'description' => 'طلب #'.$order->id.' — تم تأكيد الدفع ('.number_format((float) $order->order_amount, 2).' ج.م) من بوابة الدفع، والطلب معلق حتى يشترك العميل في باقة. أُرسلت له رسالة تلقائية بذلك.',
+                'notification_count' => 1, 'status' => 1,
+            ]);
+        }
+    }
+
     public function requestPackageForOrder(int $orderId): void
     {
         $customerId = (int) Order::findOrFail($orderId)->customer_id;
@@ -386,7 +420,7 @@ class CustomerPurchaseEligibilityService
     {
         $orderId = $this->packageNoticeOrderId($order);
         app(CustomerPaymentNotificationService::class)->notify((int) $order->customer_id, 'initial-order-'.$orderId.'-requirements',
-            'تم قبول عملية الدفع لطلبك #'.$orderId.'، لكن الطلب معلق لحين الاشتراك في باقة. برجاء اختيار إحدى الباقات للاشتراك واستكمال طلبك؛ قيمة المشتريات مدفوعة بالفعل.',
+            'تم قبول عملية الدفع لطلبك #'.$orderId.'، لكن الطلب معلق لحين الاشتراك في باقة. للاشتراك: اشحن رصيد محفظتك أولًا، ثم اشترك في الباقة المناسبة من رصيد المحفظة، وسيكمل طلبك تلقائيًا. قيمة المشتريات مدفوعة بالفعل، وللمساعدة تواصل مع الدعم الفني.',
             'customer_package');
     }
 

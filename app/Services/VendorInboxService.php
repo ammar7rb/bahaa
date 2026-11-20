@@ -211,6 +211,18 @@ class VendorInboxService
         self::forget((int) $seller->id);
     }
 
+    public function markThreadRead(Seller $seller, int $id): void
+    {
+        $ids = VendorSupportMessage::where('vendor_support_thread_id', $id)
+            ->whereHas('thread', fn ($q) => $q->where('seller_id', $seller->id))->pluck('id');
+        $read = DB::table('vendor_inbox_reads')->where('seller_id', $seller->id)->where('kind', 'support_message')->whereIn('record_id', $ids)->pluck('record_id')->all();
+        $new = $ids->diff($read);
+        if ($new->isEmpty()) return;
+        DB::table('vendor_inbox_reads')->insertOrIgnore($new->map(fn ($messageId) => ['seller_id' => $seller->id, 'kind' => 'support_message',
+            'record_id' => $messageId, 'created_at' => now(), 'updated_at' => now()])->values()->all());
+        self::forget((int) $seller->id);
+    }
+
     public function thread(Seller $seller, int $id): array
     {
         $thread = VendorSupportThread::where('seller_id', $seller->id)->with('messages')->findOrFail($id);

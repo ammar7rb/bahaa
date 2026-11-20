@@ -1,13 +1,13 @@
 @extends('layouts.front-end.app')
 @section('title','الإشعارات')
-@push('css_or_js')<link rel="stylesheet" href="{{ asset('assets/front-end/css/customer-communication.css') }}?v=20261120">@endpush
+@push('css_or_js')<link rel="stylesheet" href="{{ asset('assets/front-end/css/customer-communication.css') }}?v=20261121">@endpush
 @section('content')
 <main class="container customer-communication-page" dir="rtl"><div class="row g-4">
     @includeFirst(['theme-views.partials._profile-aside','web-views.partials._profile-aside'])
     <section class="col-lg-9"><header class="customer-communication-heading"><h1>الإشعارات</h1><p>تحديثات الإدارة المتعلقة بحسابك وطلباتك وباقتك.</p></header>
         <div class="customer-communication-list" data-communication-list="notifications">
         @forelse($notifications as $notice)<article class="customer-communication-item"><span class="customer-communication-icon" aria-hidden="true">@include('customer-subscription.icon',['name'=>'bell'])</span><div><h2>{{ $notice['title'] }}</h2><p>{{ $notice['description'] }}</p>
-        @if(data_get($notice, 'target.type') === 'subscription')<p><a href="{{ $notice['url'] }}">اختيار باقة</a> · <a href="{{ route('customer.messages.index') }}">تواصل مع الدعم الفني</a></p>
+        @if(!empty($notice['actions']))<p class="customer-notice-actions">@foreach($notice['actions'] as $action)<a class="customer-notice-action is-{{ $action['style'] }}" href="{{ $action['url'] }}">{{ $action['label'] }}</a>@endforeach</p>
         @elseif(data_get($notice, 'target.type') === 'order')<p><a href="{{ $notice['url'] }}">{{ translate('order_details') }}</a></p>@endif
         @if($notice['created_at'])<time datetime="{{ $notice['created_at'] }}">{{ \Carbon\Carbon::parse($notice['created_at'])->format('Y/m/d · H:i') }}</time>@endif</div></article>
         @empty<div class="customer-communication-empty"><h2>لا توجد إشعارات حاليًا</h2><p>ستظهر هنا الإشعارات التي ترسلها الإدارة إليك.</p></div>@endforelse

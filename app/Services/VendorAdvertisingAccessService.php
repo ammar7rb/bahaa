@@ -41,8 +41,23 @@ class VendorAdvertisingAccessService
     }
 
     /** Correlated SQL also protects direct product details and checkout checks. */
+    private static ?bool $productGroupsReady = null;
+
     public function constrain($query): void
     {
+        // Same product from several vendors: only the group's leader is listed publicly.
+        // Only a positive answer is cached, so the tables are picked up as soon as they exist.
+        $groupsReady = app()->runningUnitTests() ? app(ProductGroupService::class)->available()
+            : (self::$productGroupsReady === true || (self::$productGroupsReady = app(ProductGroupService::class)->available()));
+        if ($groupsReady) {
+            $query->whereNotExists(function ($grouped) {
+                $grouped->selectRaw('1')->from('product_group_items as grouped_item')
+                    ->join('product_groups as grouped_group', 'grouped_group.id', '=', 'grouped_item.product_group_id')
+                    ->whereColumn('grouped_item.product_id', 'products.id')
+                    ->whereNotNull('grouped_group.leader_product_id')
+                    ->whereColumn('grouped_group.leader_product_id', '<>', 'products.id');
+            });
+        }
         if (! config('vendor_advertising.enabled') && !config('vendor_product_workspace.enabled')) return;
         // Catalog publication is independent of paid advertising placement.
         if (config('vendor_product_workspace.enabled')) {
@@ -59,8 +74,9 @@ class VendorAdvertisingAccessService
     public function visible(?Product $product, bool $requireApproval = false): bool
     {
         if (! $product) return false;
-        if ((! config('vendor_advertising.enabled') && !config('vendor_product_workspace.enabled')) || $product->added_by === 'admin') return true;
-        if ($requireApproval && ((int) $product->request_status !== 1 || (int) $product->status !== 1)) return false;
+        if ($product->added_by === 'admin') return true;
+        if ($requireApproval && (config('vendor_advertising.enabled') || config('vendor_product_workspace.enabled'))
+            && ((int) $product->request_status !== 1 || (int) $product->status !== 1)) return false;
         $query = Product::withoutGlobalScopes()->whereKey($product->id);
         $this->constrain($query);
         return $query->exists();

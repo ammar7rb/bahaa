@@ -33,10 +33,22 @@ class VendorSupportController extends Controller
         });
         return redirect()->route('admin.vendor-support.show', $thread);
     }
-    public function show(VendorSupportThread $thread)
+    /** One payload for the page and the live chat poll. */
+    private function payload(VendorSupportThread $thread): array
     {
+        $thread->load('messages');
+        return ['id' => $thread->id, 'status' => $thread->status, 'messages' => $thread->messages->sortBy('id')->map(fn ($m) => [
+            'id' => $m->id, 'author' => (int) ($m->sender_seller_id ?? 0) > 0 ? 'seller' : 'admin',
+            'body' => $m->body, 'created_at' => $m->created_at?->toIso8601String(),
+        ])->values()->all()];
+    }
+
+    public function show(Request $request, VendorSupportThread $thread)
+    {
+        if ($request->expectsJson()) return response()->json($this->payload($thread))->header('Cache-Control', 'private, no-store');
         $thread->load(['seller.shop', 'messages']);
-        return view('admin-views.vendor.support.show', compact('thread'));
+        $chat = $this->payload($thread);
+        return view('admin-views.vendor.support.show', compact('thread', 'chat'));
     }
     public function reply(Request $request, VendorSupportThread $thread)
     {
@@ -48,6 +60,7 @@ class VendorSupportController extends Controller
             $locked->touch();
             DB::afterCommit(fn () => VendorInboxService::forget((int) $locked->seller_id));
         });
+        if ($request->expectsJson()) return response()->json($this->payload($thread->fresh()));
         return back();
     }
     public function status(Request $request, VendorSupportThread $thread)

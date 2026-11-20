@@ -118,6 +118,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('products:enforce-expiry')
             ->hourly()
             ->withoutOverlapping();
+        $schedule->command('product-groups:refresh')
+            ->everyFifteenMinutes()
+            ->withoutOverlapping();
         $schedule->command('packages:expire-subscriptions')
             ->everyFiveMinutes()
             ->withoutOverlapping();

@@ -10,7 +10,8 @@ use Illuminate\Support\Facades\DB;
 
 class OrderWorkItemService
 {
-    public function recordAdminReview(\App\Models\Order $order, array $items, float $vendorShippingTotal, float $vendorProcurementTotal, int $adminId): void
+    public function recordAdminReview(\App\Models\Order $order, array $items, float $vendorShippingTotal, float $vendorProcurementTotal, int $adminId,
+        array $approvedLineAmounts = []): void
     {
         $lines = $order->details()->get();
         if (count($items) !== $lines->count()) throw new DomainException('راجع بيانات كل المنتجات قبل الإرسال.');
@@ -36,9 +37,9 @@ class OrderWorkItemService
             if ($item->status !== 'awaiting_admin') throw new DomainException('هذه الحصة خرجت من مراجعة الإدارة.');
             $sale = (float) ($priced[$line->id]['sale'] ?? 0);
             $procurement = (float) ($priced[$line->id]['procurement'] ?? 0);
-            $vendorMerchandise = (float) $summary['procurement_amount'] > 0
+            $vendorMerchandise = $approvedLineAmounts[$line->id] ?? ((float) $summary['procurement_amount'] > 0
                 ? $vendorProcurementTotal * $procurement / (float) $summary['procurement_amount']
-                : $vendorProcurementTotal / max(1, $lines->count());
+                : $vendorProcurementTotal / max(1, $lines->count()));
             $customerShipping += (float) $input['shipping_customer_cost'];
             $vendorShipping += (float) $input['shipping_vendor_cost'];
             $before = $item->only(['vendor_unit_price', 'shipping_customer_cost', 'shipping_vendor_cost', 'customer_total', 'vendor_net_amount', 'expected_delivery_at', 'vendor_payment_due_at']);

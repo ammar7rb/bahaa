@@ -387,6 +387,15 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
 
     Route::group(['prefix' => 'products', 'as' => 'products.', 'middleware' => ['module:catalog']], function () {
         Route::get('all', [\App\Http\Controllers\Admin\Product\AllProductsController::class, 'all'])->name('all');
+        Route::prefix('groups')->name('groups.')->controller(\App\Http\Controllers\Admin\Product\ProductGroupController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::get('{group}', 'show')->whereNumber('group')->name('show');
+            Route::post('{group}/add', 'add')->whereNumber('group')->name('add');
+            Route::post('{group}/remove', 'remove')->whereNumber('group')->name('remove');
+            Route::post('{group}/leader', 'leader')->whereNumber('group')->name('leader');
+            Route::post('{group}/dissolve', 'dissolve')->whereNumber('group')->name('dissolve');
+        });
         Route::get('order', [\App\Http\Controllers\Admin\Product\AllProductsController::class, 'order'])->name('order');
         Route::post('order', [\App\Http\Controllers\Admin\Product\AllProductsController::class, 'saveOrder'])->name('order.save');
         Route::post('{product}/placements', [\App\Http\Controllers\Admin\Product\AllProductsController::class, 'place'])->name('placements.save');
@@ -1039,6 +1048,7 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
             Route::get('single-ticket/{id}/messages', 'messages')->name('messages');
             Route::get('single-ticket/{id}/print', 'print')->name('print');
             Route::post('single-ticket/{id}', 'reply')->name('replay');
+            Route::post('start', 'start')->middleware('throttle:30,1')->name('start');
         });
     });
 

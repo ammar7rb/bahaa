@@ -122,12 +122,14 @@ class AdminNotificationInbox
                 $orderId = (int) $match[1];
             }
             if (!$productId && !$orderId) continue;
-            $category = $productId ? 'vendor_products' : 'vendor_orders';
-            if (($category === 'vendor_products' && !$catalog) || ($category === 'vendor_orders' && !$orders)) continue;
+            // Customer-side order alerts (e.g. paid without a package) sit with new orders, not vendor alerts.
+            $category = $productId ? 'vendor_products' : (str_ends_with($key, ':paid-without-package') ? 'orders' : 'vendor_orders');
+            if (($category === 'vendor_products' && !$catalog) || ($category !== 'vendor_products' && !$orders)) continue;
             $seller = $row->seller_id ? $sellers->get($row->seller_id) : null;
             $url = $productId ? route('admin.products.view', ['addedBy' => 'vendor', 'id' => $productId])
                 : route('admin.orders.details', $orderId);
-            $detail = $seller ? trim(($seller->f_name ?? '').' '.($seller->l_name ?? '')).' · '.translate('vendor').' #'.$row->seller_id : translate('vendor');
+            $detail = $category === 'orders' ? translate('customer')
+                : ($seller ? trim(($seller->f_name ?? '').' '.($seller->l_name ?? '')).' · '.translate('vendor').' #'.$row->seller_id : translate('vendor'));
             $items->push($this->item('admin-notice:'.$row->id, $category, (string) $row->title, $detail, $row->description, $row->created_at, $url, $productId ? 'box' : 'shopping-cart'));
         }
     }

@@ -17,10 +17,46 @@ use Illuminate\Support\Facades\Schema;
 
 class OrderItemReassignmentService
 {
+    private const CHOICE_EVENT = 'pre_release_vendor_choice';
+
+    public function savedChoices(Order $order): \Illuminate\Support\Collection
+    {
+        if (!Schema::hasTable('order_work_item_events')) return collect();
+        return OrderWorkItemEvent::query()->where('order_id', $order->id)->where('event_key', self::CHOICE_EVENT)
+            ->whereHas('workItem', fn ($query) => $query->where('order_id', $order->id))
+            ->latest('id')->get()->unique('order_detail_id')->keyBy('order_detail_id');
+    }
+
+    public function saveChoice(int $workItemId, int $targetProductId, int $adminId, string $reason, bool $identityConfirmed): Order
+    {
+        if (!$identityConfirmed) throw new DomainException('يجب تأكيد تطابق المنتج المختار مع المنتج الأصلي.');
+        $orderId = OrderWorkItem::query()->findOrFail($workItemId)->order_id;
+        return DB::transaction(function () use ($orderId, $workItemId, $targetProductId, $adminId, $reason) {
+            $order = Order::query()->lockForUpdate()->findOrFail($orderId);
+            $item = OrderWorkItem::query()->lockForUpdate()->findOrFail($workItemId);
+            if ((int) $item->order_id !== (int) $order->id || $item->status !== 'awaiting_admin' || $item->sent_to_vendor_at
+                || $order->admin_order_review_status === 'approved' || !in_array($order->commerce_flow_status, ['pending_admin_review', 'admin_assignment_in_progress'], true)) {
+                throw new DomainException('يمكن حفظ اختيار التاجر فقط قبل إرسال الطلب للمرة الأولى.');
+            }
+            $target = $this->candidates($item)->firstWhere('id', $targetProductId);
+            if (!$target || !$target->seller?->shop || $target->seller->status !== 'approved' || (int) $target->request_status !== 1) {
+                throw new DomainException('المنتج البديل غير متاح من تاجر معتمد.');
+            }
+            OrderWorkItemEvent::create(['work_item_id' => $item->id, 'order_id' => $order->id, 'order_detail_id' => $item->order_detail_id,
+                'actor_id' => $adminId, 'actor_type' => 'admin', 'event_key' => self::CHOICE_EVENT, 'status_before' => $item->status,
+                'status_after' => $item->status, 'snapshot' => ['target_product_id' => $target->id, 'target_seller_id' => $target->user_id,
+                    'seller_name' => $target->seller->shop->name, 'reason' => $reason], 'created_at' => now()]);
+            return $order;
+        }, 3);
+    }
+
     public function candidates(OrderWorkItem $item, ?string $search = null)
     {
         $source = Product::query()->findOrFail($item->product_id);
-        return Product::query()->with('seller.shop')->whereHas('seller.shop')
+        // Vendors linked by the administration to the same product group come first.
+        $grouped = app(ProductGroupService::class)->routingCandidates((int) $item->product_id, (int) $item->seller_id, (int) ($item->line?->qty ?? 1))
+            ->each(fn ($product) => $product->setAttribute('same_group', true));
+        $similar = Product::query()->with('seller.shop')->whereHas('seller.shop')
             ->where('user_id', '<>', $item->seller_id)->where('added_by', 'seller')
             ->where('status', 1)->where('name', $source->getRawOriginal('name'))
             ->where('product_type', $source->product_type)
@@ -30,212 +66,241 @@ class OrderItemReassignmentService
             ->when($search, fn ($q) => $q->where(fn ($sub) => $sub->where('code', 'like', '%'.$search.'%')
                 ->orWhereHas('seller.shop', fn ($shop) => $shop->where('name', 'like', '%'.$search.'%'))))
             ->orderBy('user_id')->limit(50)->get();
+        return $grouped->concat($similar->whereNotIn('id', $grouped->pluck('id')))->values();
     }
 
     public function transfer(int $workItemId, int $targetProductId, int $adminId, string $reason, bool $identityConfirmed = false): Order
     {
         if (!$identityConfirmed) throw new DomainException('يجب تأكيد الإدارة أن المنتج المختار مطابق للمنتج الأصلي.');
-        return DB::transaction(function () use ($workItemId, $targetProductId, $adminId, $reason): Order {
+        $orderId = OrderWorkItem::query()->findOrFail($workItemId)->order_id;
+        return DB::transaction(function () use ($orderId, $workItemId, $targetProductId, $adminId, $reason): Order {
+            $order = Order::query()->lockForUpdate()->findOrFail($orderId);
             $item = OrderWorkItem::query()->lockForUpdate()->findOrFail($workItemId);
-            $sourceOrder = Order::query()->lockForUpdate()->findOrFail($item->order_id);
-            $line = OrderDetail::query()->lockForUpdate()->findOrFail($item->order_detail_id);
-            $sellerCanceled = $item->status === 'canceled';
-            if ($sellerCanceled && (!Schema::hasTable('order_cancellation_settlements')
-                || !DB::table('order_cancellation_settlements')->where('operation_key', 'seller:'.$item->id)
-                    ->where('seller_id', $item->seller_id)->where('canceled_by', 'seller')->exists())) {
-                throw new DomainException('اعتمد سجل غرامة إلغاء التاجر قبل إعادة تعيين المنتج.');
-            }
-            if ((int) $line->order_id !== (int) $sourceOrder->id
-                || (int) $line->seller_id !== (int) $item->seller_id
-                || (int) $line->product_id !== (int) $item->product_id
-                || (int) $sourceOrder->seller_id !== (int) $item->seller_id
-                || !in_array($item->status, ['sent_to_vendor', 'accepted', 'overdue', 'rejected', 'canceled'], true)
-                || $sourceOrder->payment_status !== 'paid' || $sourceOrder->seller_is !== 'seller'
-                || app(OrderPaymentSummaryService::class)->forOrder($sourceOrder)['incomplete']
-                || $sourceOrder->commerce_flow_status === 'under_investigation'
-                || in_array($sourceOrder->order_status, ['out_for_delivery', 'delivered', 'returned'], true)
-                // The internal shipment reference is created at assignment,
-                // before any shipment exists. Actual tracking and progress
-                // remain separate guards below.
-                || $sourceOrder->third_party_delivery_tracking_id
-                || in_array($line->delivery_status, ['delivered', 'out_for_delivery', 'returned'], true)
-                || $line->refund_request || $line->refund_started_at
-                || SellerSettlement::query()->where('order_id', $sourceOrder->id)->exists()) {
-                throw new DomainException('لا يمكن نقل حصة بدأت تسويتها أو تسليمها.');
-            }
-            if (Schema::hasTable('order_shipping_proofs') && DB::table('order_shipping_proofs')->where('order_id', $sourceOrder->id)->exists()) {
-                throw new DomainException('يوجد إثبات شحن لهذا الطلب؛ راجع الشحن قبل النقل.');
-            }
-            if (Schema::hasTable('post_purchase_invoices') && DB::table('post_purchase_invoices')->where('order_id', $sourceOrder->id)->exists()) {
-                throw new DomainException('فاتورة ما بعد الشراء تحتاج معالجة مستقلة قبل نقل المنتج.');
-            }
-            if (Schema::hasTable('order_admin_purchase_refunds') && DB::table('order_admin_purchase_refunds')->where('order_id', $sourceOrder->id)->exists()) {
-                throw new DomainException('بدأ استرداد مبلغ الطلب؛ لا يمكن تقسيمه أثناء الاسترداد.');
-            }
-            $otherCancellations = DB::table('order_cancellation_settlements')->where('order_id', $sourceOrder->id);
-            if ($sellerCanceled) $otherCancellations->where('operation_key', '<>', 'seller:'.$item->id);
-            if (Schema::hasTable('order_cancellation_settlements') && $otherCancellations->exists()) {
-                throw new DomainException('تمت معالجة إلغاء مالي لهذا الطلب؛ لا يمكن إعادة تعيين المنتج.');
-            }
-            if ($line->refundRequest()->exists()) {
-                throw new DomainException('بدأ استرداد هذا المنتج؛ راجع الاسترداد قبل النقل.');
-            }
-            $sourceProduct = Product::query()->lockForUpdate()->findOrFail($line->product_id);
-            $target = Product::query()->lockForUpdate()->findOrFail($targetProductId);
-            if ((int) $sourceProduct->user_id !== (int) $item->seller_id
-                || !$this->sameProduct($sourceProduct, $target) || (int) $target->user_id === (int) $item->seller_id
-                || $target->added_by !== 'seller'
-                || (int) $target->status !== 1 || (int) $target->current_stock < (int) $line->qty) {
-                throw new DomainException('التاجر البديل لا يملك المنتج نفسه بكمية متاحة.');
-            }
-            if (!DB::table('shops')->where('seller_id', $target->user_id)->exists()) {
-                throw new DomainException('التاجر البديل ليس لديه متجر صالح.');
-            }
-            $units = OrderWorkItem::query()->where('order_id', $sourceOrder->id)->lockForUpdate()->get();
-            if ($units->count() !== $sourceOrder->details()->count() || $units->contains(fn ($unit) => $unit->customer_total === null
-                || $unit->vendor_net_amount === null || $unit->shipping_customer_cost === null || $unit->shipping_vendor_cost === null)) {
-                throw new DomainException('راجع جميع حصص الطلب أولًا قبل النقل.');
-            }
-            $totalDisplayed = $units->sum('customer_total');
-            $customerShare = $units->count() === 1 ? (float) $sourceOrder->order_amount
-                : round((float) $sourceOrder->order_amount * (float) $item->customer_total / max(0.00000001, $totalDisplayed), 8);
-            $shippingShare = (float) $item->shipping_customer_cost;
-            $fulfillmentTransfer = $this->prepareFulfillmentTransfer($sourceOrder, $line, $item);
-            if (($line->delivery_status === 'canceled' || $item->status === 'canceled')
-                && !in_array($fulfillmentTransfer['status_before'] ?? null, ['rejected', 'canceled'], true)) {
-                throw new DomainException('المنتج الملغي يحتاج مراجعة مالية قبل إعادة التعيين.');
-            }
-            $vendorShippingShare = (float) ($fulfillmentTransfer['shipping'] ?? $item->shipping_vendor_cost);
-            if ($customerShare <= 0 || $shippingShare < 0 || $shippingShare > (float) $sourceOrder->shipping_cost + 0.01
-                || $vendorShippingShare < 0 || $customerShare + 0.01 < $shippingShare
-                || abs($units->sum('shipping_customer_cost') - (float) $sourceOrder->shipping_cost) > 0.01) {
-                throw new DomainException('توزيع مبلغ العميل والشحن على الحصص غير متوازن.');
-            }
-            $customerRatio = $units->count() === 1 ? 1.0 : $customerShare / (float) $sourceOrder->order_amount;
-            $merchandiseTotal = $units->sum(fn ($unit) => (float) $unit->customer_total - (float) $unit->shipping_customer_cost);
-            $merchandiseShare = max(0, (float) $item->customer_total - $shippingShare);
-            $merchandiseRatio = $units->count() === 1 ? 1.0 : $merchandiseShare / max(0.00000001, $merchandiseTotal);
-            $before = $sourceOrder->only(['seller_id','order_amount','init_order_amount','paid_amount',
-                'shipping_cost','shipping_customer_cost','shipping_seller_cost','shipping_seller_entitlement',
-                'seller_shipping_allocation','platform_shipping_margin','admin_commission','discount_amount',
-                'refer_and_earn_discount','extra_discount','total_tax_amount','order_status']);
-            $oldPricing = Schema::hasTable('order_vendor_pricings') ? OrderVendorPricing::query()->where('order_id', $sourceOrder->id)->lockForUpdate()->first() : null;
-            $oldPricingSnapshot = $oldPricing?->toArray();
+            return $this->moveLine($order, $item, $targetProductId, $adminId, $reason, false);
+        }, 3);
+    }
 
-            $replacement = $sourceOrder->replicate();
-            $replacement->forceFill([
-                'seller_id' => $target->user_id, 'seller_is' => 'seller', 'order_amount' => $customerShare,
-                'init_order_amount' => $customerShare, 'paid_amount' => round((float) $sourceOrder->paid_amount * $customerRatio, 8),
-                'shipping_cost' => $shippingShare, 'shipping_customer_cost' => $shippingShare,
-                'shipping_seller_cost' => null, 'shipping_seller_entitlement' => null,
-                'seller_shipping_allocation' => 0, 'platform_shipping_margin' => 0,
-                'discount_amount' => round((float) $sourceOrder->discount_amount * $merchandiseRatio, 8),
-                'refer_and_earn_discount' => round((float) $sourceOrder->refer_and_earn_discount * $merchandiseRatio, 8),
-                'extra_discount' => round((float) $sourceOrder->extra_discount * $merchandiseRatio, 8),
-                'admin_commission' => round((float) $sourceOrder->admin_commission * $merchandiseRatio, 8),
-                'total_tax_amount' => (float) $line->tax,
-                'transaction_ref' => 'reassign-'.$sourceOrder->id.'-'.$line->id,
-                'verification_code' => random_int(100000, 999999), 'checked' => 0,
-                'order_status' => 'pending', 'commerce_flow_version' => config('order_commerce.new_flow_version'),
-                'commerce_flow_status' => 'pending_admin_review',
-                'commerce_flow_status_updated_at' => now(), 'admin_order_review_status' => 'pending_admin_review',
-                'admin_order_reviewed_by' => null, 'admin_order_reviewed_at' => null,
-                'admin_order_review_note' => null, 'shipping_assignment_status' => 'pending',
-                'shipping_decided_at' => null, 'shipping_decided_by' => null,
-                'sales_settlement_due_at' => null, 'shipping_settlement_due_at' => null,
-                'seller_shipping_response_status' => null, 'seller_shipping_response_due_at' => null,
-                'seller_shipping_response_at' => null, 'seller_shipping_rejection_reason' => null,
-                'seller_shipping_support_ticket_id' => null, 'shipment_reference' => null,
-                'operational_blocked_by' => 'admin_review', 'operational_block_reason' => 'reassignment_requires_admin_review',
-            ])->save();
+    public function applySavedChoice(Order $order, OrderWorkItemEvent $choice, int $adminId): Order
+    {
+        if (DB::transactionLevel() === 0 || (int) $choice->order_id !== (int) $order->id
+            || $choice->event_key !== self::CHOICE_EVENT
+            || (int) $this->savedChoices($order)->get($choice->order_detail_id)?->id !== (int) $choice->id) {
+            throw new DomainException('اختيار التاجر البديل لم يعد صالحًا لهذه المراجعة.');
+        }
 
-            $this->moveStock($sourceProduct, $target, $line);
-            if (!(int) $line->is_stock_decreased) $line->is_stock_decreased = 1;
-            if ($line->delivery_status === 'canceled') $line->delivery_status = 'pending';
-            $targetPrice = app(VendorProductWorkspaceService::class)->approvedPrice($target)['unit_price'] ?? $target->unit_price;
-            if ($line->variant) {
-                $variants = is_string($target->variation) ? json_decode($target->variation, true) : $target->variation;
-                foreach (is_array($variants) ? $variants : [] as $variant) {
-                    if (($variant['type'] ?? null) === $line->variant && isset($variant['price'])) {
-                        $targetPrice = $variant['price'];
-                        break;
-                    }
+        $item = OrderWorkItem::query()->lockForUpdate()->findOrFail($choice->work_item_id);
+        return $this->moveLine($order, $item, (int) $choice->snapshot['target_product_id'], $adminId,
+            (string) $choice->snapshot['reason'], true, (int) $choice->snapshot['target_seller_id']);
+    }
+
+    private function moveLine(Order $sourceOrder, OrderWorkItem $item, int $targetProductId, int $adminId,
+        string $reason, bool $beforeRelease, ?int $chosenSeller = null): Order
+    {
+        $line = OrderDetail::query()->lockForUpdate()->findOrFail($item->order_detail_id);
+        $sellerCanceled = $item->status === 'canceled';
+        if ($sellerCanceled && (!Schema::hasTable('order_cancellation_settlements')
+            || !DB::table('order_cancellation_settlements')->where('operation_key', 'seller:'.$item->id)
+                ->where('seller_id', $item->seller_id)->where('canceled_by', 'seller')->exists())) {
+            throw new DomainException('اعتمد سجل غرامة إلغاء التاجر قبل إعادة تعيين المنتج.');
+        }
+        $allowed = $beforeRelease
+            ? $item->status === 'awaiting_admin' && !$item->sent_to_vendor_at && !$sourceOrder->admin_order_reviewed_at
+                && in_array($sourceOrder->commerce_flow_status, ['pending_admin_review', 'admin_assignment_in_progress'], true)
+            : in_array($item->status, ['sent_to_vendor', 'accepted', 'overdue', 'rejected', 'canceled'], true);
+        if ((int) $item->order_id !== (int) $sourceOrder->id
+            || (int) $line->order_id !== (int) $sourceOrder->id
+            || (int) $line->seller_id !== (int) $item->seller_id
+            || (int) $line->product_id !== (int) $item->product_id
+            || (int) $sourceOrder->seller_id !== (int) $item->seller_id
+            || !$allowed
+            || $sourceOrder->payment_status !== 'paid' || $sourceOrder->seller_is !== 'seller'
+            || app(OrderPaymentSummaryService::class)->forOrder($sourceOrder)['incomplete']
+            || $sourceOrder->commerce_flow_status === 'under_investigation'
+            || in_array($sourceOrder->order_status, ['out_for_delivery', 'delivered', 'returned'], true)
+            // The internal shipment reference is created at assignment,
+            // before any shipment exists. Actual tracking and progress
+            // remain separate guards below.
+            || $sourceOrder->third_party_delivery_tracking_id
+            || in_array($line->delivery_status, ['delivered', 'out_for_delivery', 'returned'], true)
+            || $line->refund_request || $line->refund_started_at
+            || SellerSettlement::query()->where('order_id', $sourceOrder->id)->exists()) {
+            throw new DomainException('لا يمكن نقل حصة بدأت تسويتها أو تسليمها.');
+        }
+        if (Schema::hasTable('order_shipping_proofs') && DB::table('order_shipping_proofs')->where('order_id', $sourceOrder->id)->exists()) {
+            throw new DomainException('يوجد إثبات شحن لهذا الطلب؛ راجع الشحن قبل النقل.');
+        }
+        if (Schema::hasTable('post_purchase_invoices') && DB::table('post_purchase_invoices')->where('order_id', $sourceOrder->id)->exists()) {
+            throw new DomainException('فاتورة ما بعد الشراء تحتاج معالجة مستقلة قبل نقل المنتج.');
+        }
+        app(OrderRefundBoundary::class)->assertNoOrderWideRefund($sourceOrder);
+        $otherCancellations = DB::table('order_cancellation_settlements')->where('order_id', $sourceOrder->id);
+        if ($sellerCanceled) $otherCancellations->where('operation_key', '<>', 'seller:'.$item->id);
+        if (Schema::hasTable('order_cancellation_settlements') && $otherCancellations->exists()) {
+            throw new DomainException('تمت معالجة إلغاء مالي لهذا الطلب؛ لا يمكن إعادة تعيين المنتج.');
+        }
+        if ($line->refundRequest()->exists()) {
+            throw new DomainException('بدأ استرداد هذا المنتج؛ راجع الاسترداد قبل النقل.');
+        }
+        $sourceProduct = Product::query()->lockForUpdate()->findOrFail($line->product_id);
+        $target = Product::query()->lockForUpdate()->findOrFail($targetProductId);
+        if ((int) $sourceProduct->user_id !== (int) $item->seller_id
+            || !$this->sameProduct($sourceProduct, $target) || (int) $target->user_id === (int) $item->seller_id
+            || ($beforeRelease && ((int) $target->user_id !== $chosenSeller
+                || (int) $target->request_status !== 1 || $target->seller?->status !== 'approved'))
+            || $target->added_by !== 'seller'
+            || (int) $target->status !== 1 || (int) $target->current_stock < (int) $line->qty) {
+            throw new DomainException('التاجر البديل لا يملك المنتج نفسه بكمية متاحة.');
+        }
+        if (!DB::table('shops')->where('seller_id', $target->user_id)->exists()) {
+            throw new DomainException('التاجر البديل ليس لديه متجر صالح.');
+        }
+        $units = OrderWorkItem::query()->where('order_id', $sourceOrder->id)->lockForUpdate()->get();
+        if ($units->count() !== $sourceOrder->details()->count() || $units->contains(fn ($unit) => $unit->customer_total === null
+            || $unit->vendor_net_amount === null || $unit->shipping_customer_cost === null || $unit->shipping_vendor_cost === null)) {
+            throw new DomainException('راجع جميع حصص الطلب أولًا قبل النقل.');
+        }
+        $totalDisplayed = $units->sum('customer_total');
+        $customerShare = $units->count() === 1 ? (float) $sourceOrder->order_amount
+            : round((float) $sourceOrder->order_amount * (float) $item->customer_total / max(0.00000001, $totalDisplayed), 8);
+        $shippingShare = (float) $item->shipping_customer_cost;
+        $fulfillmentTransfer = $this->prepareFulfillmentTransfer($sourceOrder, $line, $item);
+        if (($line->delivery_status === 'canceled' || $item->status === 'canceled')
+            && !in_array($fulfillmentTransfer['status_before'] ?? null, ['rejected', 'canceled'], true)) {
+            throw new DomainException('المنتج الملغي يحتاج مراجعة مالية قبل إعادة التعيين.');
+        }
+        $vendorShippingShare = (float) ($fulfillmentTransfer['shipping'] ?? $item->shipping_vendor_cost);
+        if ($customerShare <= 0 || $shippingShare < 0 || $shippingShare > (float) $sourceOrder->shipping_cost + 0.01
+            || $vendorShippingShare < 0 || $customerShare + 0.01 < $shippingShare
+            || abs($units->sum('shipping_customer_cost') - (float) $sourceOrder->shipping_cost) > 0.01) {
+            throw new DomainException('توزيع مبلغ العميل والشحن على الحصص غير متوازن.');
+        }
+        $customerRatio = $units->count() === 1 ? 1.0 : $customerShare / (float) $sourceOrder->order_amount;
+        $merchandiseTotal = $units->sum(fn ($unit) => (float) $unit->customer_total - (float) $unit->shipping_customer_cost);
+        $merchandiseShare = max(0, (float) $item->customer_total - $shippingShare);
+        $merchandiseRatio = $units->count() === 1 ? 1.0 : $merchandiseShare / max(0.00000001, $merchandiseTotal);
+        $before = $sourceOrder->only(['seller_id','order_amount','init_order_amount','paid_amount',
+            'shipping_cost','shipping_customer_cost','shipping_seller_cost','shipping_seller_entitlement',
+            'seller_shipping_allocation','platform_shipping_margin','admin_commission','discount_amount',
+            'refer_and_earn_discount','extra_discount','total_tax_amount','order_status']);
+        $oldPricing = Schema::hasTable('order_vendor_pricings') ? OrderVendorPricing::query()->where('order_id', $sourceOrder->id)->lockForUpdate()->first() : null;
+        $oldPricingSnapshot = $oldPricing?->toArray();
+
+        $replacement = $sourceOrder->replicate();
+        $replacement->forceFill([
+            'seller_id' => $target->user_id, 'seller_is' => 'seller', 'order_amount' => $customerShare,
+            'init_order_amount' => $customerShare, 'paid_amount' => round((float) $sourceOrder->paid_amount * $customerRatio, 8),
+            'shipping_cost' => $shippingShare, 'shipping_customer_cost' => $shippingShare,
+            'shipping_seller_cost' => null, 'shipping_seller_entitlement' => null,
+            'seller_shipping_allocation' => 0, 'platform_shipping_margin' => 0,
+            'discount_amount' => round((float) $sourceOrder->discount_amount * $merchandiseRatio, 8),
+            'refer_and_earn_discount' => round((float) $sourceOrder->refer_and_earn_discount * $merchandiseRatio, 8),
+            'extra_discount' => round((float) $sourceOrder->extra_discount * $merchandiseRatio, 8),
+            'admin_commission' => round((float) $sourceOrder->admin_commission * $merchandiseRatio, 8),
+            'total_tax_amount' => (float) $line->tax,
+            'transaction_ref' => 'reassign-'.$sourceOrder->id.'-'.$line->id,
+            'verification_code' => random_int(100000, 999999), 'checked' => 0,
+            'order_status' => 'pending', 'commerce_flow_version' => config('order_commerce.new_flow_version'),
+            'commerce_flow_status' => 'pending_admin_review',
+            'commerce_flow_status_updated_at' => now(), 'admin_order_review_status' => 'pending_admin_review',
+            'admin_order_reviewed_by' => null, 'admin_order_reviewed_at' => null,
+            'admin_order_review_note' => null, 'shipping_assignment_status' => 'pending',
+            'shipping_decided_at' => null, 'shipping_decided_by' => null,
+            'sales_settlement_due_at' => null, 'shipping_settlement_due_at' => null,
+            'seller_shipping_response_status' => null, 'seller_shipping_response_due_at' => null,
+            'seller_shipping_response_at' => null, 'seller_shipping_rejection_reason' => null,
+            'seller_shipping_support_ticket_id' => null, 'shipment_reference' => null,
+            'operational_blocked_by' => 'admin_review', 'operational_block_reason' => 'reassignment_requires_admin_review',
+        ])->save();
+
+        app(CustomerPurchaseLimitService::class)->splitReassignedLine($sourceOrder, $replacement, $line, $units->count() === 1);
+        $this->moveStock($sourceProduct, $target, $line);
+        if (!(int) $line->is_stock_decreased) $line->is_stock_decreased = 1;
+        if ($line->delivery_status === 'canceled') $line->delivery_status = 'pending';
+        $targetPrice = app(VendorProductWorkspaceService::class)->approvedPrice($target)['unit_price'] ?? $target->unit_price;
+        if ($line->variant) {
+            $variants = is_string($target->variation) ? json_decode($target->variation, true) : $target->variation;
+            foreach (is_array($variants) ? $variants : [] as $variant) {
+                if (($variant['type'] ?? null) === $line->variant && isset($variant['price'])) {
+                    $targetPrice = $variant['price'];
+                    break;
                 }
             }
-            if (!is_numeric($targetPrice) || (float) $targetPrice < 0) throw new DomainException('سعر التاجر البديل غير معتمد.');
-            $line->forceFill(['order_id' => $replacement->id, 'seller_id' => $target->user_id,
-                'product_id' => $target->id, 'vendor_unit_price_snapshot' => $targetPrice])->save();
-            $sourceOrder->forceFill([
-                'order_amount' => max(0, (float) $sourceOrder->order_amount - $customerShare),
-                'init_order_amount' => max(0, (float) $sourceOrder->init_order_amount - $customerShare),
-                'paid_amount' => max(0, (float) $sourceOrder->paid_amount - (float) $replacement->paid_amount),
-                'shipping_cost' => max(0, (float) $sourceOrder->shipping_cost - $shippingShare),
-                'shipping_customer_cost' => max(0, (float) $sourceOrder->shipping_customer_cost - $shippingShare),
-                'shipping_seller_entitlement' => max(0, (float) $sourceOrder->shipping_seller_entitlement - $vendorShippingShare),
-                'shipping_seller_cost' => max(0, (float) $sourceOrder->shipping_seller_cost - $vendorShippingShare),
-                'seller_shipping_allocation' => max(0, (float) $sourceOrder->seller_shipping_allocation - $vendorShippingShare),
-                'discount_amount' => max(0, (float) $sourceOrder->discount_amount - (float) $replacement->discount_amount),
-                'refer_and_earn_discount' => max(0, (float) $sourceOrder->refer_and_earn_discount - (float) $replacement->refer_and_earn_discount),
-                'extra_discount' => max(0, (float) $sourceOrder->extra_discount - (float) $replacement->extra_discount),
-                'admin_commission' => max(0, (float) $sourceOrder->admin_commission - (float) $replacement->admin_commission),
-                'platform_shipping_margin' => max(0, (float) $sourceOrder->platform_shipping_margin - max(0, $shippingShare - $vendorShippingShare)),
-                'total_tax_amount' => max(0, (float) $sourceOrder->total_tax_amount - (float) $line->tax),
-            ]);
-            if ($units->count() === 1) $sourceOrder->forceFill(['order_status'=>'canceled',
-                'commerce_flow_status'=>'cancelled', 'admin_order_review_status'=>'reassigned']);
-            $sourceOrder->save();
+        }
+        if (!is_numeric($targetPrice) || (float) $targetPrice < 0) throw new DomainException('سعر التاجر البديل غير معتمد.');
+        $line->forceFill(['order_id' => $replacement->id, 'seller_id' => $target->user_id,
+            'product_id' => $target->id, 'vendor_unit_price_snapshot' => $targetPrice])->save();
+        $sourceOrder->forceFill([
+            'order_amount' => max(0, (float) $sourceOrder->order_amount - $customerShare),
+            'init_order_amount' => max(0, (float) $sourceOrder->init_order_amount - $customerShare),
+            'paid_amount' => max(0, (float) $sourceOrder->paid_amount - (float) $replacement->paid_amount),
+            'shipping_cost' => max(0, (float) $sourceOrder->shipping_cost - $shippingShare),
+            'shipping_customer_cost' => max(0, (float) $sourceOrder->shipping_customer_cost - $shippingShare),
+            'shipping_seller_entitlement' => max(0, (float) $sourceOrder->shipping_seller_entitlement - $vendorShippingShare),
+            'shipping_seller_cost' => max(0, (float) $sourceOrder->shipping_seller_cost - $vendorShippingShare),
+            'seller_shipping_allocation' => max(0, (float) $sourceOrder->seller_shipping_allocation - $vendorShippingShare),
+            'discount_amount' => max(0, (float) $sourceOrder->discount_amount - (float) $replacement->discount_amount),
+            'refer_and_earn_discount' => max(0, (float) $sourceOrder->refer_and_earn_discount - (float) $replacement->refer_and_earn_discount),
+            'extra_discount' => max(0, (float) $sourceOrder->extra_discount - (float) $replacement->extra_discount),
+            'admin_commission' => max(0, (float) $sourceOrder->admin_commission - (float) $replacement->admin_commission),
+            'platform_shipping_margin' => max(0, (float) $sourceOrder->platform_shipping_margin - max(0, $shippingShare - $vendorShippingShare)),
+            'total_tax_amount' => max(0, (float) $sourceOrder->total_tax_amount - (float) $line->tax),
+        ]);
+        if ($units->count() === 1) $sourceOrder->forceFill(['order_status'=>'canceled',
+            'commerce_flow_status'=>'cancelled', 'admin_order_review_status'=>'reassigned']);
+        $sourceOrder->save();
 
-            if ($oldPricing) {
-                $vendorGoodsShare = (float) ($fulfillmentTransfer['goods']
-                    ?? max(0, (float) $item->vendor_net_amount - (float) $item->shipping_vendor_cost));
-                $oldPricing->procurement_amount = max(0, (float) $oldPricing->procurement_amount - $vendorGoodsShare);
-                $oldPricing->merchandise_sale = max(0, (float) $oldPricing->merchandise_sale - $merchandiseShare);
-                $oldPricing->snapshot = app(OrderVendorPricingService::class)->summary($sourceOrder->fresh(), (float) $oldPricing->procurement_amount);
-                $oldPricing->save();
-            }
-            $this->applyFulfillmentTransfer($fulfillmentTransfer, $line, $sourceOrder, $replacement, $adminId, $reason);
-            $remainingVendorGoods = $units->filter(fn ($unit) => $unit->id !== $item->id)
-                ->sum(fn ($unit) => max(0, (float) $unit->vendor_net_amount - (float) $unit->shipping_vendor_cost));
-            if ($oldPricing) $remainingVendorGoods = (float) $oldPricing->procurement_amount;
-            $transactionSplit = $this->transferHeldTransaction($sourceOrder, $replacement, $customerShare,
-                $customerRatio, $shippingShare, $remainingVendorGoods, $oldPricing !== null);
-            $priorStatus = $item->status;
-            $item->forceFill(['order_id'=>$replacement->id, 'seller_id'=>$target->user_id, 'product_id'=>$target->id,
-                'status'=>'awaiting_admin', 'vendor_unit_price'=>$targetPrice, 'customer_total'=>$customerShare,
-                'vendor_net_amount'=>null, 'expected_delivery_at'=>null, 'vendor_payment_due_at'=>null,
-                'shipping_vendor_cost'=>null, 'sent_to_vendor_at'=>null, 'vendor_response_due_at'=>null,
-                'vendor_responded_at'=>null, 'vendor_response'=>null, 'assigned_by_admin_id'=>$adminId])->save();
-            $receiptId = DB::table('order_reassignment_transfers')->insertGetId([
-                'work_item_id'=>$item->id, 'order_detail_id'=>$line->id,
-                'source_order_id'=>$sourceOrder->id, 'target_order_id'=>$replacement->id,
-                'source_seller_id'=>$before['seller_id'], 'target_seller_id'=>$target->user_id,
-                'target_product_id'=>$target->id, 'admin_id'=>$adminId,
-                'customer_amount_transferred'=>$customerShare, 'shipping_amount_transferred'=>$shippingShare,
-                'before_snapshot'=>json_encode(['identity_confirmed_by_admin' => $adminId, 'source_product_id' => $sourceProduct->id, 'target_product_id' => $target->id, 'order'=>$before,'pricing'=>$oldPricingSnapshot,
-                    'transaction'=>$transactionSplit['before'] ?? null,
-                    'fulfillment'=>$fulfillmentTransfer], JSON_THROW_ON_ERROR),
-                'after_snapshot'=>json_encode(['source_order'=>$sourceOrder->only(array_keys($before)),
-                    'source_pricing'=>$oldPricing?->toArray(), 'target_order'=>$replacement->only(array_keys($before)),
-                    'transactions'=>$transactionSplit['after'] ?? null,
-                    'fulfillment'=>$fulfillmentTransfer ? DB::table('vendor_fulfillment_requests')->where('id', $fulfillmentTransfer['request_id'])->first() : null], JSON_THROW_ON_ERROR),
-                'reason'=>$reason, 'created_at'=>now(),
-            ]);
-            app(OrderFinancialAuditService::class)->record($sourceOrder->fresh(), 'product_reassigned',
-                'order_reassignment_transfers', $receiptId, ['target_order_id' => $replacement->id,
-                    'customer_amount_transferred' => $customerShare], $adminId);
-            OrderWorkItemEvent::query()->create(['work_item_id'=>$item->id, 'order_id'=>$replacement->id,
-                'order_detail_id'=>$line->id, 'actor_id'=>$adminId, 'actor_type'=>'admin',
-                'event_key'=>'reassigned_to_other_vendor', 'status_before'=>$priorStatus,
-                'status_after'=>'awaiting_admin', 'snapshot'=>['transfer_id'=>$receiptId,
-                    'source_order_id'=>$sourceOrder->id, 'source_seller_id'=>$before['seller_id'],
-                    'target_order_id'=>$replacement->id, 'target_seller_id'=>$target->user_id,
-                    'customer_amount'=>$customerShare, 'reason'=>$reason], 'created_at'=>now()]);
+        if ($oldPricing) {
+            $vendorGoodsShare = (float) ($fulfillmentTransfer['goods']
+                ?? max(0, (float) $item->vendor_net_amount - (float) $item->shipping_vendor_cost));
+            $oldPricing->procurement_amount = max(0, (float) $oldPricing->procurement_amount - $vendorGoodsShare);
+            $oldPricing->merchandise_sale = max(0, (float) $oldPricing->merchandise_sale - $merchandiseShare);
+            $oldPricing->snapshot = app(OrderVendorPricingService::class)->summary($sourceOrder->fresh(), (float) $oldPricing->procurement_amount);
+            $oldPricing->save();
+        }
+        $this->applyFulfillmentTransfer($fulfillmentTransfer, $line, $sourceOrder, $replacement, $adminId, $reason);
+        $remainingVendorGoods = $units->filter(fn ($unit) => $unit->id !== $item->id)
+            ->sum(fn ($unit) => max(0, (float) $unit->vendor_net_amount - (float) $unit->shipping_vendor_cost));
+        if ($oldPricing) $remainingVendorGoods = (float) $oldPricing->procurement_amount;
+        $transactionSplit = $this->transferHeldTransaction($sourceOrder, $replacement, $customerShare,
+            $customerRatio, $shippingShare, $remainingVendorGoods, $oldPricing !== null);
+        $priorStatus = $item->status;
+        $item->forceFill(['order_id'=>$replacement->id, 'seller_id'=>$target->user_id, 'product_id'=>$target->id,
+            'status'=>'awaiting_admin', 'vendor_unit_price'=>$targetPrice, 'customer_total'=>$customerShare,
+            'vendor_net_amount'=>null, 'expected_delivery_at'=>null, 'vendor_payment_due_at'=>null,
+            'shipping_vendor_cost'=>null, 'sent_to_vendor_at'=>null, 'vendor_response_due_at'=>null,
+            'vendor_responded_at'=>null, 'vendor_response'=>null, 'assigned_by_admin_id'=>$adminId])->save();
+        $receiptId = DB::table('order_reassignment_transfers')->insertGetId([
+            'work_item_id'=>$item->id, 'order_detail_id'=>$line->id,
+            'source_order_id'=>$sourceOrder->id, 'target_order_id'=>$replacement->id,
+            'source_seller_id'=>$before['seller_id'], 'target_seller_id'=>$target->user_id,
+            'target_product_id'=>$target->id, 'admin_id'=>$adminId,
+            'customer_amount_transferred'=>$customerShare, 'shipping_amount_transferred'=>$shippingShare,
+            'before_snapshot'=>json_encode(['identity_confirmed_by_admin' => $adminId, 'source_product_id' => $sourceProduct->id, 'target_product_id' => $target->id, 'order'=>$before,'pricing'=>$oldPricingSnapshot,
+                'transaction'=>$transactionSplit['before'] ?? null,
+                'fulfillment'=>$fulfillmentTransfer], JSON_THROW_ON_ERROR),
+            'after_snapshot'=>json_encode(['source_order'=>$sourceOrder->only(array_keys($before)),
+                'source_pricing'=>$oldPricing?->toArray(), 'target_order'=>$replacement->only(array_keys($before)),
+                'transactions'=>$transactionSplit['after'] ?? null,
+                'fulfillment'=>$fulfillmentTransfer ? DB::table('vendor_fulfillment_requests')->where('id', $fulfillmentTransfer['request_id'])->first() : null], JSON_THROW_ON_ERROR),
+            'reason'=>$reason, 'created_at'=>now(),
+        ]);
+        app(OrderFinancialAuditService::class)->record($sourceOrder->fresh(), 'product_reassigned',
+            'order_reassignment_transfers', $receiptId, ['target_order_id' => $replacement->id,
+                'customer_amount_transferred' => $customerShare], $adminId);
+        OrderWorkItemEvent::query()->create(['work_item_id'=>$item->id, 'order_id'=>$replacement->id,
+            'order_detail_id'=>$line->id, 'actor_id'=>$adminId, 'actor_type'=>'admin',
+            'event_key'=>'reassigned_to_other_vendor', 'status_before'=>$priorStatus,
+            'status_after'=>'awaiting_admin', 'snapshot'=>['transfer_id'=>$receiptId,
+                'source_order_id'=>$sourceOrder->id, 'source_seller_id'=>$before['seller_id'],
+                'target_order_id'=>$replacement->id, 'target_seller_id'=>$target->user_id,
+                'customer_amount'=>$customerShare, 'reason'=>$reason], 'created_at'=>now()]);
+        if (!$beforeRelease) {
             \App\Models\Notification::query()->create(['sent_by'=>'admin','sent_to'=>'seller',
                 'seller_id'=>$before['seller_id'], 'title'=>'إعادة تعيين منتج من الطلب',
                 'description'=>'تم نقل المنتج #'.$line->id.' من الطلب #'.$sourceOrder->id.' إلى تاجر بديل بواسطة الإدارة.',
                 'notification_count'=>1, 'status'=>1]);
-            return $replacement;
-        });
+        }
+        return $replacement;
     }
 
     private function prepareFulfillmentTransfer(Order $order, OrderDetail $line, OrderWorkItem $item): ?array
@@ -319,10 +384,14 @@ class OrderItemReassignmentService
 
     private function sameProduct(Product $source, Product $target): bool
     {
-        return trim(mb_strtolower((string) $source->getRawOriginal('name'))) === trim(mb_strtolower((string) $target->getRawOriginal('name')))
+        if ($source->product_type !== $target->product_type) return false;
+        if (trim(mb_strtolower((string) $source->getRawOriginal('name'))) === trim(mb_strtolower((string) $target->getRawOriginal('name')))
             && (int) $source->category_id === (int) $target->category_id
-            && (string) $source->product_type === (string) $target->product_type
-            && (!$source->brand_id || (int) $source->brand_id === (int) $target->brand_id);
+            && (!$source->brand_id || (int) $source->brand_id === (int) $target->brand_id)) {
+            return true;
+        }
+
+        return $source->product_type === 'physical' && app(ProductGroupService::class)->shareGroup((int) $source->id, (int) $target->id);
     }
 
     private function moveStock(Product $source, Product $target, OrderDetail $line): void

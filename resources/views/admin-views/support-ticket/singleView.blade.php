@@ -4,6 +4,20 @@
 
 @push('css_or_js')
     <link rel="stylesheet" href="{{ dynamicAsset(path: 'public/assets/new/back-end/libs/owl-carousel/owl.carousel.min.css')}}"/>
+    <style>
+        /* Readable chat bubbles for customer tickets: own (admin) on one side, customer on the other. */
+        .support-ticket-messages{height:clamp(320px,56vh,620px)!important;background:linear-gradient(#f8faff,#f4f7fc);gap:6px}
+        .support-ticket-messages .outgoing_msg,.support-ticket-messages .incoming_msg{display:flex;margin-bottom:6px}
+        .support-ticket-messages .outgoing_msg{justify-content:flex-start}
+        .support-ticket-messages .incoming_msg{justify-content:flex-end}
+        .support-ticket-messages .sent_msg,.support-ticket-messages .received_msg{width:auto!important;max-width:min(76%,560px)}
+        .support-ticket-messages p{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;unicode-bidi:plaintext;text-align:start;
+            font-size:14px;line-height:1.75;border-radius:16px!important;padding:9px 14px!important;box-shadow:0 1px 2px rgba(23,41,66,.06)}
+        .support-ticket-messages .outgoing_msg p{background:#1a428a!important;color:#fff!important;border-start-start-radius:5px!important}
+        .support-ticket-messages .incoming_msg p{background:#fff!important;border:1px solid #dce4f0;border-start-end-radius:5px!important}
+        .support-ticket-messages .time_date,.support-ticket-messages small{font-size:11px;color:#64748b}
+        #msgInputValue{min-height:48px;max-height:160px;unicode-bidi:plaintext}
+    </style>
 @endpush
 
 @section('content')
@@ -426,7 +440,7 @@
             function append(m){if(!box||seen.has(String(m.id)))return;seen.add(String(m.id));const admin=m.sender_type==='admin',el=document.createElement('div');el.className=admin?'outgoing_msg':'incoming_msg';el.innerHTML=admin?'<div class="sent_msg w-100"><div class="d-flex justify-content-end"><p class="bg-F1F7FF text-dark rounded-10 px-3 py-2 mb-1 overflow-wrap-anywhere">'+esc(m.body).replace(/\n/g,'<br>')+'</p></div></div>':'<div class="received_msg"><div class="d-flex justify-content-start"><p class="bg-body text-dark rounded-10 px-3 py-2 mb-1 overflow-wrap-anywhere">'+esc(m.body).replace(/\n/g,'<br>')+'</p></div></div>';box.prepend(el);}
             async function refresh(){try{const r=await fetch(endpoint,{headers:{Accept:'application/json','X-Requested-With':'XMLHttpRequest'}});if(!r.ok)return;const d=await r.json();if(!ready){d.messages.forEach(m=>seen.add(String(m.id)));ready=true;return}d.messages.forEach(append)}catch(_){}}
             if(form)form.addEventListener('submit',async e=>{e.preventDefault();const b=form.querySelector('button[type="submit"]');if(b)b.disabled=true;try{const r=await fetch(form.action,{method:'POST',body:new FormData(form),headers:{Accept:'application/json','X-Requested-With':'XMLHttpRequest'}});if(!r.ok)throw 0;const d=await r.json();ready=true;d.messages.forEach(append);form.reset()}catch(_){form.submit()}finally{if(b)b.disabled=false}});
-            refresh();setInterval(refresh,7000);
+            refresh();setInterval(refresh,4000);
         })();
 
     </script>

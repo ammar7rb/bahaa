@@ -1467,6 +1467,9 @@
                                             {{ $order->customer['email'] }}
                                         </a>
                                     </span>
+                                        @if(!$order->is_guest && \App\Utils\Helpers::module_permission_check('people'))
+                                            <a class="btn btn-sm btn-outline-primary align-self-start mt-1" href="{{ route('admin.customer.accounts.index', ['page' => 'list', 'customer_id' => $order->customer['id']]) }}#ca-start-chat">مراسلة العميل</a>
+                                        @endif
                                     @endif
 
                                 </div>
@@ -2246,7 +2249,10 @@
           data-order-id="{{ $order['id'] }}"></span>
     <span id="edit-order-product-modal-view"
           data-action="{{ route('admin.orders.edit-order-product-modal-view') }}"></span>
-    <div class="content container-fluid">@include('admin-views.order.partials._timeline')</div>
+    <div class="content container-fluid">
+        @include('admin-views.order.partials._saved-vendor-choices')
+        @include('admin-views.order.partials._timeline')
+    </div>
 @endsection
 
 @push('script')

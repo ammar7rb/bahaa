@@ -88,6 +88,7 @@ class AdminOrderGateController extends Controller
             'shipping_instructions' => ['nullable', 'string', 'max:5000'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.vendor_unit_price' => ['required', 'numeric', 'min:0', 'max:999999999999'],
+            'items.*.approved_line_procurement' => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
             'items.*.shipping_customer_cost' => ['required', 'numeric', 'min:0', 'max:999999999999'],
             'items.*.shipping_vendor_cost' => ['required', 'numeric', 'min:0', 'max:999999999999'],
             'items.*.expected_delivery_at' => ['required', 'date', 'after_or_equal:today'],

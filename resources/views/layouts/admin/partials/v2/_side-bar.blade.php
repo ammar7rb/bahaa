@@ -53,6 +53,9 @@
             </div>
             <div class="v2-ctx-group">
                 <div class="v2-ctx-group-head"><span>{{ translate('vendor_Products') }}</span></div>
+                <a class="v2-nav-item {{ request()->routeIs('admin.products.groups.*') ? 'v2-is-active' : '' }}" data-item="product-groups" href="{{ route('admin.products.groups.index') }}">
+                    <span class="v2-nav-btn"><span class="v2-nav-label">المنتج الواحد عند أكثر من تاجر</span></span>
+                </a>
                 <a class="v2-nav-item {{ str_contains(url()->current().'?request_status='.request()->get('request_status'),'admin/products/list/vendor?request_status=0') ? 'v2-is-active' : '' }}" data-item="vendor-new-products" href="{{ route('admin.products.review-queue') }}">
                     <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('new_Products_Requests') }}</span></span>
                     <div class="v2-nav-right">

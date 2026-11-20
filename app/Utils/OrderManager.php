@@ -1407,6 +1407,7 @@ class OrderManager
             }
             DB::table('customer_checkout_operations')->where('id', $operation->id)->update(['consumed_at' => now(), 'order_ids' => json_encode($ids), 'updated_at' => now()]);
             $eligibility->reevaluateCustomer((int) $info['customer_id']);
+            if ($operation->first_exception) $eligibility->afterFirstOrderPlaced($ids);
             return $ids;
         }, 3);
     }

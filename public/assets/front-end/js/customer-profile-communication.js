@@ -22,7 +22,9 @@
     let busy = false;
     let stopped = false;
     const row = (item, full) => {
-        const element = document.createElement(item.url ? 'a' : 'article');
+        // A notice with its own action buttons is not itself a link (no nested links).
+        const hasActions = full && Array.isArray(item.actions) && item.actions.length > 0;
+        const element = document.createElement(item.url && !hasActions ? 'a' : 'article');
         element.className = full ? 'customer-communication-item' : 'customer-preview-row';
         if (item.current === false) element.classList.add('is-previous');
         if (item.current === true) element.classList.add('is-current');
@@ -37,6 +39,20 @@
         const description = document.createElement(full ? 'p' : 'span');
         description.textContent = item.description;
         body.append(title, description);
+        if (full && Array.isArray(item.actions) && item.actions.length) {
+            const actions = document.createElement('p');
+            actions.className = 'customer-notice-actions';
+            item.actions.forEach(action => {
+                const url = new URL(action.url, location.origin);
+                if (url.origin !== location.origin) return;
+                const link = document.createElement('a');
+                link.className = 'customer-notice-action is-' + (action.style || 'outline');
+                link.href = url.href; link.textContent = action.label;
+                link.addEventListener('click', event => event.stopPropagation());
+                actions.append(link);
+            });
+            body.append(actions);
+        }
         if (item.created_at) {
             const time = document.createElement('time');
             time.dateTime = item.created_at;

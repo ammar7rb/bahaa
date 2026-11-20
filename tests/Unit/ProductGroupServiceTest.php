@@ -1,0 +1,95 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Services\ProductGroupService;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+class ProductGroupServiceTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Schema::create('products', function (Blueprint $t) {
+            $t->id(); $t->string('name'); $t->string('code')->nullable(); $t->integer('user_id'); $t->string('added_by');
+            $t->integer('request_status')->default(1); $t->integer('status')->default(1); $t->decimal('unit_price')->default(10);
+            $t->integer('current_stock')->default(5); $t->string('thumbnail')->nullable();
+        });
+        Schema::create('sellers', function (Blueprint $t) { $t->id(); $t->string('f_name')->nullable(); $t->string('l_name')->nullable(); $t->string('status'); $t->timestamp('created_at')->nullable(); });
+        Schema::create('shops', function (Blueprint $t) { $t->id(); $t->integer('seller_id'); $t->string('name'); });
+        Schema::create('seller_packages', function (Blueprint $t) { $t->id(); $t->integer('search_priority')->default(0); });
+        Schema::create('seller_package_subscriptions', function (Blueprint $t) {
+            $t->id(); $t->integer('seller_id'); $t->integer('seller_package_id'); $t->string('package_name')->nullable();
+            $t->string('payment_status'); $t->string('status'); $t->timestamp('starts_at'); $t->timestamp('expires_at');
+        });
+        (require base_path('database/migrations/2026_11_21_000001_create_product_groups.php'))->up();
+        DB::table('sellers')->insert([
+            ['id' => 1, 'status' => 'approved', 'created_at' => '2026-01-01 10:00:00'],
+            ['id' => 2, 'status' => 'approved', 'created_at' => '2025-06-01 10:00:00'],
+            ['id' => 3, 'status' => 'approved', 'created_at' => '2025-06-01 18:00:00'],
+        ]);
+        foreach ([1, 2, 3] as $id) DB::table('shops')->insert(['seller_id' => $id, 'name' => 'Shop '.$id]);
+        DB::table('products')->insert([
+            ['id' => 11, 'name' => 'جهاز قياس الضغط', 'user_id' => 1, 'added_by' => 'seller', 'code' => 'BP-1'],
+            ['id' => 12, 'name' => 'جهاز  قياس الضغط', 'user_id' => 2, 'added_by' => 'seller', 'code' => null],
+            ['id' => 13, 'name' => 'Other', 'user_id' => 3, 'added_by' => 'seller', 'code' => 'bp-1'],
+        ]);
+    }
+
+    private function package(int $sellerId, int $priority): void
+    {
+        $packageId = DB::table('seller_packages')->insertGetId(['search_priority' => $priority]);
+        DB::table('seller_package_subscriptions')->insert(['seller_id' => $sellerId, 'seller_package_id' => $packageId, 'package_name' => 'P'.$priority,
+            'payment_status' => 'paid', 'status' => 'active', 'starts_at' => now()->subDay(), 'expires_at' => now()->addMonth()]);
+    }
+
+    public function test_suggestions_match_by_normalized_name_and_by_code_across_vendors(): void
+    {
+        DB::table('products')->insert(['id' => 14, 'name' => 'Unrelated product', 'user_id' => 3, 'added_by' => 'seller']);
+        $suggestions = app(ProductGroupService::class)->suggestions();
+        $sets = $suggestions->map(fn ($s) => $s['products']->pluck('id')->sort()->values()->all())->all();
+        $this->assertContains([11, 12], $sets);
+        $this->assertContains([11, 13], $sets);
+        $this->assertCount(2, $sets);
+    }
+
+    public function test_highest_package_wins_then_oldest_vendor_then_admin_choice(): void
+    {
+        $service = app(ProductGroupService::class);
+        $this->package(1, 5);
+        $group = $service->create('ضغط', [11, 12, 13], 9);
+        $this->assertSame(11, (int) DB::table('product_groups')->find($group)->leader_product_id, 'highest package wins');
+
+        DB::table('seller_package_subscriptions')->delete();
+        $service->refresh($group);
+        $row = DB::table('product_groups')->find($group);
+        // Sellers 2 and 3 joined the same day with no package: the administration must decide.
+        $this->assertTrue((bool) $row->needs_admin_decision);
+
+        $service->setLeader($group, 13);
+        $row = DB::table('product_groups')->find($group);
+        $this->assertSame(13, (int) $row->leader_product_id);
+        $this->assertSame('اختيار الإدارة', $row->leader_reason);
+    }
+
+    public function test_storefront_hides_every_member_except_the_leader(): void
+    {
+        $service = app(ProductGroupService::class);
+        $this->package(2, 3);
+        $service->create('ضغط', [11, 12], 9);
+        $query = DB::table('products');
+        app(\App\Services\VendorAdvertisingAccessService::class)->constrain($query);
+        $this->assertSame([12, 13], $query->orderBy('id')->pluck('id')->map(fn ($id) => (int) $id)->all());
+    }
+
+    public function test_groups_need_two_vendors_and_a_product_belongs_to_one_group(): void
+    {
+        $service = app(ProductGroupService::class);
+        $service->create('ضغط', [11, 12], 9);
+        $this->expectException(\DomainException::class);
+        $service->create('مكرر', [11, 13], 9);
+    }
+}
