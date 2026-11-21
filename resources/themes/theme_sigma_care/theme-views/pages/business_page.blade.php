@@ -30,7 +30,9 @@
             </div>
 
             @endif
-            @if($businessPage->slug === 'medical-devices-accessories')
+            @if($businessPage->slug === 'buy-now-pay-later')
+                @include('theme-views.partials._care-bnpl-body')
+            @elseif($businessPage->slug === 'medical-devices-accessories')
                 @include('medical-devices._styles')
                 @php
                     $catalogDevices = \App\Models\CompanyMedicalDevice::published()->paginate(24);
