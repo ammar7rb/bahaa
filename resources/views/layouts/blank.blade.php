@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="{{ dynamicAsset(path: 'public/assets/back-end/css/installation.css') }}">
 
     {!! ToastMagic::styles() !!}
+    <link rel="stylesheet" href="{{ dynamicAsset(path: 'public/assets/front-end/css/sigma-font.css') }}?v=20261121">
 </head>
 
 <body>

@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="{{ dynamicAsset(path: 'public/assets/back-end/libs/bootstrap-5/bootstrap.min.css') }}">
 
     @stack('script')
+    <link rel="stylesheet" href="{{ asset('assets/front-end/css/sigma-font.css') }}?v=20261121">
 </head>
 <body>
     @yield('content')

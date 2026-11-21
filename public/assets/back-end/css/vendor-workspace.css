@@ -1,5 +1,4 @@
-@font-face{font-family:VendorCare;src:url('../fonts/vendor-care.ttf') format('truetype');font-weight:100 900;font-display:swap}
-.app-v2.vendor-shell{--v2-primary:#1a428a;--v2-primary-hover:#14356f;--v2-primary-soft:#edf2fb;--v2-bg:#f4f7fb;--v2-fg:#172942;--v2-fg-dim:#52627a;--v2-fg-muted:#52627a;--v2-border:#dce4f0;--v2-border-strong:#dce4f0;--v2-font:VendorCare,Cairo,sans-serif;--v2-header-h:76px;direction:inherit;grid-template-columns:256px minmax(0,1fr)!important;grid-template-rows:76px minmax(0,1fr);grid-template-areas:"ctx header" "ctx main"!important;transition:none;color:var(--v2-fg);font-family:var(--v2-font)}
+.app-v2.vendor-shell{--v2-primary:#1a428a;--v2-primary-hover:#14356f;--v2-primary-soft:#edf2fb;--v2-bg:#f4f7fb;--v2-fg:#172942;--v2-fg-dim:#52627a;--v2-fg-muted:#52627a;--v2-border:#dce4f0;--v2-border-strong:#dce4f0;--v2-font:var(--sigma-font,Tahoma,sans-serif);--v2-header-h:76px;direction:inherit;grid-template-columns:256px minmax(0,1fr)!important;grid-template-rows:76px minmax(0,1fr);grid-template-areas:"ctx header" "ctx main"!important;transition:none;color:var(--v2-fg);font-family:var(--v2-font)}
 .app-v2.vendor-shell :is(h1,h2,h3,h4,h5,h6,input,select,textarea,button){font-family:var(--v2-font)}
 .app-v2.vendor-shell ::selection{background:#1a428a;color:#fff}.app-v2.vendor-shell input,.app-v2.vendor-shell textarea{caret-color:#1a428a}.app-v2.vendor-shell :focus-visible{outline:3px solid #1a428a;outline-offset:3px}.app-v2.vendor-shell ::-webkit-scrollbar{width:5px;height:5px}.app-v2.vendor-shell ::-webkit-scrollbar-thumb{background:#b4c3d9;border-radius:8px}
 .app-v2.vendor-shell>.v2-header{grid-area:header;direction:inherit;padding:0 28px;gap:20px;background:#fff;border-bottom:1px solid #dce4f0;min-width:0;z-index:110}
@@ -44,7 +43,7 @@
 .vendor-account-id-actions{display:flex;align-items:center;gap:12px}.vendor-account-id-actions input{min-width:0;flex:1}.vendor-account-id-actions .btn{white-space:nowrap;flex-shrink:0}
 
 /* Vendor feedback uses the workspace palette and the language's reading edge. */
-body.v2-active .toast-container{top:88px;bottom:auto;left:24px;right:auto;width:min(400px,calc(100vw - 32px));inset-inline-start:24px;inset-inline-end:auto;font-family:VendorCare,Cairo,sans-serif;z-index:10000}
+body.v2-active .toast-container{top:88px;bottom:auto;left:24px;right:auto;width:min(400px,calc(100vw - 32px));inset-inline-start:24px;inset-inline-end:auto;font-family:var(--sigma-font,Tahoma,sans-serif);z-index:10000}
 html[dir="rtl"] body.v2-active .toast-container{right:24px;left:auto}
 body.v2-active .toast-container .toast-item{width:100%;max-width:none;background:#fff;color:#172942;border:0;border-radius:16px;padding:18px;box-shadow:0 12px 36px rgba(23,41,66,.16);text-align:start}
 body.v2-active .toast-container .toast-item-content-center{gap:12px!important;align-items:flex-start}

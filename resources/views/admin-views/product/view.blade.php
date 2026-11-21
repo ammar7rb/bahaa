@@ -3,7 +3,7 @@
 @section('title', translate('product_Preview'))
 
 @push('css_or_js')
-<link rel="stylesheet" href="{{ dynamicAsset(path: 'public/assets/back-end/css/admin-product-sigma.css') }}?v=20261023-1">
+<link rel="stylesheet" href="{{ dynamicAsset(path: 'public/assets/back-end/css/admin-product-sigma.css') }}?v=20261121">
 @endpush
 
 @section('content')

@@ -84,7 +84,7 @@ body.v2-active {
      Arabic labels (and several long English labels) into ellipses. */
   --v2-ctx-w: 300px;
 
-  --v2-font: "Inter", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --v2-font: var(--sigma-font, "Segoe UI", Tahoma, sans-serif);
 
   display: grid;
   grid-template-rows: var(--v2-header-h) 1fr;
@@ -860,7 +860,7 @@ body.v2-active {
   z-index: 500;
   background: #1A2236;
   color: #FFFFFF;
-  font-family: "Inter", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--v2-font);
   font-size: 12px;
   font-weight: 500;
   line-height: 1;
@@ -1361,7 +1361,7 @@ body:has(.app-v2.v2-theme-dark) .v2-tooltip::before {
   pointer-events: none;
   transform: translateX(-8px);
   transition: opacity 140ms ease, transform 140ms ease;
-  font-family: "Inter", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--v2-font);
   font-size: 14px;
   color: var(--v2-sidebar-fg, #1A2236);
 }
@@ -1396,7 +1396,7 @@ body:has(.app-v2.v2-theme-dark) .v2-tooltip::before {
   display: flex; align-items: flex-start; justify-content: center;
   padding-top: 14vh;
   animation: v1FadeIn 140ms ease-out;
-  font-family: "Inter", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--v2-font);
 }
 .v2-palette-scrim[hidden] { display: none; }
 .v2-palette-scrim * { box-sizing: border-box; }
@@ -1627,7 +1627,7 @@ body:has(.app-v2.v2-theme-dark) .v2-kbd {
     0 32px 64px -12px rgba(15, 23, 42, 0.24),
     0 12px 24px -8px rgba(15, 23, 42, 0.10),
     0 0 0 1px rgba(15, 23, 42, 0.05);
-  font-family: "Inter", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--v2-font);
   color: var(--v2-fg, #0F172A);
   opacity: 0;
   transform: translateY(10px) scale(0.98);

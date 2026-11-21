@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ dynamicAsset(path: 'public/assets/back-end/css/vendor-v2.css') }}">
+    <link rel="stylesheet" href="{{ dynamicAsset(path: 'public/assets/back-end/css/vendor-v2.css') }}?v=20261121">
     <link rel="stylesheet" href="{{ dynamicAsset(path: 'public/assets/back-end/css/vendor-dark-mode.css') }}?v={{ filemtime(public_path('assets/back-end/css/vendor-dark-mode.css')) }}">
     <link rel="stylesheet" href="{{ dynamicAsset(path: 'public/assets/back-end/css/vendor-account.css') }}?v={{ filemtime(public_path('assets/back-end/css/vendor-account.css')) }}">
     <link rel="stylesheet" href="{{ dynamicAsset(path: 'public/assets/back-end/css/vendor-avatar.css') }}?v={{ filemtime(public_path('assets/back-end/css/vendor-avatar.css')) }}">
@@ -31,6 +31,7 @@
 
     <link rel="stylesheet" href="{{ dynamicAsset(path: 'public/assets/sigma-motion/sigma-motion.css') }}?v={{ filemtime(public_path('assets/sigma-motion/sigma-motion.css')) }}">
     @stack('css_or_js')
+    <link rel="stylesheet" href="{{ dynamicAsset(path: 'public/assets/front-end/css/sigma-font.css') }}?v=20261121">
 </head>
 
 <body class="footer-offset {{ env('APP_MODE')=='demo'?'demo':'' }} v2-active" id="{{ env('APP_MODE')=='demo'?'demo':'' }}">

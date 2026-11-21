@@ -48,6 +48,7 @@
     @endif
 
     {!! ToastMagic::styles() !!}
+    <link rel="stylesheet" href="{{ dynamicAsset(path: 'public/assets/front-end/css/sigma-font.css') }}?v=20261121">
 </head>
 <body>
     <button class="admin-auth-theme-toggle" type="button" onclick="window.baToggleAdminTheme(); return false;" aria-label="{{ translate('dark_mode') }}"><span data-admin-theme-icon aria-hidden="true">&#9790;</span></button>

@@ -134,7 +134,7 @@ Counts retain semantic alert/success colors. Status badges use the shipped dange
 
 ## Typography
 
-**Display and Body Font:** local Vazirmatn, registered as `VendorCare`, with Cairo and sans-serif fallbacks. The variable face covers weights 100–900 and uses `font-display: swap`; its asset is `public/assets/back-end/fonts/vendor-care.ttf`.
+**Display and Body Font:** IBM Plex Sans Arabic, registered as `SigmaSans` in the shared `public/assets/front-end/css/sigma-font.css` (WOFF2 subsets in `public/assets/front-end/fonts/brand/`, weights 400–700, `font-display: swap`). Every admin, vendor, payment and auth page loads that stylesheet last, and `--v2-font` resolves to it.
 
 ### Hierarchy
 

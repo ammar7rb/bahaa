@@ -1,4 +1,4 @@
-.app-v2 { --v2-primary:#075acb; --v2-bg:#f6f8fc; --v2-success:#11875d; --v2-danger:#c62828; --v2-font:"Cairo","Inter",sans-serif; }
+.app-v2 { --v2-primary:#075acb; --v2-bg:#f6f8fc; --v2-success:#11875d; --v2-danger:#c62828; --v2-font:var(--sigma-font,Tahoma,sans-serif); }
 .app-v2 .v2-main { color:var(--v2-fg); font-family:var(--v2-font); }
 .app-v2 .v2-main .card { background:var(--v2-surface); border-radius:18px; }
 .app-v2 .v2-main .form-control { color:var(--v2-fg); background:var(--v2-surface); border-color:var(--v2-border-strong); border-radius:12px; }
