@@ -1,3 +1,8 @@
+@once
+    @push('css_or_js')
+        <link rel="stylesheet" href="{{ asset('assets/front-end/css/care-order-summary.css') }}?v=2">
+    @endpush
+@endonce
 <?php $paymentPresentation = $paymentPresentation ?? app(\App\Services\OrderPaymentSummaryService::class)->forCustomerDetails($order); /* tab pages do not pass it */ ?>
 
 <?php
@@ -142,7 +147,7 @@ foreach ($order->details as $key => $detail) {
                             <div class="fs-12 d-flex justify-content-start gap-2">
                                 <span class="text-muted text-capitalize">{{translate('payment_by')}} :</span>
                                 <span
-                                    class="text-dark text-capitalize fw-semibold">{{translate($order['payment_method'])}}</span>
+                                    class="text-dark text-capitalize fw-semibold">{{ customerOrderPaymentMethod($order) }}</span>
                             </div>
                             <div class="fs-12 d-flex justify-content-start gap-2">
                                 <span class="text-muted text-capitalize">{{translate('Amount')}} :</span>
@@ -298,12 +303,6 @@ foreach ($order->details as $key => $detail) {
             <a href="{{ route('account-order-details', ['id'=>$order->id]) }}"
                class="{{Request::is('account-order-details')  ? 'active' :''}} text-capitalize">{{translate('order_summary')}}</a>
             @if($order->order_type != 'POS')
-                <a href="{{ route('account-order-details-delivery-man-info', ['id'=>$order->id]) }}"
-                   class="{{Request::is('account-order-details-delivery-man-info')  ? 'active' :''}} text-capitalize">{{translate('delivery_man_info')}}</a>
-                <a href="{{ route('account-order-details-reviews', ['id'=>$order->id]) }}"
-                   class="{{ Request::is('account-order-details-reviews')  ? 'active' :''}} text-capitalize">
-                    {{ translate('reviews') }}
-                </a>
                 <a href="{{route('track-order.order-wise-result-view',['order_id'=>$order['id']])}}"
                    class="{{Request::is('track-order/order-wise-result-view*')  ? 'active' :''}} text-capitalize">
                     {{ translate('track_order') }}
@@ -314,41 +313,7 @@ foreach ($order->details as $key => $detail) {
 </div>
 
 @if($order->payment_method == 'offline_payment' && isset($order->offlinePayments))
-    <div class="modal fade" id="verificationModal" tabindex="-1">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-body p-0 rtl">
-                    <div class="d-flex justify-content-end gap-2 p-2">
-                        <button class="close-custom-btn btn d-center border-0 fs-16 p-1 w-30 h-30 rounded-pill"
-                                type="button" data-bs-dismiss="modal" aria-label="Close">
-                            <span class="top--02" aria-hidden="true">&times;</span>
-                        </button>
-                    </div>
-                    <div class="pt-0 px-3 px-sm-4 pb-4">
-                        <h3 class="text-center mb-4">{{ translate('Payment_Verification') }}</h3>
-                        <div class="d-flex flex-column gap-3">
-
-                            @foreach ($order->offlinePayments->payment_info as $key=>$value)
-                                @if ($key != 'method_id')
-                                    <div class="fs-12 d-flex justify-content-start gap-2">
-                                        <span class="text-muted text-capitalize">{{ translatePaymentText($key) }} :</span>
-                                        <span class="text-dark text-capitalize fw-semibold"> {{ formatOrderPaymentInfoValue($value, 'N/a') }}</span>
-                                    </div>
-                                @endif
-                            @endforeach
-                            @if($order->payment_note)
-                                <div class="fs-12 d-flex justify-content-start gap-2">
-                                    <span class="text-muted text-capitalize">{{translate('Payment_Note')}} :</span>
-                                    <span
-                                        class="text-dark text-capitalize fw-semibold">{{ $order->payment_note }} </span>
-                                </div>
-                            @endif
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+    @include('theme-views.users-profile.account-order-details._payment-verification')
 @endif
 @if($order?->latestEditHistory?->order_due_payment_method === 'offline_payment' && !empty($order?->latestEditHistory?->order_due_payment_info))
     <div class="modal fade" id="orderDuePaymentInfoModal" tabindex="-1">

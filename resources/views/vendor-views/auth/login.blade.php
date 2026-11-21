@@ -35,6 +35,7 @@
         </style>
     @endif
 
+    <script src="{{ asset('assets/front-end/js/egypt-phone-validation.js') }}?v={{ filemtime(public_path('assets/front-end/js/egypt-phone-validation.js')) }}" defer></script>
     {!! ToastMagic::styles() !!}
 </head>
 
@@ -79,7 +80,7 @@
                             <label class="input-label" for="signingVendorEmail">{{ translate('sigma_email_or_phone') }}</label>
 
                             <input type="text" class="form-control form-control-lg" name="email"
-                                id="signingVendorEmail" tabindex="1" placeholder="{{ translate('sigma_email_or_phone') }}"
+                                id="signingVendorEmail" data-strict-phone-identity tabindex="1" placeholder="{{ translate('sigma_email_or_phone') }}"
                                 aria-label="{{ translate('sigma_email_or_phone') }}" required>
                         </div>
                         <div class="js-form-message form-group">

@@ -71,12 +71,95 @@ class OrderPresentationFollowupTest extends TestCase
         $line = new OrderDetail();
         $line->setRelation('refundRequest', collect([new RefundRequest(['status' => 'refunded', 'amount' => 25])]));
         $order->setRelation('details', collect([$line]));
+        $order->setRelation('offlinePayments', null);
         $view = resource_path('themes/theme_sigma_care/theme-views/users-profile/account-order-details/_care-overview.blade.php');
 
         foreach (['ar' => ['طلب #52', 'تم رد جزء من المبلغ', '25.00 ج.م'], 'en' => ['Order #52', 'Partially refunded', '25.00 EGP']] as $locale => $expected) {
             app()->setLocale($locale);
             $html = view()->file($view, compact('order'))->render();
             foreach ($expected as $text) $this->assertStringContainsString($text, $html);
+        }
+    }
+
+    public function test_customer_payment_panel_shows_selected_method_and_receipt_without_raw_data(): void
+    {
+        app()->setLocale('ar');
+        $order = (new Order())->forceFill(['id' => 52, 'payment_method' => 'offline_payment']);
+        $info = ['recipient_method_snapshot' => ['channel' => 'instapay', 'fields' => ['internal-account']],
+            'order_total' => '290.000', 'payment_proof' => ['image_name' => 'test-file.webp', 'storage' => 'public']];
+        $order->setRelation('offlinePayments', new \App\Models\OfflinePayments(['payment_info' => $info]));
+        $view = resource_path('themes/theme_aster/theme-views/users-profile/account-order-details/_payment-verification.blade.php');
+        $html = view()->file($view, compact('order'))->render();
+        $this->assertStringContainsString('إنستا باي', $html);
+        $this->assertStringContainsString('290.00 ج.م', $html);
+        $this->assertStringContainsString('/customer/orders/52/payment-proof', $html);
+        $this->assertStringNotContainsString('internal-account', $html);
+        $this->assertStringNotContainsString('test-file.webp', $html);
+        $order->payment_method = 'pay_by_wallet';
+        $this->assertSame('رصيد المشتريات', customerOrderPaymentMethod($order));
+        $this->assertNull(customerOrderPaymentProof(['payment_proof' => ['image_name' => '../not-a-receipt.webp']]));
+    }
+
+    public function test_receipt_is_returned_only_for_its_registered_owner(): void
+    {
+        Schema::create('orders', function (Blueprint $table) {
+            $table->id(); $table->integer('customer_id'); $table->boolean('is_guest');
+        });
+        Schema::create('offline_payments', function (Blueprint $table) {
+            $table->id(); $table->integer('order_id'); $table->text('payment_info');
+        });
+        $customer = new \App\Models\User();
+        $customer->id = 15;
+        auth('customer')->setUser($customer);
+        DB::table('orders')->insert([['id' => 71, 'customer_id' => 15, 'is_guest' => 0],
+            ['id' => 72, 'customer_id' => 16, 'is_guest' => 0], ['id' => 73, 'customer_id' => 15, 'is_guest' => 1]]);
+        DB::table('offline_payments')->insert(['order_id' => 71, 'payment_info' => json_encode([
+            'payment_proof' => ['image_name' => 'receipt.png', 'storage' => 'public'],
+        ])]);
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $image = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jx2kAAAAASUVORK5CYII=');
+        \Illuminate\Support\Facades\Storage::disk('public')->put('offline-payment/order-proof/receipt.png', $image);
+        $controller = app(\App\Http\Controllers\Customer\OrderPaymentRetryController::class);
+        $receipt = $controller->customerProof(71);
+        $this->assertSame($image, $receipt->getContent());
+        $this->assertStringContainsString('no-store', $receipt->headers->get('Cache-Control'));
+        foreach ([72, 73] as $orderId) {
+            try {
+                $controller->customerProof($orderId);
+                $this->fail('Receipt access must require the registered owner.');
+            } catch (\Illuminate\Database\Eloquent\ModelNotFoundException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
+    public function test_order_tracking_uses_only_current_vendor_events_for_each_portion(): void
+    {
+        Schema::create('vendor_fulfillment_requests', function (Blueprint $table) {
+            $table->id(); $table->integer('order_id'); $table->integer('seller_id'); $table->string('status');
+        });
+        Schema::create('vendor_fulfillment_events', function (Blueprint $table) {
+            $table->id(); $table->integer('request_id'); $table->string('event_type'); $table->json('metadata'); $table->timestamp('created_at')->nullable();
+        });
+        DB::table('vendor_fulfillment_requests')->insert([['id' => 1, 'order_id' => 52, 'seller_id' => 8, 'status' => 'shipping'],
+            ['id' => 2, 'order_id' => 52, 'seller_id' => 8, 'status' => 'available']]);
+        foreach ([['seller', 8, 'preparing'], ['admin', 8, 'shipping'], ['seller', 9, 'delivered']] as [$actor, $id, $event]) {
+            DB::table('vendor_fulfillment_events')->insert(['request_id' => 1, 'event_type' => $event,
+                'metadata' => json_encode(['actor' => $actor, 'actor_id' => $id])]);
+        }
+        $order = (new Order())->forceFill(['id' => 52, 'seller_is' => 'seller', 'seller_id' => 8, 'order_status' => 'out_for_delivery']);
+        $portions = app(\App\Services\CustomerVendorTrackingService::class)->forOrder($order);
+        $this->assertSame('preparing', $portions[0]['stage']);
+        $this->assertNull($portions[1]['stage']);
+        $this->assertFalse(collect($portions[0]['steps'])->firstWhere('stage', 'shipping')['done']);
+    }
+
+    public function test_vendor_login_requires_a_complete_egyptian_phone_or_a_valid_email(): void
+    {
+        $rules = (new \App\Http\Requests\Vendor\LoginRequest())->rules();
+        foreach (['01012345678' => true, '٠١٠١٢٣٤٥٦٧٨' => true, 'vendor@example.test' => true,
+            '010123456789' => false, '0101234' => false] as $identity => $accepted) {
+            $this->assertSame($accepted, validator(['email' => $identity, 'password' => 'test-password'], $rules)->passes());
         }
     }
 

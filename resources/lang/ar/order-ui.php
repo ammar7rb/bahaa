@@ -2,6 +2,23 @@
 
 return [
     'order_number' => 'طلب #:id',
+    'order_number_label' => 'طلب',
+    'purchase_balance' => 'رصيد المشتريات',
+    'payment_confirmation' => 'تفاصيل الدفع',
+    'payment_note' => 'ملاحظة الدفع',
+    'receipt_image' => 'إيصال الدفع',
+    'open_receipt' => 'عرض الإيصال بالحجم الكامل',
+    'close_dialog' => 'إغلاق',
+    'seller_login_identity' => 'أدخل بريدًا إلكترونيًا صحيحًا أو رقم موبايل مصري من 11 رقمًا.',
+    'tracking_title' => 'تتبع الطلب',
+    'tracking_portion' => 'الجزء :number',
+    'tracking_unavailable' => 'لا توجد تحديثات من تاجر لهذا الطلب.',
+    'tracking' => [
+        'waiting' => 'في انتظار أول تحديث من التاجر',
+        'accepted' => 'قبله التاجر', 'preparing' => 'جارٍ تجهيز الطلب', 'ready' => 'جاهز للشحن',
+        'shipping' => 'في الطريق', 'delivered' => 'تم التسليم', 'canceled' => 'ألغاه التاجر',
+        'rejected' => 'رفضه التاجر', 'returned' => 'تم إرجاع الطلب', 'failed' => 'تعذّر التسليم',
+    ],
     'inbox_window' => 'آخر :days يومًا · :count إشعار في هذا العرض',
     'payment_status' => 'حالة الدفع',
     'order_status' => 'حالة الطلب',
@@ -27,6 +44,8 @@ return [
         'vodafone_cash' => 'فودافون كاش', 'bank_transfer' => 'تحويل بنكي',
     ],
     'payment_fields' => [
+        'order_total' => 'إجمالي الطلب', 'payment_reference' => 'مرجع الدفع',
+
         'sender_wallet_or_phone' => 'رقم محفظة أو هاتف المرسل', 'sender_phone' => 'رقم هاتف المرسل',
         'sender_identifier' => 'بيانات حساب المرسل', 'sender_name' => 'اسم المرسل',
         'payment_proof' => 'إثبات الدفع', 'payment_screenshot' => 'صورة الإيصال',

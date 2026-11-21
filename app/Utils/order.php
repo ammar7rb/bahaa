@@ -34,9 +34,50 @@ function orderPaymentDisplayFields(mixed $info, bool $includeProof = false): arr
     }, ARRAY_FILTER_USE_BOTH);
 }
 
+function customerOrderPaymentMethod(\App\Models\Order $order): string
+{
+    $method = $order->payment_method;
+    if (in_array($method, ['pay_by_wallet', 'purchase_wallet', 'customer_wallet', 'wallet'], true)) {
+        return orderUiText('purchase_balance');
+    }
+    if ($method !== 'offline_payment') return orderUiLabel('methods', $method);
+
+    $info = (array) $order->offlinePayments?->payment_info;
+    $channel = $info['payment_channel'] ?? data_get($info, 'recipient_method_snapshot.channel');
+    $name = $info['method_name'] ?? data_get($info, 'recipient_method_snapshot.name');
+    $key = match (strtolower(trim((string) $channel))) {
+        'wallet', 'electronic_wallet' => 'electronic_wallet',
+        'instapay', 'insta_pay' => 'instapay',
+        default => match (strtolower(trim(is_string($name) ? $name : ''))) {
+            'instapay', 'insta pay', 'insta_pay' => 'instapay',
+            'electronic wallet', 'electronic_wallet', 'wallet' => 'electronic_wallet',
+            default => null,
+        },
+    };
+    if ($key) return orderUiLabel('methods', $key);
+    return is_string($name) && trim($name) !== '' ? translatePaymentText($name) : orderUiLabel('methods', $method);
+}
+
+function customerOrderPaymentProof(array $info): ?array
+{
+    $private = $info['private_retry_proof'] ?? null;
+    if (is_string($private) && preg_match('~^customer-order-retries/[a-zA-Z0-9-]+\.enc$~D', $private)) {
+        return ['disk' => 'local', 'path' => $private];
+    }
+    foreach (['payment_proof', 'payment_screenshot'] as $field) {
+        $value = $info[$field] ?? null;
+        $name = is_array($value) ? ($value['image_name'] ?? null) : $value;
+        if (is_string($name) && preg_match('/^[a-zA-Z0-9][a-zA-Z0-9._-]*\.(?:jpe?g|png|webp|gif)$/iD', $name) && !str_contains($name, '..')) {
+            $disk = is_array($value) && ($value['storage'] ?? null) === 's3' ? 's3' : 'public';
+            return ['disk' => $disk, 'path' => 'offline-payment/order-proof/'.$name];
+        }
+    }
+    return null;
+}
+
 function orderPaymentFieldValue(string $key, mixed $value): string
 {
-    if (in_array($key, ['amount', 'submitted_amount', 'expected_amount', 'transferred_amount'], true) && is_numeric($value)) {
+    if (in_array($key, ['amount', 'submitted_amount', 'expected_amount', 'transferred_amount', 'order_total', 'shipping_cost'], true) && is_numeric($value)) {
         return formatOrderMoney($value);
     }
     if (in_array($key, ['currency', 'currency_code'], true) && strtoupper((string) $value) === 'EGP') {

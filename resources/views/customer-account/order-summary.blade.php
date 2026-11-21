@@ -5,7 +5,7 @@
     <dl class="row g-3 mb-0">
         <div class="col-6 col-md"><dt>{{ orderUiText('order_status') }}</dt><dd class="mb-0 fw-semibold">{{ orderUiLabel('states', $order->order_status) }}</dd></div>
         <div class="col-6 col-md"><dt>{{ orderUiText('payment_status') }}</dt><dd class="mb-0"><span class="badge text-wrap {{ in_array($paymentPresentation['status'], ['paid','refunded','partially_refunded'], true) ? 'badge-success' : 'badge-warning' }}">{{ orderUiLabel('states', $paymentPresentation['status']) }}</span></dd></div>
-        <div class="col-6 col-md"><dt>{{ orderUiText('payment_method') }}</dt><dd class="mb-0 fw-semibold">{{ orderUiLabel('methods', $order->payment_method) }}</dd></div>
+        <div class="col-6 col-md"><dt>{{ orderUiText('payment_method') }}</dt><dd class="mb-0 fw-semibold">{{ customerOrderPaymentMethod($order) }}</dd></div>
         <div class="col-6 col-md"><dt>{{ orderUiText('order_total') }}</dt><dd class="mb-0 fw-semibold"><bdi>{{ formatOrderMoney($order->order_amount) }}</bdi></dd></div>
         @if($paymentPresentation['refunded_amount'] > 0)
             <div class="col-6 col-md"><dt>{{ orderUiText('refund_amount') }}</dt><dd class="mb-0 fw-semibold"><bdi>{{ formatOrderMoney($paymentPresentation['refunded_amount']) }}</bdi></dd></div>

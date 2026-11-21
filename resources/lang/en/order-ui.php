@@ -2,6 +2,23 @@
 
 return [
     'order_number' => 'Order #:id',
+    'order_number_label' => 'Order',
+    'purchase_balance' => 'Purchase balance',
+    'payment_confirmation' => 'Payment details',
+    'payment_note' => 'Payment note',
+    'receipt_image' => 'Payment receipt',
+    'open_receipt' => 'Open full-size receipt',
+    'close_dialog' => 'Close',
+    'seller_login_identity' => 'Enter a valid email or an 11-digit Egyptian mobile number.',
+    'tracking_title' => 'Track order',
+    'tracking_portion' => 'Part :number',
+    'tracking_unavailable' => 'There are no vendor updates for this order.',
+    'tracking' => [
+        'waiting' => 'Waiting for the vendor’s first update',
+        'accepted' => 'Accepted by the vendor', 'preparing' => 'Preparing', 'ready' => 'Ready to ship',
+        'shipping' => 'On the way', 'delivered' => 'Delivered', 'canceled' => 'Canceled by the vendor',
+        'rejected' => 'Declined by the vendor', 'returned' => 'Returned', 'failed' => 'Delivery failed',
+    ],
     'inbox_window' => 'Last :days days · :count notifications in this view',
     'payment_status' => 'Payment status',
     'order_status' => 'Order status',
@@ -27,6 +44,8 @@ return [
         'vodafone_cash' => 'Vodafone Cash', 'bank_transfer' => 'Bank transfer',
     ],
     'payment_fields' => [
+        'order_total' => 'Order total', 'payment_reference' => 'Payment reference',
+
         'sender_wallet_or_phone' => 'Sender wallet or phone number', 'sender_phone' => 'Sender phone number',
         'sender_identifier' => 'Sender account details', 'sender_name' => 'Sender name',
         'payment_proof' => 'Payment proof', 'payment_screenshot' => 'Transfer receipt',

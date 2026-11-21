@@ -6,12 +6,13 @@
         const code = digit.charCodeAt(0);
         return String(code >= 0x06f0 ? code - 0x06f0 : code - 0x0660);
     });
-    const normalize = value => {
+    const normalize = (value, limit = true) => {
         let phone = toLatin(value.trim()).replace(/[\s()\-‎‏]/g, '');
         if (phone.startsWith('+20')) phone = '0' + phone.slice(3).replace(/^0/, '');
         else if (phone.startsWith('0020')) phone = '0' + phone.slice(4).replace(/^0/, '');
         else if (phone.startsWith('20') && phone.length > 11) phone = '0' + phone.slice(2).replace(/^0/, '');
-        return phone.replace(/\D/g, '').slice(0, 11);
+        const digits = phone.replace(/\D/g, '');
+        return limit ? digits.slice(0, 11) : digits;
     };
     const phoneSelector = 'input[type=tel], input[name=phone], input[name=phone_number], input[name=mobile_number], input[name=receiver_phone], input[name=contact_person_phone], input[data-egypt-phone]';
     const internationalSelector = '[data-international-phone]';
@@ -44,7 +45,8 @@
     };
     const enforceIdentity = input => {
         if (!looksLikePhone(input.value)) { input.setCustomValidity(''); return; }
-        const clean = normalize(input.value);
+        const strict = input.hasAttribute('data-strict-phone-identity');
+        const clean = normalize(input.value, !strict);
         if (clean !== input.value) input.value = clean;
         input.setCustomValidity(/^01[0125][0-9]{8}$/.test(clean) ? '' : MESSAGE);
     };

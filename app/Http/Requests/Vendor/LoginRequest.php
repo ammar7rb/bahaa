@@ -29,7 +29,12 @@ class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => 'required|string|max:191',
+            'email' => ['bail', 'required', 'string', 'max:191', function (string $attribute, string $value, \Closure $fail) {
+                if (filter_var(trim($value), FILTER_VALIDATE_EMAIL)) return;
+                if (!app(\App\Services\EgyptPhoneService::class)->isValid($value)) {
+                    $fail(orderUiText('seller_login_identity'));
+                }
+            }],
             'password' => 'required|min:6',
         ];
     }
@@ -49,6 +54,10 @@ class LoginRequest extends FormRequest
 
     protected function failedValidation(Validator $validator)
     {
-        throw new HttpResponseException(response()->json(['errors' => $this->errorProcessor($validator)]));
+        if ($this->expectsJson()) {
+            throw new HttpResponseException(response()->json(['errors' => $this->errorProcessor($validator)], 422));
+        }
+
+        parent::failedValidation($validator);
     }
 }

@@ -299,6 +299,8 @@ Route::group(['namespace' => 'Web', 'middleware' => ['maintenance_mode', 'guestC
         Route::post('{payment}/offline', 'offline')->middleware('throttle:10,1,customer-package-transfer:')->name('offline');
     });
 
+    Route::get('customer/orders/{order}/payment-proof', [\App\Http\Controllers\Customer\OrderPaymentRetryController::class, 'customerProof'])
+        ->middleware(['customer', 'throttle:60,1'])->whereNumber('order')->name('customer.order.payment-proof');
     Route::post('customer/orders/{order}/payment-proof/retry', [\App\Http\Controllers\Customer\OrderPaymentRetryController::class, 'submit'])->middleware(['customer', 'throttle:10,1'])->name('customer.order.payment-retry');
 
     Route::controller(UserWalletController::class)->group(function () {

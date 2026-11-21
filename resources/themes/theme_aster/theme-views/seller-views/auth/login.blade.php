@@ -24,7 +24,7 @@
                             @csrf
                             <div class="form-group">
                                 <label for="signingVendorEmail">{{ translate('sigma_email_or_phone') }}</label>
-                                <input type="text" class="form-control" name="email" id="signingVendorEmail" value="{{ old('email') }}" autocomplete="username" dir="ltr" style="text-align:right!important" placeholder="البريد الإلكتروني أو رقم الهاتف" required>
+                                <input type="text" class="form-control" name="email" id="signingVendorEmail" data-strict-phone-identity value="{{ old('email') }}" autocomplete="username" dir="ltr" style="text-align:right!important" placeholder="البريد الإلكتروني أو رقم الهاتف" required>
                             </div>
                             <div class="form-group">
                                 <label for="signingVendorPassword">{{ translate('password') }}</label>

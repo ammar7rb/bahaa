@@ -39,6 +39,29 @@ class OrderPaymentRetryController extends Controller
             : back()->with('payment_retry_message', 'الدفع قيد المراجعة');
     }
 
+    public function customerProof(int $order): \Illuminate\Http\Response
+    {
+        $record = Order::query()->where('customer_id', auth('customer')->id())->where('is_guest', 0)->findOrFail($order);
+        $proof = customerOrderPaymentProof((array) $record->offlinePayments?->payment_info);
+        abort_unless($proof, 404);
+
+        $disk = Storage::disk($proof['disk']);
+        abort_unless($disk->exists($proof['path']), 404);
+        $content = $disk->get($proof['path']);
+        if ($proof['disk'] === 'local') {
+            try {
+                $content = Crypt::decryptString($content);
+            } catch (\Illuminate\Contracts\Encryption\DecryptException) {
+                abort(404);
+            }
+        }
+        abort_unless(is_string($content), 404);
+        $mime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($content);
+        abort_unless(in_array($mime, ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], true), 404);
+        return response($content)->header('Content-Type', $mime)->header('Cache-Control', 'private, no-store')
+            ->header('X-Content-Type-Options', 'nosniff');
+    }
+
     public function proof(int $order)
     {
         abort_unless(\App\Utils\Helpers::module_permission_check('orders'), 403);

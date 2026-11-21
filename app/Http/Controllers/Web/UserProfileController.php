@@ -856,9 +856,8 @@ class UserProfileController extends Controller
             $offlinePaymentStatus = getWebConfig(name: 'offline_payment');
             $cashOnDeliveryStatus = getWebConfig(name: 'cash_on_delivery');
 
-            $orderDetails = Order::with('orderDetails')->where('id', $request['order_id'])->whereHas('details', function ($query) {
-                $query->where('customer_id', (auth('customer')->id()));
-            })->first();
+            $orderDetails = Order::with('details')->whereKey($request->integer('order_id'))
+                ->where('customer_id', auth('customer')->id())->where('is_guest', 0)->first();
 
             if (!$orderDetails) {
                 Toastr::warning(translate('invalid_order'));

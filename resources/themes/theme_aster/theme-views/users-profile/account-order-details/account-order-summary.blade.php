@@ -113,21 +113,7 @@
                                                                 ($order->order_type != 'default_type' && $order->order_status=='delivered')
                                                             )
                                                                 <div class="d-flex justify-content-center gap-2">
-                                                                    @if($order->order_type == 'default_type')
-                                                                        @if($order->order_status=='delivered')
-                                                                            <button
-                                                                                class="btn border-0 outline-0 p-0 text-nowrap text-primary fs-14"
-                                                                                data-bs-toggle="modal"
-                                                                                data-bs-target="#reviewModal{{ $detail->id }}">
-                                                                                @if (isset($detail->reviewData))
-                                                                                    {{ translate('Update_Review') }}
-                                                                                @else
-                                                                                    {{ translate('Give_Review') }}
-                                                                                @endif
-                                                                            </button>
-                                                                            @include('theme-views.layouts.partials.modal._review',['id'=>$detail->id,'order_details'=>$detail])
-                                                                        @endif
-                                                                    @else
+                                                                    @if($order->order_type != 'default_type')
                                                                         <label
                                                                             class="badge bg-info rounded-pill text-capitalize">{{ translate('POS_order') }}</label>
                                                                     @endif
