@@ -18,7 +18,7 @@
 <td class="ca-wrap">{{ $caDetail !== '' ? $caDetail : '—' }}
 @if($action->record_type==='purchase_allowance')<small class="d-block text-muted">حركة حد شرائي (ليست أموال محفظة): المضاف {{ $action->allowance_credit }} · المستخدم {{ $action->allowance_debit }} · الحد بعدها {{ $action->allowance_balance }}</small>@endif
 @if(isset($allocationDetails['gross']))<small class="d-block text-muted">الإجمالي {{ $money($allocationDetails['gross']) }} · للدين {{ $money($allocationDetails['recovered']) }} · للمحفظة {{ $money($allocationDetails['net']) }}</small>@endif</td>
-<td class="{{ $caAmount !== null && $caAmount < 0 ? 'text-danger' : '' }}"><bdi>{{ $caAmount !== null ? ($caAmount > 0 ? '+' : '').number_format($caAmount, 2).' '.($action->currency_code ?: $currency) : '—' }}</bdi></td>
+<td class="{{ $caAmount !== null && $caAmount < 0 ? 'text-danger' : '' }}"><bdi>{{ $caAmount !== null ? ($caAmount > 0 && !in_array($action->record_type, ['subscription_payment', 'subscription', 'legacy_subscription'], true) ? '+' : '').number_format($caAmount, 2).' '.($action->currency_code ?: $currency) : '—' }}</bdi></td>
 <td><bdi class="small">{{ $action->financial_reference ?: ($action->support_reference ?: '#'.$action->record_id) }}</bdi></td>
 </tr>
 @empty<tr><td colspan="6" class="ca-empty">لا توجد معاملات مسجلة لهذا العميل.</td></tr>@endforelse</tbody></table></div>{{ $actions->links() }}</section>
