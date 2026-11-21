@@ -443,34 +443,37 @@ class CustomerController extends Controller
             'delivered' => ['delivered'],
         );
 
-        $orders = Order::with(['details.product', 'deliveryMan', 'seller.shop', 'deliveryManReview'])
-            ->withSum('details as order_details_count', 'qty')
+        $filtered = Order::query()
             ->where(['customer_id' => $request->user()->id, 'is_guest' => '0'])
             ->when($request->status && $request->status != 'all', function ($query) use ($request, $status) {
-                $query->whereIn('order_status', $status[$request->status])
+                $query->whereIn('order_status', $status[$request->status] ?? [])
                     ->when($request->type == 'reorder', function ($query) use ($request) {
                         $query->where('order_type', 'default_type');
                     });
-            })
-            ->orderBy('id', 'desc')
-            ->paginate($request['limit'], ['*'], 'page', $request['offset']);
-
-        $orders->map(function ($data) {
-            $data->details->map(function ($query) {
-                $query['product'] = Helpers::product_data_formatting(json_decode($query['product'], true));
-                return $query;
             });
+        // One checkout split between vendors is one customer order in the app too.
+        $groups = app(\App\Services\CustomerOrderGroupService::class);
+        $page = $groups->paginate($filtered, (int) $request->user()->id, 'desc', max(1, (int) ($request['limit'] ?: 10)),
+            ['details.product', 'deliveryMan', 'seller.shop', 'deliveryManReview', 'offlinePayments'], max(1, (int) ($request['offset'] ?: 1)));
 
+        $items = collect($page->items())->map(function ($group) use ($groups) {
+            $group->orders->each(function (Order $part) {
+                $part->details->map(function ($query) {
+                    $query['product'] = Helpers::product_data_formatting(json_decode($query['product'], true));
+                    return $query;
+                });
+            });
+            $data = $groups->presentAsOne($group->lead, $group->orders);
+            $data->setAttribute('order_details_count', (int) $data->details->sum('qty'));
             $this->attachRefundSummary($data);
-
             return $data;
-        });
+        })->values();
 
         $orders = [
-            'total_size' => $orders->total(),
+            'total_size' => $page->total(),
             'limit' => $request['limit'],
             'offset' => $request['offset'],
-            'orders' => $orders->items()
+            'orders' => $items->all(),
         ];
         return response()->json($orders, 200);
     }
@@ -494,7 +497,7 @@ class CustomerController extends Controller
                     'is_guest' => $user == 'offline' ? 1 : '0'
                 ]);
             })
-            ->where(['order_id' => $request['order_id']])
+            ->whereIn('order_id', $this->checkoutOrderIds($request, $user))
             ->get();
 
         $detailsList->map(function ($query) use ($user) {
@@ -556,6 +559,11 @@ class CustomerController extends Controller
         $order = Order::withCount('orderDetails')->with(['deliveryMan', 'offlinePayments', 'verificationImages', 'latestEditHistory', 'orderEditHistory'])->where(['id' => $request['order_id']])->first();
         if ($order) {
             $this->attachRefundSummary($order);
+            // Totals, status and line count describe the whole checkout, as the order list does.
+            $parts = app(\App\Services\CustomerOrderGroupService::class)->siblings($order)
+                ->map(fn (Order $part) => (int) $part->id === (int) $order->id ? $order : $part->loadCount('orderDetails'));
+            app(\App\Services\CustomerOrderGroupService::class)->presentAsOne($order, $parts);
+            $order->setAttribute('order_details_count', (int) $parts->sum('order_details_count'));
         }
         if (isset($order['offlinePayments'])) {
             $order['offlinePayments']->payment_info = $order->offlinePayments->payment_info;
@@ -590,6 +598,17 @@ class CustomerController extends Controller
             'offset' => $refunds->currentPage(),
             'refunds' => $refunds->items(),
         ]);
+    }
+
+    /** The requested order plus the other vendor parts of the same checkout (same owner only). */
+    private function checkoutOrderIds(Request $request, mixed $user): array
+    {
+        $order = Order::where('id', $request['order_id'])->where([
+            'customer_id' => $user == 'offline' ? $request->guest_id : $user->id,
+            'is_guest' => $user == 'offline' ? 1 : 0,
+        ])->first();
+        if (!$order) return [(int) $request['order_id']];
+        return app(\App\Services\CustomerOrderGroupService::class)->siblings($order)->pluck('id')->map(fn ($id) => (int) $id)->all();
     }
 
     private function attachRefundSummary(Order $order): void

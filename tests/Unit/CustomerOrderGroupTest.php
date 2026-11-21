@@ -108,4 +108,34 @@ class CustomerOrderGroupTest extends TestCase
         DB::table('orders')->where('id', 100026)->update(['payment_status' => 'paid']);
         $this->assertSame([100025], $method->invoke($controller, Order::findOrFail(100025))->pluck('id')->map(fn ($id) => (int) $id)->all());
     }
+
+    public function test_api_presents_the_checkout_as_one_order(): void
+    {
+        $lead = Order::findOrFail(100025);
+        DB::table('orders')->where('id', 100026)->update(['order_status' => 'confirmed']);
+        DB::table('orders')->where('id', 100025)->update(['order_status' => 'processing']);
+        $lead = Order::findOrFail(100025);
+        $parts = $this->orderGroups()->siblings($lead)->map(fn (Order $o) => (int) $o->id === 100025 ? $lead : $o);
+        $this->orderGroups()->presentAsOne($lead, $parts);
+
+        $json = $lead->toArray();
+        $this->assertSame(100025, (int) $json['id']);
+        $this->assertSame([100025, 100026], $json['group_order_ids']);
+        $this->assertSame(2, $json['shipment_count']);
+        $this->assertSame(310.0, (float) $json['order_amount']);
+        $this->assertSame('confirmed', $json['order_status']);
+        // Response only: nothing was written back.
+        $this->assertSame(180.0, (float) DB::table('orders')->where('id', 100025)->value('order_amount'));
+    }
+
+    public function test_admin_rejects_the_cancel_request_of_the_whole_order(): void
+    {
+        DB::table('orders')->whereIn('id', [100025, 100026])->update(['customer_cancel_request_status' => 'pending']);
+        $this->mock(\App\Services\CustomerPaymentNotificationService::class)->shouldReceive('notify')->once();
+        $controller = app(\App\Http\Controllers\Admin\Order\OrderController::class);
+        $controller->rejectCancellation(Request::create('/', 'POST', ['reason' => 'تم الشحن بالفعل']), 100026);
+
+        $this->assertSame(['rejected', 'rejected'], DB::table('orders')->whereIn('id', [100025, 100026])->orderBy('id')->pluck('customer_cancel_request_status')->all());
+        $this->assertNull(DB::table('orders')->where('id', 100030)->value('customer_cancel_request_status'));
+    }
 }

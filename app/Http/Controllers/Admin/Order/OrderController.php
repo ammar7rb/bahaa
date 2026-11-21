@@ -644,22 +644,73 @@ class OrderController extends BaseController
         $this->generatePdf(view: $mpdfView, filePrefix: 'order_invoice_', filePostfix: $order['id'], pdfType: 'invoice');
     }
 
+    /** Parts of the customer's checkout (one per vendor) that still carry a pending cancel request. */
+    private function pendingCancellationParts(Order $order): \Illuminate\Support\Collection
+    {
+        return app(\App\Services\CustomerOrderGroupService::class)->siblings($order)
+            ->filter(fn (Order $part) => $part->customer_cancel_request_status === 'pending')->values();
+    }
+
+    /** The customer asked to cancel the whole order: cancel every vendor part of that checkout together. */
+    public function approveCancellation(
+        int $id,
+        DeliveryManTransactionService $deliveryManTransactionService,
+        DeliveryManWalletService $deliveryManWalletService,
+        OrderStatusHistoryService $orderStatusHistoryService,
+    ): RedirectResponse
+    {
+        $order = Order::findOrFail($id);
+        $lead = app(\App\Services\CustomerOrderGroupService::class)->siblings($order)->first() ?? $order;
+        $parts = $this->pendingCancellationParts($order)->reject(fn (Order $part) => $part->order_status === 'canceled');
+        if ($parts->isEmpty()) {
+            return back()->withErrors(['order' => 'لا يوجد طلب إلغاء معلق لهذا الطلب.']);
+        }
+        // Decide every transfer proof first so no part is left half-canceled.
+        if ($parts->contains(fn (Order $part) => $part->payment_method === 'offline_payment' && $part->payment_status === 'unpaid' && $part->activation_status !== 'offline_payment_rejected')) {
+            return back()->withErrors(['order' => 'راجع إثبات التحويل لهذا الطلب أولًا (اعتماد أو رفض) من مراجعة المدفوعات، ثم وافق على الإلغاء.']);
+        }
+        $reason = 'موافقة الإدارة على طلب العميل إلغاء الطلب #'.$lead->id.' بالكامل';
+        try {
+            DB::transaction(function () use ($parts, $reason, $deliveryManTransactionService, $deliveryManWalletService, $orderStatusHistoryService) {
+                foreach ($parts as $part) {
+                    $response = $this->updateStatus(Request::create('/', 'POST', ['id' => $part->id, 'order_status' => 'canceled', 'workflow_reason' => $reason]),
+                        $deliveryManTransactionService, $deliveryManWalletService, $orderStatusHistoryService);
+                    $result = $response->getData(true);
+                    if ((int) ($result['status'] ?? 0) !== 1) {
+                        throw new \DomainException((string) ($result['message'] ?? 'تعذر إلغاء الطلب.'));
+                    }
+                    Order::whereKey($part->id)->where('customer_cancel_request_status', 'pending')->update(['customer_cancel_request_status' => 'approved']);
+                }
+            });
+        } catch (\DomainException $exception) {
+            return back()->withErrors(['order' => 'تعذر إلغاء الطلب: '.$exception->getMessage()]);
+        }
+        app(\App\Services\CustomerPaymentNotificationService::class)->notify(
+            (int) $lead->customer_id, 'order-status-'.$lead->id.'-cancel-request-approved',
+            'تم إلغاء الطلب #'.$lead->id.' بناءً على طلبك.',
+        );
+        return back()->with('success', 'تم إلغاء الطلب بالكامل.');
+    }
+
     public function rejectCancellation(Request $request, int $id): RedirectResponse
     {
         $input = $request->validate(['reason' => 'required|string|max:1000']);
-        DB::transaction(function () use ($id, $input) {
-            $order = Order::lockForUpdate()->findOrFail($id);
-            abort_unless($order->customer_cancel_request_status === 'pending', 409);
-            $order->customer_cancel_request_status = 'rejected';
-            $order->save();
+        $order = Order::findOrFail($id);
+        $lead = app(\App\Services\CustomerOrderGroupService::class)->siblings($order)->first() ?? $order;
+        $ids = $this->pendingCancellationParts($order)->pluck('id');
+        abort_if($ids->isEmpty(), 409);
+        DB::transaction(function () use ($ids, $input, $lead) {
+            $parts = Order::whereIn('id', $ids)->lockForUpdate()->get();
+            abort_unless($parts->every(fn (Order $part) => $part->customer_cancel_request_status === 'pending'), 409);
+            Order::whereIn('id', $ids)->update(['customer_cancel_request_status' => 'rejected']);
             if (\Illuminate\Support\Facades\Schema::hasTable('order_admin_purchase_refunds')) {
-                DB::table('order_admin_purchase_refunds')->where('order_id', $id)
+                DB::table('order_admin_purchase_refunds')->whereIn('order_id', $ids)
                     ->where('reason', 'customer_canceled_waiting_for_package')->where('status', 'customer_requested')
                     ->update(['status' => 'rejected', 'admin_id' => auth('admin')->id(), 'admin_note' => $input['reason'], 'updated_at' => now()]);
             }
             app(\App\Services\CustomerPaymentNotificationService::class)->notify(
-                (int) $order->customer_id, 'order-status-'.$id.'-cancel-request-rejected',
-                'تم رفض طلب إلغاء الطلب #'.$id.'. '.$input['reason'],
+                (int) $lead->customer_id, 'order-status-'.$lead->id.'-cancel-request-rejected',
+                'تم رفض طلب إلغاء الطلب #'.$lead->id.'. '.$input['reason'],
             );
         });
 

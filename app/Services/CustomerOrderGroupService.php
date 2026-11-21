@@ -50,14 +50,14 @@ class CustomerOrderGroupService
      * Paginate one customer's order query by checkout. Each item is an object with
      * key, lead (oldest order = the number the customer sees) and orders (all of them).
      */
-    public function paginate(Builder $filtered, int $customerId, string $direction, int $perPage, array $with = []): LengthAwarePaginator
+    public function paginate(Builder $filtered, int $customerId, string $direction, int $perPage, array $with = [], ?int $page = null): LengthAwarePaginator
     {
         $key = $this->keySql();
         $page = (clone $filtered)->toBase()
             ->selectRaw("{$key} as group_key, MAX(orders.id) as last_id")
             ->groupByRaw($key)
             ->orderBy('last_id', $direction === 'asc' ? 'asc' : 'desc')
-            ->paginate($perPage)->withQueryString();
+            ->paginate($perPage, ['*'], 'page', $page)->withQueryString();
 
         $keys = collect($page->items())->pluck('group_key')->map(fn ($k) => (string) $k);
         $groupIds = $keys->reject(fn ($k) => str_starts_with($k, 'single-'))->values()->all();
@@ -74,6 +74,26 @@ class CustomerOrderGroupService
             return (object) ['key' => $groupKey, 'lead' => $members->first(), 'orders' => $members];
         })->filter(fn ($group) => $group->lead)->values());
         return $page;
+    }
+
+    /**
+     * Present a checkout as its lead order for API clients: the lead keeps its id, and
+     * amounts, status and lines cover every vendor part. Response-only; never saved.
+     */
+    public function presentAsOne(Order $lead, Collection $orders): Order
+    {
+        if ($orders->count() > 1) {
+            foreach (['order_amount', 'shipping_cost', 'discount_amount', 'extra_discount', 'total_tax_amount', 'refer_and_earn_discount'] as $field) {
+                $lead->setAttribute($field, round($orders->sum(fn (Order $o) => (float) $o->getAttribute($field)), 3));
+            }
+            $lead->setAttribute('order_status', $this->status($orders));
+            if ($lead->relationLoaded('details')) {
+                $lead->setRelation('details', $orders->flatMap(fn (Order $o) => $o->relationLoaded('details') ? $o->details : collect())->values());
+            }
+        }
+        $lead->setAttribute('group_order_ids', $orders->pluck('id')->map(fn ($id) => (int) $id)->values()->all());
+        $lead->setAttribute('shipment_count', $orders->count());
+        return $lead;
     }
 
     /** Earliest stage among still-active orders, so the checkout never looks further along than it is. */

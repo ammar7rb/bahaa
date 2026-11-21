@@ -366,47 +366,56 @@ class CustomerThreeStepShippingService
             }
         }
 
+        // One checkout is one delivery to one address, however many seller orders it
+        // becomes. Price the whole checked basket once and give this seller group its share.
+        $owner = $cartItems->first();
+        if ($owner) {
+            $checkoutItems = Cart::with('allProducts')
+                ->where('customer_id', $owner->customer_id)
+                ->where('is_guest', $owner->is_guest)
+                ->where('product_type', 'physical')->where('is_checked', 1)
+                ->get()->filter(fn ($item) => $item->allProducts !== null)->values();
+            $groups = $checkoutItems->pluck('cart_group_id')->map(fn ($id) => (string) $id)->unique()->sort()->values();
+            if ($groups->count() > 1 && $groups->contains($cartGroupId)) {
+                $checkoutQuantity = (int) $checkoutItems->sum(fn ($item) => max(0, (int) $item->quantity));
+                $weights = $groups->mapWithKeys(fn ($id) => [$id => 1.0])->all();
+                if ($zoneRatesConfigured) {
+                    $checkoutBase = (float) $zoneCost;
+                } else {
+                    $weights = array_fill_keys($groups->all(), 0.0);
+                    foreach ($checkoutItems as $item) {
+                        $rate = $item->allProducts?->{$rateColumn};
+                        if ($rate === null) {
+                            return null;
+                        }
+                        $weights[(string) $item->cart_group_id] += (float) $rate * max(0, (int) $item->quantity);
+                    }
+                    $checkoutBase = array_sum($weights);
+                }
+                $checkoutTotal = $this->applyQuantitySurcharge($checkoutBase, $checkoutQuantity);
+                $groupBase = $this->allocateCheckoutShare($checkoutBase, $weights, $cartGroupId);
+                $groupTotal = $this->allocateCheckoutShare($checkoutTotal, $weights, $cartGroupId);
+                $snapshot = $zoneQuote ?: ['source' => 'legacy_product_rate', 'option' => $optionKey, 'product_subtotal' => round($groupBase, 3)];
+                return [
+                    'shipping_quantity' => $totalQuantity,
+                    'shipping_product_subtotal' => $groupBase,
+                    'shipping_quantity_surcharge' => round($groupTotal - $groupBase, 3),
+                    'total_shipping_cost' => $groupTotal,
+                    'shipping_price_snapshot' => array_merge($snapshot, [
+                        'allocation' => 'one_delivery_across_seller_orders',
+                        'checkout_quantity' => $checkoutQuantity,
+                        'checkout_total' => round($checkoutTotal, 3),
+                        'group_count' => $groups->count(),
+                        'quantity' => $totalQuantity,
+                        'quantity_surcharge' => round($groupTotal - $groupBase, 3),
+                        'final_total' => $groupTotal,
+                    ]),
+                ];
+            }
+        }
+
         if ($zoneRatesConfigured) {
             $shippingCost = (float) $zoneCost;
-            $owner = $cartItems->first();
-            if ($owner) {
-                // The zone tariff buys one delivery to one address, irrespective
-                // of how many seller orders the checked basket will generate.
-                $checkoutItems = Cart::where('customer_id', $owner->customer_id)
-                    ->where('is_guest', $owner->is_guest)
-                    ->where('product_type', 'physical')->where('is_checked', 1)
-                    ->whereHas('allProducts', fn ($query) => $query->where('status', 1))
-                    ->get();
-                $groups = $checkoutItems->pluck('cart_group_id')->unique()->sort()->values();
-                $index = $groups->search($cartGroupId, strict: true);
-                if ($index !== false) {
-                    $checkoutQuantity = $checkoutItems->sum(fn ($item) => max(0, (int) $item->quantity));
-                    $checkoutTotal = $this->applyQuantitySurcharge($shippingCost, $checkoutQuantity);
-                    // Allocate integer thousandths, including the remainder,
-                    // so seller invoices sum exactly to the quoted delivery.
-                    $share = static function (float $amount) use ($groups, $index): float {
-                        $units = (int) round($amount * 1000);
-                        return (intdiv($units, $groups->count()) + ($index < $units % $groups->count() ? 1 : 0)) / 1000;
-                    };
-                    $groupBase = $share($shippingCost);
-                    $groupTotal = $share($checkoutTotal);
-                    return [
-                        'shipping_quantity' => $totalQuantity,
-                        'shipping_product_subtotal' => $groupBase,
-                        'shipping_quantity_surcharge' => round($groupTotal - $groupBase, 3),
-                        'total_shipping_cost' => $groupTotal,
-                        'shipping_price_snapshot' => array_merge($zoneQuote, [
-                            'allocation' => 'one_delivery_across_seller_orders',
-                            'checkout_quantity' => $checkoutQuantity,
-                            'checkout_total' => round($checkoutTotal, 3),
-                            'group_count' => $groups->count(),
-                            'quantity' => $totalQuantity,
-                            'quantity_surcharge' => round($groupTotal - $groupBase, 3),
-                            'final_total' => $groupTotal,
-                        ]),
-                    ];
-                }
-            }
         }
 
         $totalShippingCost = $this->applyQuantitySurcharge($shippingCost, $totalQuantity);
@@ -430,6 +439,32 @@ class CustomerThreeStepShippingService
                 'final_total' => $totalShippingCost,
             ],
         ];
+    }
+
+    /**
+     * Split one checkout amount between seller groups in integer thousandths so the
+     * seller orders always add up exactly to the single delivery the customer pays.
+     */
+    private function allocateCheckoutShare(float $amount, array $weights, string $groupId): float
+    {
+        $units = (int) round($amount * 1000);
+        $keys = array_keys($weights);
+        sort($keys, SORT_STRING);
+        $sum = array_sum($weights);
+        if ($sum <= 0) {
+            $weights = array_fill_keys($keys, 1.0);
+            $sum = count($keys);
+        }
+        $shares = [];
+        $given = 0;
+        foreach ($keys as $key) {
+            $shares[$key] = (int) floor($units * $weights[$key] / $sum);
+            $given += $shares[$key];
+        }
+        for ($i = 0; $given < $units; $i = ($i + 1) % count($keys), $given++) {
+            $shares[$keys[$i]]++;
+        }
+        return ($shares[$groupId] ?? 0) / 1000;
     }
 
     public function recalculateCartGroupCost(string $cartGroupId, array|object|null $address = null): ?float

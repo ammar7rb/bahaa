@@ -61,6 +61,7 @@ class CustomerThreeStepShippingServiceTest extends TestCase
     protected function tearDown(): void
     {
         Schema::dropIfExists('carts');
+        foreach (['products', 'translations', 'reviews'] as $table) Schema::dropIfExists($table);
         Cache::flush();
         Schema::dropIfExists('shipping_methods');
         Schema::dropIfExists('business_settings');
@@ -102,5 +103,70 @@ class CustomerThreeStepShippingServiceTest extends TestCase
             $this->assertSame($expected, $preview['options'][$key]['cost']);
             $this->assertSame($expected, $service->calculateCartGroupCost('test-group', $method, $address));
         }
+    }
+
+    private function twoVendorBasket(): void
+    {
+        DB::table('business_settings')->insert(['type' => 'language', 'value' => json_encode([['code' => 'en', 'default' => true, 'direction' => 'ltr']])]);
+        Cache::flush();
+        Schema::create('translations', function (Blueprint $t) { $t->id(); $t->string('translationable_type'); $t->integer('translationable_id'); $t->string('locale'); $t->string('key')->nullable(); $t->text('value')->nullable(); });
+        Schema::create('reviews', function (Blueprint $t) { $t->id(); $t->integer('product_id'); $t->integer('delivery_man_id')->nullable(); $t->integer('status')->default(1); });
+        Schema::create('products', function (Blueprint $table): void {
+            $table->id(); $table->boolean('is_credit_listing')->default(false); $table->boolean('status')->default(true);
+            $table->decimal('normal_shipping_cost', 12, 3)->nullable(); $table->decimal('next_day_shipping_cost', 12, 3)->nullable();
+        });
+        Schema::create('carts', function (Blueprint $table): void {
+            $table->id(); $table->unsignedBigInteger('customer_id'); $table->boolean('is_guest')->default(false);
+            $table->unsignedBigInteger('product_id'); $table->string('cart_group_id'); $table->string('product_type')->default('physical');
+            $table->boolean('is_checked')->default(true); $table->integer('quantity')->default(1);
+        });
+        DB::table('products')->insert([['id' => 1, 'normal_shipping_cost' => 10, 'next_day_shipping_cost' => 20], ['id' => 2, 'normal_shipping_cost' => 30, 'next_day_shipping_cost' => 40]]);
+        DB::table('carts')->insert([
+            ['customer_id' => 42, 'product_id' => 1, 'cart_group_id' => 'group-a', 'quantity' => 6],
+            ['customer_id' => 42, 'product_id' => 2, 'cart_group_id' => 'group-b', 'quantity' => 1],
+        ]);
+    }
+
+    public function test_two_vendor_checkout_pays_one_zone_delivery(): void
+    {
+        $this->twoVendorBasket();
+        $zones = \Mockery::mock(\App\Services\EgyptShippingRateService::class);
+        $zones->shouldReceive('isEgyptAddress')->andReturn(true);
+        $zones->shouldReceive('hasConfiguredRates')->andReturn(true);
+        $zones->shouldReceive('pricingDistanceFromDispatch')->andReturn(0.0);
+        $zones->shouldReceive('quote')->andReturn(['total' => 120.0]);
+        $this->app->instance(\App\Services\EgyptShippingRateService::class, $zones);
+
+        $service = app(CustomerThreeStepShippingService::class);
+        $address = ['country' => 'Egypt', 'state' => 'Cairo'];
+        $a = $service->quoteAutomaticDistanceDeliveryOptions('group-a', $address)['options']['normal']['cost'];
+        $b = $service->quoteAutomaticDistanceDeliveryOptions('group-b', $address)['options']['normal']['cost'];
+        $this->assertSame(60.0, $a);
+        $this->assertSame(60.0, $b);
+    }
+
+    public function test_two_vendor_checkout_applies_the_quantity_surcharge_once(): void
+    {
+        $this->twoVendorBasket();
+        foreach (['customer_product_shipping_quantity_threshold' => '5', 'customer_product_shipping_extra_charge_type' => 'fixed', 'customer_product_shipping_extra_charge_value' => '9'] as $type => $value) {
+            DB::table('business_settings')->insert(['type' => $type, 'value' => $value]);
+        }
+        Cache::flush();
+        $zones = \Mockery::mock(\App\Services\EgyptShippingRateService::class);
+        $zones->shouldReceive('isEgyptAddress')->andReturn(true);
+        $zones->shouldReceive('hasConfiguredRates')->andReturn(false);
+        $this->app->instance(\App\Services\EgyptShippingRateService::class, $zones);
+
+        $service = app(CustomerThreeStepShippingService::class);
+        $service->syncMethods();
+        $normal = $service->getThreeStepOptionsWithAvailability()->firstWhere('option_key', 'normal');
+        $method = $service->resolveSelectableMethod($normal['id']);
+        $address = ['country' => 'Egypt', 'state' => 'Cairo'];
+        // Rates: 6 x 10 + 1 x 30 = 90, plus one fixed surcharge of 9 for 7 items = 99 in total.
+        $a = $service->calculateCartGroupCost('group-a', $method, $address);
+        $b = $service->calculateCartGroupCost('group-b', $method, $address);
+        $this->assertEqualsWithDelta(99.0, $a + $b, 0.0001);
+        $this->assertEqualsWithDelta(66.0, $a, 0.0001);
+        $this->assertEqualsWithDelta(33.0, $b, 0.0001);
     }
 }
