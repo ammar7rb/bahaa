@@ -1382,6 +1382,7 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
             Route::group(['prefix' => 'vendor-settings', 'as' => 'vendor-settings.'], function () {
                 Route::controller(VendorSettingsController::class)->group(function () {
                     Route::get('', 'index')->name('index');
+                    Route::get('settlement', 'settlement')->name('settlement');
                     Route::post('update-vendor-settings', 'update')->name('update-vendor-settings');
                 });
             });

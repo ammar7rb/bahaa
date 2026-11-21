@@ -39,6 +39,12 @@ class VendorSettingsController extends BaseController
         return view('admin-views.business-settings.seller-settings');
     }
 
+    /** Settlement timing has its own page; it saves only the settlement values. */
+    public function settlement(): View
+    {
+        return view('admin-views.business-settings.seller-settlement-settings');
+    }
+
     public function update(VendorSettingsRequest $request): RedirectResponse
     {
         $holidayValues = preg_split('/[,\r\n\s]+/', trim((string) $request->get('seller_settlement_holidays', '')), -1, PREG_SPLIT_NO_EMPTY) ?: [];
@@ -51,12 +57,20 @@ class VendorSettingsController extends BaseController
             $holidays[] = $holiday;
         }
 
-        $this->businessSettingRepo->updateOrInsert(type: 'seller_pos', value: $request->get('seller_pos', 0));
-        $this->businessSettingRepo->updateOrInsert(type: 'seller_registration', value: $request->get('seller_registration', 0));
-        $this->businessSettingRepo->updateOrInsert(type: 'minimum_order_amount_by_seller', value: $request->get('minimum_order_amount_by_seller', 0));
-        $this->businessSettingRepo->updateOrInsert(type: 'vendor_review_reply_status', value: $request->get('vendor_review_reply_status', 0));
-        $this->businessSettingRepo->updateOrInsert(type: 'vendor_can_edit_order', value: $request->get('vendor_can_edit_order', 0));
-        $this->businessSettingRepo->updateOrInsert(type: 'vendor_forgot_password_method', value: $request->get('vendor_forgot_password_method', 'phone'));
+        $section = $request->input('section');
+        if ($section !== 'settlement') {
+            // Vendor POS, vendor minimum order and vendor order editing are retired: they stay off.
+            $this->businessSettingRepo->updateOrInsert(type: 'seller_pos', value: 0);
+            $this->businessSettingRepo->updateOrInsert(type: 'minimum_order_amount_by_seller', value: 0);
+            $this->businessSettingRepo->updateOrInsert(type: 'vendor_can_edit_order', value: 0);
+            $this->businessSettingRepo->updateOrInsert(type: 'seller_registration', value: $request->get('seller_registration', 0));
+            $this->businessSettingRepo->updateOrInsert(type: 'vendor_review_reply_status', value: $request->get('vendor_review_reply_status', 0));
+            $this->businessSettingRepo->updateOrInsert(type: 'vendor_forgot_password_method', value: $request->get('vendor_forgot_password_method', 'phone'));
+        }
+        if ($section === 'general') {
+            ToastMagic::success(translate('Updated_successfully'));
+            return redirect()->back();
+        }
         $this->businessSettingRepo->updateOrInsert(
             type: 'seller_settlement_hold_days',
             value: $request->integer('seller_settlement_hold_days', 15)

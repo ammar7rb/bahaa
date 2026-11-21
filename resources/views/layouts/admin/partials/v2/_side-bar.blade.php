@@ -278,7 +278,7 @@
                 @endif
                 @endforeach
                 @if(Helpers::module_permission_check('business_settings'))
-                <a class="v2-nav-item" data-item="seller-settlement-timing" href="{{ route('admin.business-settings.vendor-settings.index') }}#seller-settlement-hold-days">
+                <a class="v2-nav-item {{ request()->routeIs('admin.business-settings.vendor-settings.settlement') ? 'v2-is-active' : '' }}" data-item="seller-settlement-timing" href="{{ route('admin.business-settings.vendor-settings.settlement') }}">
                     <span class="v2-nav-btn"><span class="v2-nav-icon" aria-hidden="true"><i class="fi fi-rr-calendar-clock"></i></span><span class="v2-nav-label">مدد تسوية مستحقات التجار</span></span>
                 </a>
                 <a class="v2-nav-item {{ request()->routeIs('admin.operations.variable-rates.*') ? 'v2-is-active' : '' }}" data-item="vendor-cancellation-penalty" href="{{ route('admin.operations.variable-rates.index') }}">

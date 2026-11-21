@@ -3,7 +3,7 @@
 @section('content')
 <main class="content container-fluid" dir="rtl">
     <h1 class="h2">نسب ومدد صرف الأموال</h1>
-    <p><a href="{{ route('admin.seller-payouts.index') }}">طلبات صرف واسترداد أموال التجار</a> · <a href="{{ route('admin.business-settings.vendor-settings.index') }}#seller-settlement-hold-days">مدة تسوية حصيلة مبيعات التجار وأيام العمل</a></p>
+    <p><a href="{{ route('admin.seller-payouts.index') }}">طلبات صرف واسترداد أموال التجار</a> · <a href="{{ route('admin.business-settings.vendor-settings.settlement') }}">مدة تسوية حصيلة مبيعات التجار وأيام العمل</a></p>
     @if(session('success'))<p role="status" class="alert alert-success">{{ session('success') }}</p>@endif
     @if($errors->any())<p role="alert" class="alert alert-danger">{{ $errors->first() }}</p>@endif
     @if(\App\Utils\Helpers::module_permission_check('business_settings'))
