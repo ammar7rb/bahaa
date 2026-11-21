@@ -1,6 +1,6 @@
 {{-- One customer checkout = one order on this page, even when several vendors fulfil it. --}}
 @php
-    $coParts = app(\App\Services\CustomerOrderGroupService::class)->siblings($order, ['details.productAllStatus', 'seller.shop', 'customer']);
+    $coParts = app(\App\Services\CustomerOrderGroupService::class)->siblings($order, ['details.productAllStatus', 'seller.shop', 'customer', 'workItems']);
     $coLead = $coParts->first() ?? $order;
     $coVendorCount = $coParts->map(fn ($part) => $part->seller_is.':'.$part->seller_id)->unique()->count();
     $coPaid = $coParts->every(fn ($part) => $part->payment_status === 'paid');
@@ -36,6 +36,7 @@
             'special' => $vendor && (app(\App\Services\OrderItemReassignmentService::class)->savedChoices($part)->isNotEmpty() || $slots->unique()->count() > 1),
             'approved' => \App\Models\OrderVendorPricing::where('order_id', $part->id)->first(),
             'lines' => $part->details->keyBy('id'),
+            'work' => $part->workItems->keyBy('order_detail_id'),
         ];
     }
     $coEditable = collect($coRows)->filter(fn ($row) => $row['vendor'] && !$row['released'] && !$row['special']);
@@ -83,7 +84,7 @@
                         <img src="{{ getStorageImages(path: $product?->thumbnail_full_url, type: 'product') }}" alt="" width="56" height="56" loading="lazy">
                         <div class="co-line-main">
                             @if($productUrl)<a class="co-line-name" href="{{ $productUrl }}" target="_blank" rel="noopener">{{ $line['name'] }}</a>@else<span class="co-line-name">{{ $line['name'] }}</span>@endif
-                            <small class="co-line-vendor">التاجر: @if($row['vendor'])<a href="{{ route('admin.vendors.view', ['id' => $part->seller_id]) }}">{{ $row['vendor']->shop?->name ?? $row['vendor']->f_name }}</a> <bdi>#{{ $part->seller_id }}</bdi>@else{{ translate('inhouse') }}@endif · الكمية {{ $line['qty'] }}</small>
+                            <small class="co-line-vendor">التاجر: @if($row['vendor'])<a href="{{ route('admin.vendors.view', ['id' => $part->seller_id]) }}">{{ $row['vendor']->shop?->name ?? $row['vendor']->f_name }}</a> <bdi>#{{ $part->seller_id }}</bdi>@else{{ translate('inhouse') }}@endif · الكمية {{ $line['qty'] }}@if($row['work']->get($line['line_id']) && in_array($row['work']->get($line['line_id'])->status, ['awaiting_admin', 'sent_to_vendor', 'accepted', 'overdue', 'rejected'], true)) · <a href="{{ route('admin.orders.reassignment.show', $row['work']->get($line['line_id'])->id) }}">تعيين لتاجر آخر</a>@endif</small>
                             <div class="co-tags">
                                 @if($row['vendor'])
                                     @if($row['no_package'])<span class="co-tag is-bad">التاجر غير مشترك في باقة</span>@else<span class="co-tag is-good">التاجر مشترك في باقة</span>@endif
