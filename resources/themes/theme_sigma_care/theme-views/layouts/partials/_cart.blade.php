@@ -20,7 +20,7 @@
     .care-cart-item-meta { margin: 4px 0; color: #52627a; font-size: 12px; }
     .care-cart-item-price { color: #1d4287; font-size: 14px; font-weight: 700; }
     .care-cart-footer { padding: 18px 20px; background: #f7f9fc; border-top: 1px solid #e5ebf4; }
-    .care-cart-total { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+    .care-cart-total { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; font-weight: 700; margin-bottom: 16px; }
     .care-cart-note { color: #52627a; font-size: 12px; margin-bottom: 16px; }
     .care-cart-footer .btn { width: 100%; min-height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 12px; }
     .care-cart-empty { text-align: center; padding: 28px 24px; }
@@ -58,8 +58,7 @@
                 @endforeach
             </ul>
             <div class="care-cart-footer">
-                <div class="care-cart-total"><span>{{ translate('subtotal') }}</span><span class="cart_total_amount">{{ webCurrencyConverter($cartSubtotal) }}</span></div>
-                <div class="care-cart-note">{{ $cartArabic ? 'راجع الشحن والضرائب في صفحة السلة.' : 'Review shipping and taxes on the cart page.' }}</div>
+                <div class="care-cart-total"><span>{{ $cartArabic ? 'المجموع' : 'Total' }}</span><span class="cart_total_amount">{{ webCurrencyConverter($cartSubtotal) }}</span></div>
                 <a href="{{ route('shop-cart') }}" class="btn btn-primary">{{ translate('view_cart') }} <i class="bi bi-arrow-{{ $cartArabic ? 'left' : 'right' }} ms-2" aria-hidden="true"></i></a>
             </div>
         @else

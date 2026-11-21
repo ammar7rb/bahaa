@@ -203,7 +203,6 @@
 <div class="care-detail-information">
 <h1>{{ $product->name }}</h1>
 @if($product->brand)<a class="care-detail-brand" href="{{ route('products', ['brand_id'=>$product->brand_id]) }}">{{ $careArabic ? 'العلامة التجارية' : 'Brand' }}: {{ $product->brand->name }}</a>@endif
-<div class="care-detail-main-price"><span class="care-detail-price-label">{{ $careArabic ? 'سعر المنتج' : 'Product price' }}</span><div class="care-detail-unit-price">{!! getPriceRangeWithDiscount(product: $product) !!}</div></div>
 <dl class="care-detail-facts">
 @if($product->category)<div><dt>{{ $careArabic ? 'الفئة' : 'Category' }}</dt><dd><a href="{{ route('products', ['category_id'=>$product->category_id]) }}">{{ $product->category->name }}</a></dd></div>@endif
 @if($product->added_by === 'seller' && $product->seller?->shop?->name)<div><dt>{{ $careArabic ? 'التاجر' : 'Vendor' }}</dt><dd>{{ $product->seller->shop->name }}</dd></div>@endif
@@ -465,7 +464,6 @@
                                                     @endif
                                                 </div>
                                             </form>
-@unless($product->is_credit_listing)<a class="care-detail-installments" href="{{ route('buy-now-pay-later') }}">{{ $careArabic ? 'اشترِ الآن وادفع لاحقًا' : 'Buy now, pay later' }}</a>@endunless
 </aside></div>
 @if($product->is_credit_listing && auth('customer')->check())
 <div class="modal fade" id="creditRequestModal" tabindex="-1" aria-labelledby="creditRequestModalLabel" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content" dir="rtl">

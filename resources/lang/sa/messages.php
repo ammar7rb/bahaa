@@ -5973,7 +5973,7 @@ return array_replace([
 	"sorry_the_minimum_order_quantity_does_not_match" => "آسف الحد الأدنى لكمية الطلب غير متطابق",
 	"sorry_the_minimum_value_was_reached" => "آسف تم الوصول إلى الحد الأدنى للقيمة",
 	"sorry_this_coupon_is_not_valid_for_this_user" => "آسف هذه القسيمة غير صالحة لهذا المستخدم",
-	"sorry_this_item_is_currently_sold_out" => "آسف تم بيع هذا البند حاليا",
+	"sorry_this_item_is_currently_sold_out" => "هذا المنتج غير متاح حاليًا",
 	"sorry_we_can_not_complete_your_order" => "آسف لا يمكننا إكمال طلبك",
 	"sort_By_Alphabetical" => "فرز حسب الحروف الأبجدية",
 	"sort_By_Average_Ratings" => "فرز حسب متوسط التقييمات",

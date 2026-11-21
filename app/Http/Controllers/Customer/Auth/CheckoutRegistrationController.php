@@ -15,6 +15,9 @@ class CheckoutRegistrationController extends Controller
             return redirect()->route('checkout-details');
         }
         session()->put('checkout_login_return', true);
+        if (request()->boolean('login')) {
+            return redirect()->route('customer.auth.login');
+        }
         return view('customer-checkout.register');
     }
 
@@ -26,6 +29,9 @@ class CheckoutRegistrationController extends Controller
         auth('customer')->login($user);
         $request->session()->regenerate();
         session()->forget('checkout_login_return');
+        if ($request->expectsJson()) {
+            return response()->json(['redirect' => route('checkout-details')]);
+        }
         return redirect()->route('checkout-details');
     }
 

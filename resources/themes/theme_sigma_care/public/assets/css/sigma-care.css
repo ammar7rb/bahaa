@@ -685,3 +685,30 @@ html[dir=rtl] .care-category-track{--care-marquee-dir:1}
 
 /* Highlight circle lives inside the button: padding makes room, the negative margin keeps layout unchanged. */
 .sigma-care .care-account-actions .care-header-action,.sigma-care .care-header-cart>.dropdown>a{padding-top:9px;margin-top:-9px}
+
+/* Product page polish and unified payment icons. */
+.care-detail-layout{gap:32px}
+.care-detail-gallery .quickviewSlider2{border:1px solid #dce4f0!important;border-radius:20px!important;box-shadow:0 12px 32px -22px rgba(23,41,66,.35)}
+.care-detail-gallery .quickviewSliderThumb2 .swiper-slide{border-radius:12px;overflow:hidden;opacity:.7;transition:opacity .16s,border-color .16s}
+.care-detail-gallery .quickviewSliderThumb2 .swiper-slide:hover,.care-detail-gallery .quickviewSliderThumb2 .swiper-slide-thumb-active{opacity:1;border-color:#1a428a!important}
+.sigma-care .care-detail-information h1{font-size:28px;line-height:1.5;letter-spacing:0}
+.care-detail-brand{display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:50px;background:#eaf1fb;font-weight:600}
+.care-detail-facts{margin-top:20px;border:1px solid #e3eaf4;border-radius:16px;background:#fff;padding:4px 18px}
+.care-detail-facts>div{padding-block:12px}.care-detail-facts>div+div{border-top:1px solid #edf1f7}
+.care-detail-facts dd{font-weight:600}
+.care-detail-about{padding-block:22px}
+.care-detail-benefits{border:0;padding:0;gap:12px;margin-block:4px 14px}
+.care-detail-benefits a{flex-direction:row;justify-content:flex-start;gap:12px;padding:14px;border:1px solid #e3eaf4;border-radius:14px;background:#fff;text-align:start;font-size:13px;font-weight:600;transition:border-color .16s,box-shadow .2s}
+.care-detail-benefits a:hover{border-color:#1a428a;box-shadow:0 8px 22px -14px rgba(23,41,66,.4)}
+.care-detail-benefits span{flex:0 0 40px}
+.care-detail-purchase{border-radius:20px;padding:24px;box-shadow:0 18px 40px -28px rgba(23,41,66,.4)}
+.care-detail-purchase .product__price{margin-bottom:16px!important}
+.care-detail-purchase .product__price .text-primary{font-size:32px;font-weight:700;color:#1a428a!important}
+.care-detail-stock{display:flex;align-items:center;gap:6px;margin-block:0 20px;border-radius:12px;font-weight:600}
+.care-detail-purchase .product-add-and-buy-section{width:100%;display:grid!important;grid-template-columns:1fr;gap:10px!important}
+.care-detail-purchase .btn{border-radius:12px;font-weight:700}
+.care-detail-purchase .btn-secondary{background:#fff;color:#1a428a;border:1.5px solid #1a428a}
+.care-detail-purchase .btn-secondary:hover{background:#eaf1fb;color:#1a428a}
+.care-detail-purchase .width--24rem{width:100%!important}
+.pay-method-icon{display:inline-grid;flex:0 0 44px;place-items:center;width:44px;height:44px;border-radius:12px;background:#eaf1fb;color:#1a428a;font-size:24px;line-height:1}
+.pay-method-icon .bi{font-size:24px;line-height:1}
