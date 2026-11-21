@@ -93,6 +93,7 @@ foreach ($order->details as $key => $detail) {
             </div>
         </div>
         @endif
+@if(theme_root_path() !== 'theme_sigma_care')
         <div class="{{ $showVerificationCode ? 'col-md-6' : 'col-md-12'}}">
             <div
                 class="section-bg-cmn rounded-2 py-3 px-3 d-flex flex-wrap align-items-center justify-content-between gap-md-3 gap-2 h-100">
@@ -108,8 +109,9 @@ foreach ($order->details as $key => $detail) {
                 <p class="fs-14">{{date('d M, Y h:i A',strtotime($order->created_at))}}</p>
             </div>
         </div>
+        @endif
         @if($showVerificationCode)
-            <div class="col-md-6">
+            <div class="{{ theme_root_path() === 'theme_sigma_care' ? 'col-12' : 'col-md-6' }}">
                 <div
                     class="section-bg-cmn rounded-2 py-3 px-3 d-flex flex-wrap align-items-center justify-content-between gap-md-3 gap-2 h-100">
                     <h6 class="mb-0">
@@ -131,6 +133,11 @@ foreach ($order->details as $key => $detail) {
                 ($order->edited_status == 1 && $order?->latestEditHistory?->order_return_payment_status == "returned");
             @endphp
 
+            @if(theme_root_path() === 'theme_sigma_care' && !$showOnlyPaymentInfo)
+                @if($order->payment_method == 'offline_payment' && isset($order->offlinePayments))
+                    <button type="button" class="btn btn-outline-primary btn-sm rounded-pill" data-bs-toggle="modal" data-bs-target="#verificationModal"><i class="bi bi-receipt" aria-hidden="true"></i> {{ translate('see_payment_details') }}</button>
+                @endif
+            @else
             <div class="h-100 section-bg-cmn rounded-2 p-3">
                 <h5 class="text-capitalize mb-2">{{translate('payment_info')}}</h5>
                 <div class="row g-4">
@@ -294,6 +301,7 @@ foreach ($order->details as $key => $detail) {
                     @endif
                 </div>
             </div>
+            @endif
         </div>
     </div>
 </div>

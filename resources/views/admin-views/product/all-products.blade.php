@@ -3,43 +3,85 @@
 @section('title', 'المنتجات | Products')
 
 @section('content')
-<div class="content container-fluid" dir="rtl">
+<div class="content container-fluid ap-page" dir="rtl">
     @include('admin-views.product.partials._management-nav')
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-        <h1 class="h2 mb-0"><i class="fi fi-sr-box-open me-2"></i>المنتجات <span class="badge bg-body-secondary text-dark">{{ $products->total() }}</span></h1>
-        <div class="d-flex gap-2"><a class="btn btn-outline-primary" href="{{ route('admin.products.order') }}"><i class="fi fi-rr-sort-amount-down" aria-hidden="true"></i> ترتيب الظهور</a><a class="btn btn-outline-primary" href="{{ route('admin.products.list', ['type' => 'vendor', 'request_status' => 0]) }}">طلبات مراجعة البائعين</a></div>
+    <div class="ap-head">
+        <div>
+            <h1 class="ap-title">المنتجات <span class="co-tag">{{ $products->total() }}</span></h1>
+            <p class="ap-sub">كل منتجات الإدارة والتجار، وحالة نشرها، وأماكن ظهورها في الصفحة الرئيسية.</p>
+        </div>
+        <div class="ap-head-actions">
+            <a class="btn btn-outline-primary" href="{{ route('admin.products.order') }}"><i class="fi fi-rr-sort-amount-down" aria-hidden="true"></i> ترتيب الظهور</a>
+            <a class="btn btn-outline-primary" href="{{ route('admin.products.list', ['type' => 'vendor', 'request_status' => 0]) }}"><i class="fi fi-rr-search" aria-hidden="true"></i> طلبات مراجعة التجار</a>
+        </div>
     </div>
 
-    <div class="card mb-3"><div class="card-body">
-        <form method="get" action="{{ route('admin.products.all') }}" class="row g-2 align-items-end">
-            <div class="col-12 col-md-5"><label for="product-search" class="form-label">بحث بالاسم أو رمز المنتج</label><input id="product-search" class="form-control" type="search" name="q" value="{{ request('q') }}" maxlength="120"></div>
-            <div class="col-6 col-md-3"><label for="product-owner" class="form-label">المالك</label><select id="product-owner" name="owner" class="form-control"><option value="">الكل</option><option value="seller" @selected(request('owner') === 'seller')>بائع</option><option value="admin" @selected(request('owner') === 'admin')>الإدارة</option></select></div>
+    <form method="get" action="{{ route('admin.products.all') }}" class="card card-body ap-filters">
+        <div class="row g-2 align-items-end">
+            <div class="col-12 col-md-5"><label for="product-search" class="form-label">بحث بالاسم أو رمز المنتج</label><input id="product-search" class="form-control" type="search" name="q" value="{{ request('q') }}" maxlength="120" placeholder="اسم المنتج أو الرمز"></div>
+            <div class="col-6 col-md-3"><label for="product-owner" class="form-label">المالك</label><select id="product-owner" name="owner" class="form-control"><option value="">الكل</option><option value="seller" @selected(request('owner') === 'seller')>تاجر</option><option value="admin" @selected(request('owner') === 'admin')>الإدارة</option></select></div>
             <div class="col-6 col-md-2"><label for="product-visibility" class="form-label">الحالة</label><select id="product-visibility" name="visibility" class="form-control"><option value="">الكل</option><option value="visible" @selected(request('visibility') === 'visible')>منشور</option><option value="hidden" @selected(request('visibility') === 'hidden')>مخفي</option><option value="pending" @selected(request('visibility') === 'pending')>غير منشور</option></select></div>
-            <div class="col-12 col-md-2"><button class="btn btn-primary w-100" type="submit"><i class="fi fi-rr-search" aria-hidden="true"></i> بحث</button></div>
-        </form>
-    </div></div>
+            <div class="col-12 col-md-2 d-flex gap-2"><button class="btn btn-primary flex-grow-1" type="submit"><i class="fi fi-rr-search" aria-hidden="true"></i> بحث</button>@if(request()->hasAny(['q', 'owner', 'visibility']))<a class="btn btn-outline-secondary" href="{{ route('admin.products.all') }}">مسح</a>@endif</div>
+        </div>
+    </form>
 
-    <div class="card"><div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-            <thead><tr><th>المنتج</th><th>الرمز</th><th>التاجر والباقة</th><th>سعر تقديم التاجر</th><th>سعر البيع</th><th>الحالة</th><th>مواضع محددة في الرئيسية</th><th class="text-end">الإجراءات</th></tr></thead>
+    <div class="card ap-card"><div class="table-responsive">
+        <table class="table align-middle mb-0 ap-table">
+            <thead><tr><th>المنتج</th><th>الرمز</th><th>التاجر والباقة</th><th>سعر التاجر</th><th>سعر البيع</th><th>الحالة</th><th>الظهور في الرئيسية</th><th class="text-center">الإجراءات</th></tr></thead>
             <tbody>
             @forelse($products as $product)
                 @php
                     $owner = $product->added_by === 'seller' ? 'vendor' : 'in-house';
                     $visible = (int) $product->request_status === 1 && (int) $product->status === 1;
-                    $placed = $placements->filter(fn ($section) => in_array((int) $product->id, $section['product_ids'], true));
+                    $statusLabel = $visible ? 'منشور' : ((int) $product->request_status === 1 ? 'مخفي' : 'غير منشور');
+                    $statusTone = $visible ? 'is-good' : ((int) $product->request_status === 1 ? '' : 'is-warn');
+                    $homeSections = $placements->map(function ($section) use ($product, $shown) {
+                        $id = (int) $product->id;
+                        $manual = in_array($id, $section['product_ids'], true);
+                        $auto = !$manual && in_array($id, $shown[$section['key']] ?? [], true);
+                        return ($manual || $auto) ? ['label' => translate($section['label']), 'manual' => $manual] : null;
+                    })->filter()->values();
                     $submission = $product->submissionWorkspace;
                     $original = $product->originalSubmission?->seller_content ?: $submission?->seller_content;
                 @endphp
                 <tr>
-                    <td><div class="d-flex align-items-center gap-2"><img src="{{ getStorageImages(path: $product->thumbnail_full_url, type: 'backend-product') }}" onerror="this.onerror=null;this.src='{{ dynamicAsset(path: 'public/assets/front-end/img/placeholder.png') }}'" alt="" width="48" height="48" class="rounded" style="object-fit:cover"><div><a class="fw-semibold" href="{{ route('admin.products.view', ['addedBy' => $owner, 'id' => $product->id]) }}">{{ $product->name }}</a><div class="text-muted small">{{ $product->category?->name }}</div></div></div></td>
+                    <td>
+                        <div class="ap-product">
+                            <img src="{{ getStorageImages(path: $product->thumbnail_full_url, type: 'backend-product') }}" onerror="this.onerror=null;this.src='{{ dynamicAsset(path: 'public/assets/front-end/img/placeholder.png') }}'" alt="" width="52" height="52" loading="lazy">
+                            <div>
+                                <a href="{{ route('admin.products.view', ['addedBy' => $owner, 'id' => $product->id]) }}">{{ $product->name }}</a>
+                                @if($product->category?->name)<small>{{ $product->category->name }}</small>@endif
+                            </div>
+                        </div>
+                    </td>
                     <td><bdi dir="ltr">{{ $product->public_code ?: '—' }}</bdi></td>
-                    <td>@if($product->added_by === 'seller')<a href="{{ route('admin.vendors.view', $product->user_id) }}"><bdi dir="ltr">{{ \App\Services\AdministrativeReferenceService::format('seller', (int)$product->user_id) }}</bdi></a><div class="small">{{ $product->seller?->shop?->name ?: trim(($product->seller?->f_name ?? '').' '.($product->seller?->l_name ?? '')) }}</div><div class="small text-muted">{{ $product->seller?->activePackageSubscription?->package_name ?: 'لا توجد باقة نشطة' }}</div>@else الإدارة @endif</td>
+                    <td>
+                        @if($product->added_by === 'seller')
+                            <a href="{{ route('admin.vendors.view', $product->user_id) }}" class="fw-semibold">{{ $product->seller?->shop?->name ?: trim(($product->seller?->f_name ?? '').' '.($product->seller?->l_name ?? '')) }}</a>
+                            <small class="d-block text-muted"><bdi dir="ltr">{{ \App\Services\AdministrativeReferenceService::format('seller', (int) $product->user_id) }}</bdi></small>
+                            @if($product->seller?->activePackageSubscription?->package_name)<span class="co-tag is-good mt-1">{{ $product->seller->activePackageSubscription->package_name }}</span>@else<span class="co-tag is-bad mt-1">بدون باقة</span>@endif
+                        @else
+                            <span class="co-tag is-info">متجر الشركة</span>
+                        @endif
+                    </td>
                     <td>@include('admin-views.product.partials._original-price')</td>
-                    <td>{{ webCurrencyConverter($product->unit_price) }}</td>
-                    <td><span class="badge {{ $visible ? 'bg-success' : ((int) $product->request_status === 1 ? 'bg-secondary' : 'bg-warning text-dark') }}">{{ $visible ? 'منشور' : ((int) $product->request_status === 1 ? 'مخفي' : 'غير منشور') }}</span></td>
-                    <td>@forelse($placed as $section)<span class="badge bg-body-secondary text-dark me-1">{{ translate($section['label']) }}</span>@empty<span class="text-muted">—</span>@endforelse</td>
-                    <td class="text-end"><div class="dropdown"><button class="btn btn-outline-primary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="fi fi-rr-menu-dots-vertical" aria-hidden="true"></i> الإجراءات</button><div class="dropdown-menu dropdown-menu-end"><a class="dropdown-item" href="{{ route('admin.products.view', ['addedBy' => $owner, 'id' => $product->id]) }}"><i class="fi fi-rr-eye me-2" aria-hidden="true"></i> عرض التفاصيل</a><a class="dropdown-item" href="{{ route('admin.products.update', ['id' => $product->id]) }}"><i class="fi fi-rr-pencil me-2" aria-hidden="true"></i> تحرير المنتج</a></div></div></td>
+                    <td class="fw-bold"><bdi>{{ webCurrencyConverter($product->unit_price) }}</bdi></td>
+                    <td><span class="co-tag {{ $statusTone }}">{{ $statusLabel }}</span></td>
+                    <td>
+                        <div class="ap-sections">
+                            @forelse($homeSections as $homeSection)
+                                <span class="co-tag {{ $homeSection['manual'] ? 'is-info' : '' }}" title="{{ $homeSection['manual'] ? 'محدد يدويًا' : 'يظهر تلقائيًا حسب إعداد القسم' }}">{{ $homeSection['label'] }}@unless($homeSection['manual']) · تلقائي@endunless</span>
+                            @empty
+                                <span class="text-muted">لا يظهر</span>
+                            @endforelse
+                        </div>
+                    </td>
+                    <td class="text-center">
+                        <div class="ap-actions">
+                            <a class="ap-icon" href="{{ route('admin.products.view', ['addedBy' => $owner, 'id' => $product->id]) }}" title="عرض التفاصيل" aria-label="عرض {{ $product->name }}"><i class="fi fi-rr-eye" aria-hidden="true"></i></a>
+                            <a class="ap-icon" href="{{ route('admin.products.update', ['id' => $product->id]) }}" title="تحرير المنتج" aria-label="تحرير {{ $product->name }}"><i class="fi fi-rr-pencil" aria-hidden="true"></i></a>
+                        </div>
+                    </td>
                 </tr>
             @empty
                 <tr><td colspan="8" class="text-center text-muted py-5">لا توجد منتجات مطابقة.</td></tr>
@@ -50,3 +92,27 @@
     <div class="mt-3" dir="ltr">{{ $products->links() }}</div>
 </div>
 @endsection
+
+@push('css_or_js')
+<style>
+.ap-page .ap-head{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-bottom:14px}
+.ap-page .ap-title{display:flex;align-items:center;gap:8px;margin:0;font-size:22px;font-weight:800}
+.ap-page .ap-sub{margin:4px 0 0;color:var(--bs-secondary-color,#5b6b80);font-size:13px}
+.ap-page .ap-head-actions{display:flex;flex-wrap:wrap;gap:8px}
+.ap-page .ap-filters{margin-bottom:14px;border-radius:16px}
+.ap-page .ap-card{border-radius:16px;overflow:hidden}
+.ap-page .ap-table th{font-size:12px;font-weight:700;white-space:nowrap;color:var(--bs-secondary-color,#5b6b80)}
+.ap-page .ap-table td{font-size:13px;vertical-align:middle}
+.ap-page .ap-product{display:flex;align-items:center;gap:10px;min-width:220px}
+.ap-page .ap-product img{width:52px;height:52px;object-fit:contain;border-radius:12px;border:1px solid var(--bs-border-color,#e3eaf4);background:#fff;flex-shrink:0}
+.ap-page .ap-product>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ap-page .ap-product a{font-weight:700;overflow-wrap:anywhere}
+.ap-page .ap-product small{color:var(--bs-secondary-color,#5b6b80)}
+.ap-page .ap-sections{display:flex;flex-wrap:wrap;gap:4px;max-width:260px}
+.ap-page .ap-actions{display:flex;gap:6px;justify-content:center}
+.ap-page .ap-icon{display:inline-grid;place-items:center;width:36px;height:36px;border:1px solid var(--bs-border-color,#d9e2ee);border-radius:10px;color:inherit}
+.ap-page .ap-icon:hover{border-color:#2563eb;color:#2563eb}
+.co-tag{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:50px;font-size:11px;font-weight:700;background:rgba(100,116,139,.14);color:inherit;white-space:nowrap}
+.co-tag.is-good{background:rgba(22,163,74,.14);color:#16a34a}.co-tag.is-warn{background:rgba(234,179,8,.16);color:#b98500}.co-tag.is-bad{background:rgba(220,38,38,.14);color:#dc2626}.co-tag.is-info{background:rgba(37,99,235,.14);color:#3b82f6}
+</style>
+@endpush

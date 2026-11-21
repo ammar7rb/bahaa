@@ -129,7 +129,9 @@ class AllProductsController extends Controller
             ->withQueryString();
 
         $placements = collect($homepage->productPlacementSections(theme_root_path()));
+        // What the storefront really shows (automatic sections included), not only manual picks.
+        $shown = $homepage->shownProductIds(theme_root_path());
 
-        return view('admin-views.product.all-products', compact('products', 'placements'));
+        return view('admin-views.product.all-products', compact('products', 'placements', 'shown'));
     }
 }

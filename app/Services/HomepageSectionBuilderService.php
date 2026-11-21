@@ -251,6 +251,28 @@ class HomepageSectionBuilderService
     }
 
     /**
+     * Product ids each visible product section shows right now, manual and automatic,
+     * computed like the storefront does (without recording impressions).
+     *
+     * @return array<string, int[]>
+     */
+    public function shownProductIds(string $theme): array
+    {
+        $layout = $this->layout($theme);
+        $shown = [];
+        foreach ($this->productPlacementSections($theme) as $section) {
+            try {
+                $shown[$section['key']] = $this->resolveProducts($theme, $section['key'], collect(), $layout, false)
+                    ->pluck('id')->map(fn ($id) => (int) $id)->all();
+            } catch (\Throwable $exception) {
+                report($exception);
+                $shown[$section['key']] = [];
+            }
+        }
+        return $shown;
+    }
+
+    /**
      * Saves a product's explicit placement in visible homepage product
      * sections and publishes the resulting layout immediately.  Automatic
      * sections become mixed so their normal product rule continues to work.
