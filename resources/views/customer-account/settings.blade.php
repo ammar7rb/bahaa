@@ -9,7 +9,7 @@
             @if(session('settings_status'))<p class="alert alert-success" role="status">{{ session('settings_status') }}</p>@endif
             @if($errors->any())<p class="alert alert-danger" role="alert">{{ $errors->first() }}</p>@endif
             <section class="card card-body mb-4">
-                <h2 class="h4">{{ translate('change_password') }}</h2>
+                <h2><i class="bi bi-shield-lock" aria-hidden="true"></i>{{ translate('change_password') }}</h2>
                 <form method="post" action="{{ route('customer.settings.password') }}">
                     @csrf
                     @foreach(['current_password' => 'current_password', 'password' => 'new_password', 'password_confirmation' => 'confirm_password'] as $field => $label)
@@ -21,8 +21,8 @@
                 </form>
             </section>
             <section class="card card-body mb-4">
-                <h2 class="h4">{{ translate('language') }}</h2>
-                <ul class="list-unstyled mb-0">
+                <h2><i class="bi bi-translate" aria-hidden="true"></i>{{ translate('language') }}</h2>
+                <ul class="list-unstyled mb-0 cd-settings-langs">
                     @foreach($web_config['language'] as $language)
                         @if($language['status'] == 1)
                             <li class="change-language" data-action="{{ route('change-language') }}" data-language-code="{{ $language['code'] }}">
@@ -32,8 +32,16 @@
                     @endforeach
                 </ul>
             </section>
-<section class="customer-settings-actions"><a class="btn btn-outline-primary" href="{{ route('customer.auth.logout') }}">{{ translate('logout') }}</a></section>
-            <a class="btn btn-outline-danger" href="{{ route('customer.deletion.show') }}" data-settings-dialog="deletion-dialog">{{ translate('delete_account') }}</a>
+<section class="card card-body mb-4 customer-settings-actions">
+                <h2><i class="bi bi-person-gear" aria-hidden="true"></i>إدارة الحساب</h2>
+                <div class="cd-settings-danger">
+                    <div><strong>الخروج أو حذف الحساب</strong><p>ستظهر لك خطوات حذف الحساب وشروطه قبل أي تأكيد.</p></div>
+                    <div class="cd-settings-danger__actions">
+                        <a class="btn btn-outline-primary" href="{{ route('customer.auth.logout') }}"><i class="bi bi-box-arrow-left" aria-hidden="true"></i> {{ translate('logout') }}</a>
+                        <a class="btn btn-outline-danger" href="{{ route('customer.deletion.show') }}" data-settings-dialog="deletion-dialog"><i class="bi bi-trash3" aria-hidden="true"></i> {{ translate('delete_account') }}</a>
+                    </div>
+                </div>
+            </section>
         </section>
     </div>
 </main>

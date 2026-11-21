@@ -7,13 +7,11 @@
             <div class="row g-3">
                 @include('theme-views.partials._profile-aside')
                 <div class="col-lg-9">
-                    <div class="card h-100">
-                        <div class="card-body p-lg-4">
-                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
-                                <h5>{{translate('edit_personal_details')}}</h5>
-                                <a href="{{ route('user-profile') }}" class="btn-link text-secondary d-flex align-items-baseline">
-                                    <i class="bi bi-chevron-left fs-12"></i> {{translate('go_back')}}
-                                </a>
+                    <div class="cd-section">
+                        <div>
+                            <div class="cd-section__head">
+                                <h2><i class="bi bi-pencil-square" aria-hidden="true"></i>تعديل البيانات الشخصية</h2>
+                                <a href="{{ route('user-profile') }}" class="cd-btn-soft"><i class="bi bi-arrow-right" aria-hidden="true"></i>رجوع للملف الشخصي</a>
                             </div>
                             <div class="mt-4">
                                 <form  action="{{route('user-update')}}" method="post" enctype="multipart/form-data" class="form-advance-validation form-advance-inputs-validation form-advance-file-validation non-ajax-form-validate" novalidate="novalidate">
@@ -112,8 +110,8 @@
                                             </div>
                                         </div>
                                         <div class="col-12">
-                                            <div class="d-flex justify-content-end gap-3">
-                                                <button type="reset" class="btn btn-secondary" id="profile-reset-button">{{translate('reset')}}</button>
+                                            <div class="cd-form-actions">
+                                                <button type="reset" class="btn btn-outline-secondary" id="profile-reset-button">{{translate('reset')}}</button>
                                                 <button type="submit" class="btn btn-primary text-capitalize">{{translate('update_profile')}}</button>
                                             </div>
                                         </div>
