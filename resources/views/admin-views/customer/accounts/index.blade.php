@@ -3,6 +3,25 @@
 @push('css_or_js')
 <link rel="stylesheet" href="{{ dynamicAsset(path:'public/assets/back-end/css/customer-accounts.css') }}?v=20261107.5">
 @endpush
+@push('css_or_js')
+<style>
+.customer-accounts .ca-profile{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:start;margin-bottom:18px;padding:20px 22px;border:1px solid var(--bs-border-color,#dce4ef);border-radius:20px;background:var(--bs-body-bg,#fff)}
+.customer-accounts .ca-profile__who{display:flex;gap:14px;align-items:center;min-width:0}
+.customer-accounts .ca-profile__avatar{display:grid;place-items:center;flex:0 0 56px;width:56px;height:56px;border-radius:50%;background:rgba(37,99,235,.14);color:#3b82f6;font-size:22px;font-weight:800}
+.customer-accounts .ca-profile h2{margin:0;font-size:20px;font-weight:800}
+.customer-accounts .ca-profile p{margin:2px 0 6px;color:var(--bs-secondary-color,#5b6b80);font-size:13px}
+.customer-accounts .ca-profile__tags{display:flex;flex-wrap:wrap;gap:6px}
+.customer-accounts .ca-profile__links{display:flex;gap:8px;flex-wrap:wrap}
+.customer-accounts .ca-profile__stats{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px;margin:0}
+.customer-accounts .ca-profile__stats>div{padding:12px 14px;border:1px solid var(--bs-border-color,#e3eaf4);border-radius:14px}
+.customer-accounts .ca-profile__stats dt{font-size:12px;font-weight:600;color:var(--bs-secondary-color,#5b6b80)}
+.customer-accounts .ca-profile__stats dd{margin:4px 0 0;font-size:17px;font-weight:800}
+.customer-accounts .ca-profile__stats .is-bad dd{color:#dc2626}
+.ca-tag{display:inline-flex;padding:2px 10px;border-radius:50px;font-size:12px;font-weight:700;background:rgba(100,116,139,.14)}
+.ca-tag.is-good{background:rgba(22,163,74,.14);color:#16a34a}.ca-tag.is-bad{background:rgba(220,38,38,.14);color:#dc2626}.ca-tag.is-warn{background:rgba(234,179,8,.16);color:#b98500}.ca-tag.is-info{background:rgba(37,99,235,.14);color:#3b82f6}
+@media(max-width:767px){.customer-accounts .ca-profile{grid-template-columns:1fr}}
+</style>
+@endpush
 @section('content')
 @php
     $titles=['list'=>'قائمة العملاء','payments'=>'مدفوعات','debts'=>'الديون','subscriptions'=>'الاشتراكات'];
@@ -18,18 +37,46 @@
     @if(session('customer_account_message'))<div class="alert alert-success" role="status">{{ session('customer_account_message') }}</div>@endif
     @if($errors->any())<div class="alert alert-danger" role="alert"><strong>لم تكتمل العملية</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul><p>راجع البيانات والمرجع قبل إعادة المحاولة. إذا انقطع الاتصال، تحقق من سجل الحركات أولًا.</p></div>@endif
     @if($page==='payments')@include('admin-views.customer.accounts.payment-tools')@endif
+    @unless($customer)
     <form method="get" class="ca-search" role="search">
         @if($customer)<input type="hidden" name="customer_id" value="{{ $customer->id }}">@endif
         <div><label for="ca-search">البحث عن عميل</label><input id="ca-search" name="q" value="{{ request('q') }}" placeholder="الاسم، رقم الحساب C000123، أو الهاتف" maxlength="100" class="form-control" type="search"></div>
         @if($page==='list')<div><label for="ca-status">حالة الحساب</label><select name="status" id="ca-status" class="form-control"><option value="">كل الحالات</option value="active" @selected(request('status')==='active')>نشط</option><option value="frozen" @selected(request('status')==='frozen')>موقوف</option></select></div>@endif
         <button class="btn btn-primary" type="submit"><i class="fi fi-rr-search" aria-hidden="true"></i>بحث</button><a class="btn btn-outline-secondary" href="{{ route('admin.customer.accounts.index',['page'=>$page,'customer_id'=>$customer?->id]) }}"><i class="fi fi-rr-refresh" aria-hidden="true"></i>مسح البحث</a>
     </form>
+    @endunless
     @if($customer)
-        <section class="ca-identity" aria-label="العميل المحدد"><div><span class="ca-type">عميل</span><h2><a href="{{ route('admin.customer.view',$customer->id) }}">{{ trim($customer->f_name.' '.$customer->l_name) }}</a></h2><p><bdi>{{ $customer->administrative_reference }}</bdi> · <bdi>{{ $customer->phone ?: '—' }}</bdi> · <bdi>{{ $customer->email ?: '—' }}</bdi></p></div><a class="btn btn-outline-primary" href="{{ route('admin.customer.view',$customer->id) }}">الملف الكامل</a></section>
-        @if($page!=='list')<dl class="ca-summary"><div><dt>رصيد المحفظة</dt><dd><bdi>{{ $money($customer->wallet_balance) }}</bdi></dd></div><div><dt>المديونية المتبقية</dt><dd><bdi>{{ $money($debtTotal) }}</bdi></dd></div><div><dt>الباقة الحالية</dt><dd>{{ $active?->package_name ?: 'لا توجد باقة نشطة' }}</dd></div><div><dt>انتهاء الباقة</dt><dd><bdi>{{ $active?->expires_at?->format('Y/m/d H:i') ?: '—' }}</bdi></dd></div></dl>@endif
+        @php
+            $caName = trim($customer->f_name.' '.$customer->l_name) ?: 'عميل';
+            $caActive = (bool) $customer->is_active && !$customer->account_deleted_at;
+        @endphp
+        <section class="ca-profile" aria-label="العميل المحدد">
+            <div class="ca-profile__who">
+                <span class="ca-profile__avatar" aria-hidden="true">{{ mb_substr($caName, 0, 1) }}</span>
+                <div>
+                    <h2><a href="{{ route('admin.customer.view',$customer->id) }}">{{ $caName }}</a></h2>
+                    <p><bdi>{{ $customer->administrative_reference }}</bdi> · <bdi>{{ $customer->phone ?: '—' }}</bdi>@if($customer->email) · <bdi>{{ $customer->email }}</bdi>@endif</p>
+                    <div class="ca-profile__tags">
+                        <span class="ca-tag {{ $caActive ? 'is-good' : 'is-bad' }}">{{ $customer->account_deleted_at ? 'محذوف' : ($caActive ? 'نشط' : 'موقوف') }}</span>
+                        @if($active)<span class="ca-tag is-info">باقة {{ $active->package_name }}</span>@else<span class="ca-tag is-warn">بدون باقة</span>@endif
+                        @if($customer->onboarding_journey === 'checkout_first')<span class="ca-tag is-warn">سجّل عند الدفع</span>@endif
+                    </div>
+                </div>
+            </div>
+            <div class="ca-profile__links">
+                <a class="btn btn-outline-primary btn-sm" href="{{ route('admin.customer.view',$customer->id) }}">الملف الكامل</a>
+                <a class="btn btn-outline-secondary btn-sm" href="{{ route('admin.customer.accounts.index',['page'=>$page]) }}">كل العملاء</a>
+            </div>
+            <dl class="ca-profile__stats">
+                <div><dt>رصيد المحفظة</dt><dd><bdi>{{ $money($customer->wallet_balance) }}</bdi></dd></div>
+                <div class="{{ (float) $debtTotal > 0 ? 'is-bad' : '' }}"><dt>المديونية المتبقية</dt><dd><bdi>{{ $money($debtTotal) }}</bdi></dd></div>
+                <div><dt>الباقة الحالية</dt><dd>{{ $active?->package_name ?: '—' }}</dd></div>
+                <div><dt>انتهاء الباقة</dt><dd><bdi>{{ $active?->expires_at?->format('Y/m/d') ?: '—' }}</bdi></dd></div>
+            </dl>
+        </section>
     @endif
 
-    @if($page==='list' || (!$customer && (request()->filled('q'))))
+    @if(!$customer && ($page==='list' || request()->filled('q')))
         @include('admin-views.customer.accounts.customer-table')
     @endif
 
