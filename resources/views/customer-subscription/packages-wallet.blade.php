@@ -2,7 +2,7 @@
 @section('title','الباقات الشهرية')
 @push('css_or_js')
 <link rel="stylesheet" href="{{ asset('assets/front-end/css/customer-subscription.css') }}">
-<link rel="stylesheet" href="{{ asset('assets/front-end/css/customer-packages.css') }}?v=20261107">
+<link rel="stylesheet" href="{{ asset('assets/front-end/css/customer-packages.css') }}?v=20261121">
 @endpush
 @section('content')
 @php

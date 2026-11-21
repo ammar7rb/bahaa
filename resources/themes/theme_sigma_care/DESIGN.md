@@ -175,7 +175,7 @@ The palette combines a fixed medical blue with cool paper surfaces and dark blue
 
 ## Typography
 
-**Display and Body Font:** Vazirmatn, registered locally under the CSS family `Care`, with `sans-serif` fallback. The variable font is served from `public/assets/care/vazirmatn.ttf`, covers weights 100–900, and uses `font-display: swap`. Its SIL Open Font License is bundled in `public/assets/care/OFL.txt`.
+**Display and Body Font:** IBM Plex Sans Arabic, registered locally under the CSS family `Care`, with `sans-serif` fallback. Static weights 400, 500, 600 and 700 are served as WOFF2 Arabic and Latin subsets from `public/assets/care/fonts/` (heavier requested weights use 700), with `font-display: swap`. Its SIL Open Font License is bundled as `IBM-Plex-Sans-Arabic-OFL.txt` in the same folder.
 
 The single Arabic/Latin family connects bold, balanced headings to compact navigation and product data. Respect the document's actual direction; use logical alignment and spacing, and isolate telephone numbers where the view already uses bidirectional markup.
 
@@ -267,7 +267,7 @@ For reduced-motion preference, Care shortens transition/animation durations to (
 
 ### Do:
 - **Do** keep Care light, use its fixed palette, and preserve configured SIGMA brand assets.
-- **Do** preserve the original Flutter user-app silhouettes and local Vazirmatn font/license.
+- **Do** preserve the original Flutter user-app silhouettes and local IBM Plex Sans Arabic font/license.
 - **Do** keep real catalog, variant, price, stock, discount, account, checkout, invoice, support, and policy content governed by existing settings and authentication.
 - **Do** keep product actions visible at rest with 44px targets and retain visible keyboard focus.
 - **Do** maintain two-column mobile shopping grids, visible search, and safe-area separation between purchase and navigation docks.
