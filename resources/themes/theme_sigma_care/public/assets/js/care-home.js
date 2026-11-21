@@ -1,6 +1,29 @@
 (() => {
     'use strict';
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    // Category shortcuts: two identical groups slide by exactly one group width, so the loop has no seam.
+    document.querySelectorAll('[data-care-category-marquee]').forEach(marquee => {
+        const groups = marquee.querySelectorAll('.care-category-group');
+        if (groups.length !== 2 || !groups[0].children.length) return;
+        const items = Array.from(groups[0].children);
+        const fill = () => {
+            groups.forEach(group => {while (group.children.length > items.length) group.lastElementChild.remove();});
+            const itemWidth = items.reduce((sum, item) => sum + item.getBoundingClientRect().width, 0) / items.length;
+            const repeats = Math.max(1, Math.ceil(marquee.clientWidth / (itemWidth * items.length)));
+            for (let round = 1; round < repeats; round++) {
+                groups.forEach(group => items.forEach(item => {
+                    const copy = item.cloneNode(true);
+                    copy.setAttribute('tabindex', '-1');
+                    if (group === groups[0]) {copy.setAttribute('aria-hidden', 'true');}
+                    group.appendChild(copy);
+                }));
+            }
+            marquee.style.setProperty('--care-marquee-duration', Math.max(30, groups[0].children.length * 4) + 's');
+            marquee.classList.add('is-ready');
+        };
+        let width = 0;
+        new ResizeObserver(() => {if (marquee.clientWidth !== width) {width = marquee.clientWidth; fill();}}).observe(marquee);
+    });
     document.querySelectorAll('[data-care-product-row]').forEach(row => {
         const rail = row.querySelector('.care-product-rail');
         const prev = row.querySelector('[data-care-row-prev]');
@@ -15,6 +38,11 @@
         let position = 0, step = 0, cardWidth = 0, viewportWidth = 0;
         let visible = false, lastTime = 0, frame = 0;
         let manual = null, drag = null, suppressClick = false, centered = null;
+        let hovering = false, focused = false;
+        rail.addEventListener('pointerenter', event => {if (event.pointerType === 'mouse') hovering = true;});
+        rail.addEventListener('pointerleave', () => {hovering = false; wake();});
+        rail.addEventListener('focusin', () => {focused = true;});
+        rail.addEventListener('focusout', event => {if (!rail.contains(event.relatedTarget)) {focused = false; wake();}});
         const draw = () => {
             if (!step) return;
             while (position >= step) {track.appendChild(track.firstElementChild); position -= step; if (manual) {manual.from -= step; manual.to -= step;}}
@@ -102,8 +130,8 @@
                 position = manual.from + (manual.to - manual.from) * (1 - Math.pow(1 - progress, 3));
                 if (progress === 1) manual = null;
                 draw();
-            } else if (!drag) {
-                // Continuous by design: no pause on hover, focus or reduced-motion preference.
+            } else if (!drag && !hovering && !focused && !reduceMotion.matches) {
+                // Drifts continuously, and holds still while the pointer or keyboard focus is on the row.
                 position += elapsed * 0.022;
                 draw();
             }
