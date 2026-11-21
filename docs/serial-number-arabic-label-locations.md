@@ -163,17 +163,17 @@ SL اختصار Serial: الرقم التسلسلي للصف داخل الجدو
 
 ## الوحدات الإضافية: 11 موضع في 11 ملف
 
-- `Modules/TaxModule/resources/views/6valley/file-exports/admin_tax_report_details.blade.php` — السطر/الأسطر: 42.
-- `Modules/TaxModule/resources/views/6valley/file-exports/admin_tax_report.blade.php` — السطر/الأسطر: 40.
-- `Modules/TaxModule/resources/views/6valley/file-exports/tax_list_export.blade.php` — السطر/الأسطر: 17.
-- `Modules/TaxModule/resources/views/6valley/file-exports/vendor-single-tax-report.blade.php` — السطر/الأسطر: 48.
-- `Modules/TaxModule/resources/views/6valley/file-exports/vendor-wise-tax-report.blade.php` — السطر/الأسطر: 49.
-- `Modules/TaxModule/resources/views/6valley/report/admin-tax-report-details.blade.php` — السطر/الأسطر: 141.
-- `Modules/TaxModule/resources/views/6valley/report/admin-tax-report.blade.php` — السطر/الأسطر: 218.
-- `Modules/TaxModule/resources/views/6valley/report/vendor-tax-report-details.blade.php` — السطر/الأسطر: 110.
-- `Modules/TaxModule/resources/views/6valley/report/vendor-tax-report.blade.php` — السطر/الأسطر: 166.
-- `Modules/TaxModule/resources/views/6valley/tax/tax_list.blade.php` — السطر/الأسطر: 70.
-- `Modules/TaxModule/resources/views/6valley/vendor/vendor-tax-report.blade.php` — السطر/الأسطر: 170.
+- `Modules/TaxModule/resources/views/sigma/file-exports/admin_tax_report_details.blade.php` — السطر/الأسطر: 42.
+- `Modules/TaxModule/resources/views/sigma/file-exports/admin_tax_report.blade.php` — السطر/الأسطر: 40.
+- `Modules/TaxModule/resources/views/sigma/file-exports/tax_list_export.blade.php` — السطر/الأسطر: 17.
+- `Modules/TaxModule/resources/views/sigma/file-exports/vendor-single-tax-report.blade.php` — السطر/الأسطر: 48.
+- `Modules/TaxModule/resources/views/sigma/file-exports/vendor-wise-tax-report.blade.php` — السطر/الأسطر: 49.
+- `Modules/TaxModule/resources/views/sigma/report/admin-tax-report-details.blade.php` — السطر/الأسطر: 141.
+- `Modules/TaxModule/resources/views/sigma/report/admin-tax-report.blade.php` — السطر/الأسطر: 218.
+- `Modules/TaxModule/resources/views/sigma/report/vendor-tax-report-details.blade.php` — السطر/الأسطر: 110.
+- `Modules/TaxModule/resources/views/sigma/report/vendor-tax-report.blade.php` — السطر/الأسطر: 166.
+- `Modules/TaxModule/resources/views/sigma/tax/tax_list.blade.php` — السطر/الأسطر: 70.
+- `Modules/TaxModule/resources/views/sigma/vendor/vendor-tax-report.blade.php` — السطر/الأسطر: 170.
 
 ## ملفات التصدير: 29 موضع في 29 ملف
 

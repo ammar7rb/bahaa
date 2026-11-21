@@ -105,7 +105,7 @@ class VendorTaxReportController extends Controller
             ]
         );
 
-        return view('taxmodule::6valley.report.vendor-tax-report', [
+        return view('taxmodule::sigma.report.vendor-tax-report', [
             'startDate' => $startDate,
             'endDate' => $endDate,
             'shops' => $shops,
@@ -205,7 +205,7 @@ class VendorTaxReportController extends Controller
             ]
         );
 
-        return view('taxmodule::6valley.report.vendor-tax-report-details', [
+        return view('taxmodule::sigma.report.vendor-tax-report-details', [
             'startDate' => $startDate,
             'endDate' => $endDate,
             'shop' => $shop,

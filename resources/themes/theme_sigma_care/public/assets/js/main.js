@@ -1,8 +1,7 @@
 /*---------------------------------------------
-	Template name:  6valley Grocery
+	Template name:  Sigma Grocery
 	Version:        1.0
-	Author:         6amtech
-	Author url:     https://6amtech.com/
+	Author:         Ammar Rady
 
 NOTE:
 ------

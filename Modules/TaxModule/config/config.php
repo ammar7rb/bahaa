@@ -7,7 +7,7 @@ return [
      */
     'name' => 'TaxModule',
 
-    'project' => '6valley',
+    'project' => 'sigma',
 
     'version' => '1.0.0',
 

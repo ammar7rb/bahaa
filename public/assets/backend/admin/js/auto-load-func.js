@@ -43,7 +43,7 @@ function getInitialDataForPanel() {
                 window.sigmaNewOrderAlert(response.new_order_count);
             }
 
-            if (document.cookie.indexOf("6valley_restock_request_status=accepted") !== -1 || document.cookie.indexOf("6valley_restock_request_status=reject") !== -1) {
+            if (document.cookie.indexOf("sigma_restock_request_status=accepted") !== -1 || document.cookie.indexOf("sigma_restock_request_status=reject") !== -1) {
                 $(".product-restock-stock-alert").hide();
             } else {
                 if (response?.restockProductCount > 0 && response?.restockProduct) {

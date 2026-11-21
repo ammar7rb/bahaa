@@ -100,7 +100,7 @@ class TaxReportController extends Controller
             ]
         );
 
-        return view('taxmodule::6valley.vendor.vendor-tax-report', [
+        return view('taxmodule::sigma.vendor.vendor-tax-report', [
             'startDate' => $startDate,
             'endDate' => $endDate,
             'shop' => $shop,

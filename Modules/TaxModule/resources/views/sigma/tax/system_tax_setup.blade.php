@@ -247,7 +247,7 @@
 
     </div>
 
-    @include("taxmodule::6valley.offcanvas._setup-vat-tax-calculation")
+    @include("taxmodule::sigma.offcanvas._setup-vat-tax-calculation")
 @endsection
 
 @push('script')

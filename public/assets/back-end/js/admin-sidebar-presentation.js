@@ -217,8 +217,8 @@
   function prepare(root, pins) {
     if (!root) return;
     try {
-      root.classList.toggle('v2-collapsed', JSON.parse(localStorage.getItem('6v_v2_collapsed') || 'false') === true);
-      root.classList.toggle('v2-theme-dark', JSON.parse(localStorage.getItem('6v_v2_theme') || '"light"') === 'dark');
+      root.classList.toggle('v2-collapsed', JSON.parse(localStorage.getItem('sigma_v2_collapsed') || 'false') === true);
+      root.classList.toggle('v2-theme-dark', JSON.parse(localStorage.getItem('sigma_v2_theme') || '"light"') === 'dark');
     } catch (error) { /* Invalid or unavailable browser storage keeps the server defaults. */ }
     decorateNavigationIcons(root);
     injectChildPinButtons(root);

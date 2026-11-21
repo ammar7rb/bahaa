@@ -1,5 +1,5 @@
 /* =====================================================================
-   6Valley Admin v1 — interaction-only JS (SHELL ONLY)
+   Sigma Admin v1 — interaction-only JS (SHELL ONLY)
    All DOM queries are scoped to the v1 shell (.app-v2, .v2-*, #v2-*).
    This script never touches anything inside the main content column.
    ===================================================================== */
@@ -31,7 +31,7 @@
     }
   };
 
-  const FS_KEY = '6v_v2_immersive';
+  const FS_KEY = 'sigma_v2_immersive';
 
   // Pins live SERVER-SIDE per admin user (table v2_sidebar_pins). The
   // current admin's pin list is injected on every v2 page render via
@@ -42,11 +42,11 @@
   const SERVER_PINS = Array.isArray(window.__v2InitialPins) ? window.__v2InitialPins.slice() : null;
 
   const state = {
-    activeSection: LS.get('6v_v2_section', null),
-    expanded:     new Set(LS.get('6v_v2_expanded', [])),
-    collapsed:    LS.get('6v_v2_collapsed', false),
-    pins:         SERVER_PINS !== null ? SERVER_PINS : LS.get('6v_v2_pins', []),
-    theme:        LS.get('6v_v2_theme', 'light'),
+    activeSection: LS.get('sigma_v2_section', null),
+    expanded:     new Set(LS.get('sigma_v2_expanded', [])),
+    collapsed:    LS.get('sigma_v2_collapsed', false),
+    pins:         SERVER_PINS !== null ? SERVER_PINS : LS.get('sigma_v2_pins', []),
+    theme:        LS.get('sigma_v2_theme', 'light'),
     fullscreen:   LS.get(FS_KEY, false),
     paletteOpen:  false,
     paletteQuery: '',
@@ -60,11 +60,11 @@
   const $anyById = (id) => document.getElementById(id);
 
   function persist() {
-    LS.set('6v_v2_section',  state.activeSection);
-    LS.set('6v_v2_expanded', [...state.expanded]);
-    LS.set('6v_v2_collapsed', state.collapsed);
-    LS.set('6v_v2_pins', state.pins);
-    LS.set('6v_v2_theme', state.theme);
+    LS.set('sigma_v2_section',  state.activeSection);
+    LS.set('sigma_v2_expanded', [...state.expanded]);
+    LS.set('sigma_v2_collapsed', state.collapsed);
+    LS.set('sigma_v2_pins', state.pins);
+    LS.set('sigma_v2_theme', state.theme);
   }
 
   // Push the current pin list to the server (best-effort). Fire-and-
@@ -846,7 +846,7 @@
          Section › Item › Child › <page title>
      so the user keeps their navigation context. */
 
-  const TRAIL_KEY = '6v_v2_trail';
+  const TRAIL_KEY = 'sigma_v2_trail';
   const SEP = '<span class="v2-crumb-sep" aria-hidden="true">›</span>';
 
   function isUsableHref(href) {

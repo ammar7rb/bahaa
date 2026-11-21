@@ -8,7 +8,7 @@
         root.style.backgroundColor = '#f7f9fc';
         try {
             localStorage.setItem('ba_vendor_theme', JSON.stringify('light'));
-            localStorage.setItem('6v_vendor_v2_theme', JSON.stringify('light'));
+            localStorage.setItem('sigma_vendor_v2_theme', JSON.stringify('light'));
             localStorage.setItem('ba_storefront_theme', 'light');
         } catch (error) {}
     })();
