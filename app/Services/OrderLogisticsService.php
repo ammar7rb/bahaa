@@ -189,6 +189,11 @@ class OrderLogisticsService
             ], $context['metadata'] ?? []),
         ];
         $columns = Schema::getColumnListing('order_logistics_events');
+        // event_key is unique: a repeated event (e.g. an order opened again after being closed) is recorded once.
+        if (!empty($payload['event_key']) && in_array('event_key', $columns, true)
+            && OrderLogisticsEvent::query()->where('event_key', $payload['event_key'])->exists()) {
+            return;
+        }
         OrderLogisticsEvent::query()->create(array_intersect_key($payload, array_flip($columns)));
     }
 

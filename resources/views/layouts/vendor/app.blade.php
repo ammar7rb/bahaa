@@ -77,6 +77,7 @@
     <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/v2-pjax.js') }}"></script>
     <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/full-page-print.js') }}?v={{ filemtime(public_path('assets/back-end/js/full-page-print.js')) }}"></script>
 
+    <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/sigma-confirm.js') }}?v={{ filemtime(public_path('assets/back-end/js/sigma-confirm.js')) }}"></script>
     @stack("script")
     @stack("script_2")
     <script src="{{ dynamicAsset(path: 'public/assets/sigma-motion/sigma-motion.js') }}?v={{ filemtime(public_path('assets/sigma-motion/sigma-motion.js')) }}" defer></script>
