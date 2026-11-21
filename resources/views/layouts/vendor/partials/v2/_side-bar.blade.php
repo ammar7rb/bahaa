@@ -4,11 +4,11 @@
         ['home','dashboard','vendor.dashboard.index',[],request()->routeIs('vendor.dashboard.*')],
         ['profile','account_profile','vendor.account',[],request()->routeIs('vendor.account*')],
         ['wallet','finance_my_wallet','vendor.balance.index',[],request()->routeIs('vendor.balance.*')],
+        ['marketing','vendor_subscriptions','vendor.packages.index',[],request()->routeIs('vendor.packages.*') && !request()->routeIs('vendor.packages.slots')],
+        ['ads','vendor_ad_slots','vendor.packages.slots',[],request()->routeIs('vendor.packages.slots')],
         ['add','add_product','vendor.products.add',[],request()->routeIs('vendor.products.add')],
         ['products','products','vendor.products.list',['type'=>'all'],request()->routeIs('vendor.products.*') && !request()->routeIs('vendor.products.add')],
         ['orders','orders','vendor.orders.list',['status'=>'all'],request()->routeIs('vendor.orders.*')],
-        ['marketing','vendor_subscriptions','vendor.packages.index',[],request()->routeIs('vendor.packages.*') && !request()->routeIs('vendor.packages.slots')],
-        ['ads','vendor_ad_slots','vendor.packages.slots',[],request()->routeIs('vendor.packages.slots')],
         ['invoices','vendor_invoices','vendor.invoices',[],request()->routeIs('vendor.invoices')],
     ];
 @endphp

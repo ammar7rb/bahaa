@@ -91,7 +91,7 @@ class VendorOrderPresentationService
                 $dto['shipping_assignment']['seller_entitlement'] = $eligibility['accessible_shipping_amount'];
                 $dto['shipping_assignment']['allowed_seller_statuses'] = [];
                 $dto['shipping_assignment']['seller_shipping_response']['required'] = false;
-                $dto['fulfillment_cta'] = 'راجع كل جزء ثم اقبله أو ارفضه؛ الباقة وإتاحة التفاصيل لا تعدان قبولًا.';
+                $dto['fulfillment_cta'] = 'راجع المنتجات والمستحقات، ثم اقبل الطلب أو ارفضه.';
             }
         }
         return $dto;

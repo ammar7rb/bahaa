@@ -5,7 +5,7 @@
     $vfOrder = array_keys($vfSteps);
     $vfButtons = ['accept' => 'قبول الطلب وبدء التجهيز', 'preparing' => 'بدء التجهيز', 'ready' => 'جاهز للتسليم للشحن', 'shipping' => 'بدء الشحن'];
     $vfHints = [
-        'available' => 'راجع المنتجات والمستحقات، ثم اقبل الطلب أو ارفضه. الرفض قبل القبول بدون غرامة.',
+        'available' => 'راجع المنتجات والمستحقات، ثم اقبل الطلب أو ارفضه.',
         'accepted' => 'الطلب مقبول. ابدأ التجهيز.',
         'preparing' => 'الطلب قيد التجهيز. بعد تجهيز المنتجات اضغط «جاهز للتسليم للشحن».',
         'ready' => 'الطلب جاهز. سيتم استلامه للشحن.',
@@ -40,6 +40,7 @@
                 <span class="vf-portion-amount">
                     <small>{{ $vfClosed ? 'القيمة المسجلة (غير مستحقة)' : 'مستحقك من هذا الجزء' }}</small>
                     <b>{{ webCurrencyConverter($portion['amount']) }}</b>
+                    @if(isset($portion['vendor_merchandise_amount']))<small class="vf-portion-split"><bdi>{{ webCurrencyConverter((float) $portion['vendor_merchandise_amount']) }}</bdi> منتجات + <bdi>{{ webCurrencyConverter((float) $portion['vendor_shipping_amount']) }}</bdi> شحن</small>@endif
                 </span>
             </div>
         </header>
@@ -94,7 +95,7 @@
 
                 @foreach($vfDanger as $action)
                 <details class="vf-danger-zone">
-                    <summary>{{ $action === 'reject' ? 'رفض الطلب (بدون غرامة)' : 'إلغاء الطلب بعد القبول' }}</summary>
+                    <summary class="vf-danger-btn"><i class="fi fi-rr-cross-circle" aria-hidden="true"></i> {{ $action === 'reject' ? 'رفض الطلب' : 'إلغاء الطلب بعد القبول' }}</summary>
                     <form method="post" action="{{ route('vendor.fulfillment.decide',$portion['id']) }}" @if($action === 'cancel') data-vf-confirm="هل أنت متأكد من إلغاء الطلب؟ سيتم تسجيل غرامة {{ number_format((float)($portion['cancellation_preview']['assessed_amount'] ?? 0),2) }} ج.م عليك ولا يمكن التراجع." @endif>@csrf
                         <input type="hidden" name="action" value="{{ $action }}">
                         @if($vfStatus === 'available' && $vfMultiLine)
@@ -107,8 +108,6 @@
                                 <span>تُخصم من رصيد المدفوعات، وأي عجز يُسجَّل مديونية عليك.
                                 @if(($portion['cancellation_preview']['mode']??'fixed')==='percentage') النسبة {{ $portion['cancellation_preview']['percentage'] }}٪ من مستحق بضائع هذا الجزء دون الشحن والضرائب وهامش الشركة. @else مبلغ ثابت لهذا الجزء. @endif</span>
                             </div>
-                        @else
-                            <p class="vf-muted">الرفض قبل القبول مجاني ولا تُسجَّل عليك أي غرامة.</p>
                         @endif
                         <label class="w-100">سبب {{ $action === 'reject' ? 'الرفض' : 'الإلغاء' }}<input class="form-control my-2" name="reason" maxlength="1000" required placeholder="اكتب السبب بوضوح"></label>
                         <button class="btn btn-danger">{{ $action === 'reject' ? 'تأكيد الرفض' : 'تأكيد الإلغاء ودفع الغرامة' }}</button>

@@ -57,7 +57,12 @@
             @if($osAddress)
                 @if(!empty($osAddress['contact_person_name']))<div class="os-strong">{{ $osAddress['contact_person_name'] }}</div>@endif
                 @if(!empty($osAddress['phone']))<div class="os-muted"><bdi>{{ $osAddress['phone'] }}</bdi></div>@endif
-                <p class="mb-1 mt-1">{{ implode('، ', array_filter([$osAddress['state'] ?? '', $osAddress['city'] ?? '', $osAddress['address'] ?? ''])) ?: '—' }}</p>
+                <p class="mb-1 mt-1">{{ $osAddress['address'] ?? '—' }}</p>
+                <dl class="os-address">
+                    @foreach(['state' => 'المحافظة', 'city' => 'المدينة', 'district' => 'الحي', 'area' => 'المنطقة', 'street' => 'الشارع', 'building_number' => 'رقم العقار', 'floor' => 'الدور', 'unit_number' => 'الشقة', 'landmark' => 'علامة مميزة', 'address_type' => 'نوع العنوان', 'zip' => 'الرمز البريدي', 'country' => 'الدولة'] as $osKey => $osLabel)
+                        @if(!empty($osAddress[$osKey]) && is_scalar($osAddress[$osKey]))<div><dt>{{ $osLabel }}</dt><dd>{{ $osKey === 'address_type' ? translate($osAddress[$osKey]) : $osAddress[$osKey] }}</dd></div>@endif
+                    @endforeach
+                </dl>
                 @if(!empty($osAddress['latitude']) && !empty($osAddress['longitude']))<a target="_blank" rel="noopener" href="https://www.google.com/maps?q={{ urlencode($osAddress['latitude'].','.$osAddress['longitude']) }}">{{ translate('view_on_map') }}</a>@endif
             @else
                 <span class="os-muted">لا يوجد عنوان شحن.</span>
@@ -97,6 +102,7 @@
 .os-page .os-card h2{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:800;margin:0 0 10px}
 .os-page .os-strong{font-weight:700}
 .os-page .os-muted{color:var(--bs-secondary-color,#5b6b80);font-size:13px}
+.os-page .os-address{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:6px 0;font-size:13px}.os-page .os-address div{display:contents}.os-page .os-address dt{color:var(--bs-secondary-color,#5b6b80);font-weight:600}.os-page .os-address dd{margin:0}
 .os-page .os-vendor{display:flex;flex-direction:column;gap:3px;align-items:flex-start}
 .os-page .os-vendor+.os-vendor{margin-top:10px;padding-top:10px;border-top:1px solid var(--bs-border-color,#e3eaf4)}
 </style>

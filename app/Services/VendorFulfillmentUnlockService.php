@@ -21,10 +21,44 @@ class VendorFulfillmentUnlockService
     public function releaseForSeller(int $sellerId): void
     {
         if (! \Illuminate\Support\Facades\Schema::hasTable('vendor_fulfillment_requests')) return;
+        $this->relockOutsideSlots($sellerId);
         if (! VendorFulfillmentRequest::where('seller_id', $sellerId)->whereIn('status', ['locked', 'pending_vendor'])->exists()) return;
         $subscription = SellerPackageSubscription::where('seller_id', $sellerId)->where('payment_status', 'paid')->where('status', 'active')
             ->where('starts_at', '<=', now())->where('expires_at', '>', now())->orderByDesc('id')->first();
         if ($subscription) $this->notifyPackageConfirmed($subscription);
+    }
+
+    /**
+     * Orders opened by the old rule (package bought, product still outside every slot)
+     * close again until the products are placed, as long as the vendor has not accepted them.
+     */
+    public function relockOutsideSlots(int $sellerId): void
+    {
+        $query = VendorFulfillmentRequest::where('seller_id', $sellerId)->where('status', 'available')
+            ->where('portion', 'outside_slot')->whereNotNull('unlocked_at')
+            ->where('unlock_snapshot->auto_unlock', 'package_purchase');
+        if (\Illuminate\Support\Facades\Schema::hasColumn('vendor_fulfillment_requests', 'accepted_at')) $query->whereNull('accepted_at');
+        $eligibility = app(VendorFulfillmentEligibilityService::class);
+        foreach ($query->orderBy('id')->pluck('id') as $id) {
+            DB::transaction(function () use ($id, $eligibility) {
+                $initial = VendorFulfillmentRequest::find($id);
+                if (! $initial) return;
+                $order = Order::whereKey($initial->order_id)->lockForUpdate()->first();
+                $row = VendorFulfillmentRequest::lockForUpdate()->find($id);
+                if (! $order || ! $row || $row->status !== 'available') return;
+                if (! in_array($order->order_status, ['pending', 'confirmed'], true)) return;
+                $products = DB::table('vendor_fulfillment_request_items')->where('request_id', $id)->pluck('product_id');
+                if ($products->isNotEmpty() && $products->every(fn ($product) => $eligibility->slotFor((int) $row->seller_id, (int) $product))) return;
+                $row->update(['status' => 'locked', 'unlocked_at' => null, 'unlock_snapshot' => null]);
+                // Events are unique per type: keep the earlier unlock under another name so a later unlock can be recorded.
+                if (! DB::table('vendor_fulfillment_events')->where('request_id', $id)->where('event_type', 'unlocked_old_rule')->exists()) {
+                    DB::table('vendor_fulfillment_events')->where('request_id', $id)->where('event_type', 'unlocked')->update(['event_type' => 'unlocked_old_rule']);
+                } else {
+                    DB::table('vendor_fulfillment_events')->where('request_id', $id)->where('event_type', 'unlocked')->delete();
+                }
+                DB::table('vendor_fulfillment_events')->insertOrIgnore(['request_id' => $id, 'event_type' => 'relocked', 'created_at' => now()]);
+            }, 3);
+        }
     }
 
     /**

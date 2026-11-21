@@ -30,7 +30,6 @@
                 <button class="btn btn-primary">{{ (int) $quote['extra_count'] === 0 ? 'أضف المنتج وافتح الطلب' : 'أضف المساحة وافتح الطلب' }}</button>
                 <a class="btn btn-outline-secondary" href="{{ url()->previous() }}">رجوع</a>
             </form>
-            <small>فتح التفاصيل مش معناه قبول الطلب؛ تقدر ترفضه قبل القبول من غير غرامة.</small>
         @endif
     </section>
 </div>

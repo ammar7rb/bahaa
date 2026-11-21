@@ -74,7 +74,7 @@ class VendorFulfillmentController extends Controller
         'delivered' => 'تم تأكيد التسليم وإرفاق الإثبات. ستتم مراجعته من الإدارة.',
         'cancel' => 'تم إلغاء الجزء بعد القبول وتسجيل الغرامة. تم إبلاغ الإدارة لرد المبلغ للعميل.',
         'separate' => 'تم فصل المنتج؛ يمكنك الآن اتخاذ قرار مستقل له.',
-        'unlock' => 'تم تخصيص المساحة وإتاحة التفاصيل. راجعها ثم اضغط «قبول الطلب» أو ارفضه دون غرامة.',
+        'unlock' => 'تم تخصيص المساحة وإتاحة التفاصيل. راجعها ثم اضغط «قبول الطلب» أو ارفضه.',
     ];
 
     private function success(Request $request,VendorFulfillmentRequest $row,string $action='')
