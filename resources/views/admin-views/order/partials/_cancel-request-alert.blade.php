@@ -1,11 +1,13 @@
-    @if($order->customer_cancel_request_status === 'pending')
-        @php
-            $cancelGroup = app(\App\Services\CustomerOrderGroupService::class)->siblings($order, ['details', 'seller.shop']);
-            $cancelLead = $cancelGroup->first() ?? $order;
-        @endphp
+    @php
+        $cancelGroup = app(\App\Services\CustomerOrderGroupService::class)->siblings($order, ['details', 'seller.shop']);
+        $cancelLead = $cancelGroup->first() ?? $order;
+    @endphp
+    {{-- Shown on any part of the order while one of its parts carries a cancel request. --}}
+    @if($cancelGroup->contains(fn ($part) => $part->customer_cancel_request_status === 'pending'))
         <section class="alert alert-warning mx-3 my-3 admin-cancel-request" aria-labelledby="admin-cancel-request-title">
-            <h3 class="fs-16 fw-bold mb-1" id="admin-cancel-request-title">العميل طلب إلغاء الطلب #{{ $cancelLead->id }} بالكامل</h3>
-            <p class="mb-2">الموافقة تلغي كل منتجات الطلب{{ $cancelGroup->count() > 1 ? ' في كل الشحنات ('.$cancelGroup->count().')' : '' }} مرة واحدة.</p>
+            <h3 class="fs-16 fw-bold mb-1" id="admin-cancel-request-title">العميل طلب إلغاء الطلب #{{ $cancelLead->id }}</h3>
+            @php $cancelAsked = $cancelGroup->where('customer_cancel_request_status', 'pending'); @endphp
+            <p class="mb-2">{{ $cancelAsked->count() < $cancelGroup->count() ? 'جزء من الطلب اتسلم أو اتقفل؛ الموافقة هتلغي بس المنتجات اللي عليها طلب إلغاء.' : 'الموافقة هتلغي كل منتجات الطلب مرة واحدة.' }} بعدها هيظهر زرار «رد المبلغ للعميل» في صفحة الطلب.</p>
             @if($errors->has('order'))<div class="alert alert-danger py-2" role="alert">{{ $errors->first('order') }}</div>@endif
             <div class="table-responsive mb-3">
                 <table class="table table-sm bg-white mb-0">
@@ -19,7 +21,7 @@
                                 <td>{{ $line->qty }}</td>
                                 <td><a href="{{ route('admin.orders.details', $part->id) }}">#{{ $part->id }}</a></td>
                                 <td>{{ $part->seller_is === 'admin' ? translate('inhouse') : ($part->seller?->shop?->name ?? '—') }}</td>
-                                <td>{{ translate($part->order_status) }}</td>
+                                <td>{{ translate($part->order_status) }}@if($part->customer_cancel_request_status === 'pending')<span class="badge bg-danger ms-1">مطلوب إلغاؤه</span>@endif</td>
                             </tr>
                         @endforeach
                     @endforeach
@@ -27,9 +29,9 @@
                 </table>
             </div>
             <div class="d-flex flex-wrap gap-3 align-items-end">
-                <form method="post" action="{{ route('admin.orders.approve-cancellation', $order->id) }}" data-confirm-title="إلغاء الطلب" data-confirm-message="هيتلغي الطلب #{{ $cancelLead->id }} بكل منتجاته. متأكد؟" data-confirm-ok="إلغاء الطلب" data-confirm-danger="1">
+                <form method="post" action="{{ route('admin.orders.approve-cancellation', $order->id) }}" data-confirm-title="إلغاء الطلب" data-confirm-message="هيتلغي من الطلب #{{ $cancelLead->id }} المنتجات اللي عليها طلب إلغاء. متأكد؟" data-confirm-ok="إلغاء الطلب" data-confirm-danger="1">
                     @csrf
-                    <button class="btn btn-danger" type="submit">الموافقة وإلغاء الطلب بالكامل</button>
+                    <button class="btn btn-danger" type="submit">الموافقة وإلغاء المطلوب</button>
                 </form>
                 <form method="post" action="{{ route('admin.orders.reject-cancellation', $order->id) }}" class="d-flex flex-wrap gap-2 align-items-end flex-grow-1">
                     @csrf

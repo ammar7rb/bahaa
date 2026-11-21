@@ -690,6 +690,12 @@ class OrderController extends BaseController
                         throw new \DomainException((string) ($result['message'] ?? 'تعذر إلغاء الطلب.'));
                     }
                     Order::whereKey($part->id)->where('customer_cancel_request_status', 'pending')->update(['customer_cancel_request_status' => 'approved']);
+                    // The customer asked for it: record it as the customer's cancellation so the
+                    // company can refund the paid amount from the order page.
+                    if (!$part->is_guest && $part->customer_id) {
+                        app(\App\Services\OrderLogisticsService::class)->record(Order::findOrFail($part->id), 'customer_cancel_approved', 'customer', (int) $part->customer_id,
+                            $reason, $part->shipping_responsible_party, ['order_status' => 'canceled', 'event_key' => 'customer-cancel-approved-'.$part->id]);
+                    }
                 }
             });
         } catch (\DomainException $exception) {

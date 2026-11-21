@@ -69,17 +69,17 @@
         @if($coEditable->isNotEmpty() && !$coPaid)<p class="small text-muted mb-2">اعتمد الدفع أولًا، ثم أكّد قيم كل منتج واضغط «إتمام الطلب».</p>@endif
 
         @foreach($coRows as $row)
-            @php($part = $row['part'])
+            @php $part = $row['part']; @endphp
             <article class="co-part {{ $row['released'] ? 'is-sent' : '' }}" data-co-part="{{ $part->id }}" @if($row['vendor'] && !$row['released'] && !$row['special']) data-co-editable @endif>
                 <header class="co-part-head">
                     <h3>{{ $row['title'] }}</h3>
                     <small class="text-muted">طلب داخلي <a href="{{ route('admin.orders.details', ['id' => $part->id, 'full' => 1]) }}">#{{ $part->id }}</a> · {{ translate($part->order_status) }}</small>
                 </header>
                 @foreach($row['pricing']['lines'] as $line)
-                    @php($detail = $row['lines']->get($line['line_id']))
-                    @php($product = $detail?->productAllStatus)
-                    @php($productUrl = $product ? route('admin.products.view', ['addedBy' => $part->seller_is === 'seller' ? 'vendor' : 'in-house', 'id' => $product->id]) : null)
-                    @php($paidUnit = (float) $line['selling_unit_price'] - (float) $line['product_discount'] / max(1, (int) $line['qty']))
+                    @php $detail = $row['lines']->get($line['line_id']); @endphp
+                    @php $product = $detail?->productAllStatus; @endphp
+                    @php $productUrl = $product ? route('admin.products.view', ['addedBy' => $part->seller_is === 'seller' ? 'vendor' : 'in-house', 'id' => $product->id]) : null; @endphp
+                    @php $paidUnit = (float) $line['selling_unit_price'] - (float) $line['product_discount'] / max(1, (int) $line['qty']); @endphp
                     <div class="co-line">
                         <img src="{{ getStorageImages(path: $product?->thumbnail_full_url, type: 'product') }}" alt="" width="56" height="56" loading="lazy">
                         <div class="co-line-main">
@@ -128,6 +128,46 @@
         @endforeach
     </div>
 </form>
+@php
+    // Parts the customer canceled after paying: the company refunds them to the customer's purchase wallet.
+    $coRefunds = $coParts->filter(fn ($part) => $part->order_status === 'canceled' && $part->payment_status === 'paid' && !$part->is_guest && $part->customer_id)
+        ->map(function ($part) {
+            $settled = \Illuminate\Support\Facades\DB::table('order_cancellation_settlements')->where('operation_key', 'customer:'.$part->id)->first();
+            $byCustomer = \App\Models\OrderLogisticsEvent::where('order_id', $part->id)->where('order_status', 'canceled')->latest('id')->first();
+            $amount = (float) ($part->init_order_amount ?: $part->order_amount);
+            if ((float) $part->paid_amount > 0) $amount = min($amount, (float) $part->paid_amount);
+            return (object) ['part' => $part, 'settled' => $settled, 'eligible' => $byCustomer?->actor_type === 'customer' && (int) $byCustomer->actor_id === (int) $part->customer_id, 'amount' => round($amount, 2)];
+        });
+@endphp
+@if($coRefunds->isNotEmpty())
+<section class="card mb-3 co-overview co-refunds" aria-labelledby="co-refunds-title">
+    <div class="card-body">
+        <h2 class="co-title" id="co-refunds-title">رد مبالغ الإلغاء للعميل</h2>
+        <p class="co-sub mb-2">المبلغ بيتضاف لرصيد مشتريات العميل، وبيتسجل في ماليات الشركة تلقائيًا (رد + رسوم + خصم).</p>
+        @if($errors->has('cancellation'))<div class="alert alert-danger py-2" role="alert">{{ $errors->first('cancellation') }}</div>@endif
+        @foreach($coRefunds as $refund)
+            <article class="co-part">
+                <header class="co-part-head"><h3>طلب داخلي #{{ $refund->part->id }} · ملغي</h3><small class="text-muted">المدفوع <bdi>{{ $coMoney($refund->amount) }}</bdi></small></header>
+                @if($refund->settled)
+                    <div class="co-sent"><i class="fi fi-rr-check-circle" aria-hidden="true"></i> تم رد <bdi>{{ $coMoney($refund->settled->refund_amount ?? 0) }}</bdi> للعميل.</div>
+                @elseif(!$refund->eligible)
+                    <p class="small mb-0">الإلغاء ده مش مسجّل بطلب العميل، فالرد بيتم من <a href="{{ route('admin.orders.cancellations') }}">صفحة الإلغاءات</a>.</p>
+                @else
+                    <form method="post" action="{{ route('admin.orders.cancellations.refund', $refund->part->id) }}" class="co-fields" data-confirm-title="رد المبلغ للعميل" data-confirm-message="هيتضاف المبلغ لرصيد مشتريات العميل ويتسجل في الماليات. متأكد؟" data-confirm-ok="رد المبلغ">
+                        @csrf
+                        <label>مبلغ الرد<span class="co-money"><input class="form-control" type="number" name="refund_amount" min="0.01" max="{{ $refund->amount }}" step="0.01" required value="{{ $refund->amount }}"><span>ج.م</span></span></label>
+                        <label>رسوم إلغاء<span class="co-money"><input class="form-control" type="number" name="fee_amount" min="0" step="0.01" required value="0"><span>ج.م</span></span></label>
+                        <input type="hidden" name="discount_amount" value="0">
+                        <label>الرصيد متاح للسحب من<input class="form-control" type="date" name="credit_expires_on" min="{{ now()->addDay()->toDateString() }}" required value="{{ now()->addDay()->toDateString() }}"></label>
+                        <input type="hidden" name="reason" value="إلغاء بطلب العميل — طلب #{{ $coLead->id }}">
+                        <div class="co-confirm"><button class="btn btn-primary" type="submit">رد المبلغ للعميل</button></div>
+                    </form>
+                @endif
+            </article>
+        @endforeach
+    </div>
+</section>
+@endif
 @once
 @push('css_or_js')
 <style>
