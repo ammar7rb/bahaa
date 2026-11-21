@@ -70,7 +70,13 @@ class DashboardController extends BaseController
             $cards = [];
             $summaryError = true;
         }
-        return view('admin-views.system.dashboard', compact('cards', 'summaryError'));
+        try {
+            $charts = app(\App\Services\AdminDashboardSummary::class)->charts();
+        } catch (\Throwable $exception) {
+            report($exception);
+            $charts = [];
+        }
+        return view('admin-views.system.dashboard', compact('cards', 'summaryError', 'charts'));
     }
 
     public function getOrderStatus(Request $request)

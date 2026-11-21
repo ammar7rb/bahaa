@@ -46,3 +46,36 @@
 :is(html[data-ba-admin-theme="dark"], html[data-vendor-theme="dark"]) .sigma-auth-panel .auth-left-cont .title {
     color: #fff !important;
 }
+
+/* Admin sign-in: tidy form column, tools (theme + language) at the top corner, version at the bottom. */
+body:has(#admin-login-form) .auth-wrapper-right{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:96px clamp(20px,4vw,56px) 72px}
+body:has(#admin-login-form) .auth-wrapper-form{width:min(440px,100%);margin:0;padding:0;background:transparent}
+body:has(#admin-login-form) .auth-wrapper-form .display-4{font-size:clamp(28px,3vw,36px);font-weight:700;margin-bottom:8px;letter-spacing:0}
+body:has(#admin-login-form) .auth-wrapper-form .h3{font-size:15px;font-weight:500;line-height:1.7;margin-bottom:0!important;color:var(--ba-admin-text-muted,#52627a)!important}
+body:has(#admin-login-form) .auth-wrapper-form .form-group{margin-bottom:18px}
+body:has(#admin-login-form) .auth-wrapper-form .form-label{font-size:13px;font-weight:600;margin-bottom:8px}
+body:has(#admin-login-form) .auth-wrapper-form .form-control-lg{min-height:52px;border-radius:12px;font-size:15px;transition:border-color .16s,box-shadow .16s}
+body:has(#admin-login-form) .auth-wrapper-form .form-control-lg:focus{box-shadow:0 0 0 4px rgba(37,99,235,.16)}
+#admin-login-btn{position:relative;min-height:52px;border-radius:12px;font-size:15px;font-weight:700;transition:background-color .16s,box-shadow .2s,transform .2s}
+#admin-login-btn:hover{box-shadow:0 10px 22px -10px rgba(37,99,235,.7)}
+#admin-login-btn:active{transform:translateY(1px)}
+#admin-login-btn.is-loading{color:transparent;pointer-events:none}
+#admin-login-btn.is-loading::after{content:"";position:absolute;inset:0;margin:auto;width:20px;height:20px;border:2.5px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;animation:sigma-auth-spin .7s linear infinite}
+@keyframes sigma-auth-spin{to{transform:rotate(360deg)}}
+
+.sigma-auth-tools{position:absolute;inset-block-start:20px;inset-inline-end:20px;display:flex;flex-direction:column;align-items:flex-end;gap:8px;z-index:5}
+.sigma-auth-chip{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border:1px solid var(--ba-admin-border,#d9e2f0);border-radius:50px;background:var(--ba-admin-surface,#fff);color:var(--ba-admin-text,#172942);font-size:13px;font-weight:600;line-height:1;box-shadow:0 4px 14px rgba(15,23,42,.06);transition:background-color .16s,border-color .16s,color .16s}
+button.sigma-auth-chip{cursor:pointer}
+button.sigma-auth-chip:hover{border-color:#2563eb;color:#2563eb}
+.sigma-auth-theme .icon-sun,.sigma-auth-theme .label-to-light{display:none}
+html[data-ba-admin-theme=dark] .sigma-auth-theme .icon-sun,html[data-ba-admin-theme=dark] .sigma-auth-theme .label-to-light{display:inline-block}
+html[data-ba-admin-theme=dark] .sigma-auth-theme .icon-moon,html[data-ba-admin-theme=dark] .sigma-auth-theme .label-to-dark{display:none}
+html[data-ba-admin-theme=dark] .sigma-auth-theme .icon-sun{color:#facc55}
+.sigma-auth-languages{padding:3px;gap:2px}
+.sigma-auth-language{min-height:34px;padding:0 14px;border:0;border-radius:50px;background:transparent;color:inherit;font:inherit;cursor:pointer;transition:background-color .16s,color .16s}
+.sigma-auth-language:hover:not([aria-current=true]){background:rgba(37,99,235,.1)}
+.sigma-auth-language[aria-current=true]{background:#2563eb;color:#fff;cursor:default}
+.sigma-auth-chip :focus-visible,.sigma-auth-chip:focus-visible{outline:3px solid rgba(37,99,235,.5);outline-offset:2px}
+.sigma-auth-version{position:absolute;inset-block-end:18px;inset-inline:0;margin:0;text-align:center;font-size:12px;letter-spacing:.02em;color:var(--ba-admin-text-muted,#6b7a90)}
+@media(max-width:991px){body:has(#admin-login-form) .auth-wrapper-right{padding-top:88px}.sigma-auth-tools{inset-block-start:14px;inset-inline-end:14px;flex-direction:row;flex-wrap:wrap;justify-content:flex-end}}
+@media(prefers-reduced-motion:reduce){#admin-login-btn,#admin-login-btn.is-loading::after,.sigma-auth-chip,.sigma-auth-language{transition:none;animation:none}}

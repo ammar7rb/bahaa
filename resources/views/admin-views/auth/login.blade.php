@@ -1,4 +1,8 @@
 @php use App\Enums\DemoConstant; @endphp
+@php
+    $loginArabic = in_array(app()->getLocale(), ['ar', 'sa']);
+    $loginLanguages = collect($web_config['language'] ?? [])->filter(fn ($language) => ($language['status'] ?? 0) == 1)->values();
+@endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" dir="{{ session('direction') ?? 'ltr' }}">
 
@@ -51,7 +55,6 @@
     <link rel="stylesheet" href="{{ dynamicAsset(path: 'public/assets/front-end/css/sigma-font.css') }}?v=20261121">
 </head>
 <body>
-    <button class="admin-auth-theme-toggle" type="button" onclick="window.baToggleAdminTheme(); return false;" aria-label="{{ translate('dark_mode') }}"><span data-admin-theme-icon aria-hidden="true">&#9790;</span></button>
     <main id="content" role="main" class="main">
         <div class="auth-wrapper">
             <div class="auth-wrapper-left sigma-auth-panel"
@@ -68,11 +71,21 @@
                 </div>
             </div>
             <div class="auth-wrapper-right">
-                @if (SOFTWARE_VERSION)
-                    <label class="badge badge-success text-bg-success float-end __inline-2 user-select-none">
-                        {{ translate('software_version') }} : {{ SOFTWARE_VERSION }}
-                    </label>
-                @endif
+                <div class="sigma-auth-tools">
+                    <button class="sigma-auth-chip sigma-auth-theme" type="button" onclick="window.baToggleAdminTheme(); return false;">
+                        <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+                        <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+                        <span class="label-to-dark">{{ $loginArabic ? 'الوضع الداكن' : 'Dark mode' }}</span>
+                        <span class="label-to-light">{{ $loginArabic ? 'الوضع الفاتح' : 'Light mode' }}</span>
+                    </button>
+                    @if (count($loginLanguages) > 1)
+                        <div class="sigma-auth-chip sigma-auth-languages" role="group" aria-label="{{ $loginArabic ? 'اللغة' : 'Language' }}">
+                            @foreach ($loginLanguages as $language)
+                                <button type="button" class="sigma-auth-language" data-language-code="{{ $language['code'] }}" lang="{{ $language['code'] }}" @if ($language['code'] === app()->getLocale()) aria-current="true" @endif>{{ $language['code'] === 'ar' ? 'العربية' : ucwords($language['name']) }}</button>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
                 <div class="auth-wrapper-form">
                     <form action="{{ route('login') }}" method="post" id="admin-login-form"
                         class="admin-login-form-form">
@@ -158,6 +171,9 @@
                         </div>
                     @endif
                 </div>
+                @if (defined('SOFTWARE_VERSION') && SOFTWARE_VERSION)
+                    <p class="sigma-auth-version user-select-none" translate="no">Sigma v{{ SOFTWARE_VERSION }}</p>
+                @endif
             </div>
         </div>
     </main>
@@ -169,6 +185,31 @@
     <script src="{{ dynamicAsset(path: 'public/assets/new/back-end/js/script.js') }}"></script>
     <script src="{{ dynamicAsset(path: 'public/assets/new/back-end/js/script-extended.js') }}"></script>
     <script src="{{ dynamicAsset(path: 'public/assets/backend/admin/js/auth.js') }}"></script>
+
+
+    <script>
+        "use strict";
+        document.querySelectorAll('.sigma-auth-language').forEach(function (button) {
+            button.addEventListener('click', function () {
+                if (button.getAttribute('aria-current') === 'true') return;
+                document.querySelectorAll('.sigma-auth-language').forEach(function (b) { b.disabled = true; });
+                var body = new FormData();
+                body.append('language_code', button.dataset.languageCode);
+                body.append('_token', document.querySelector('meta[name="_token"]').content);
+                fetch('{{ route('change-language') }}', {method: 'POST', body: body, credentials: 'same-origin', headers: {'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'}})
+                    .then(function () { window.location.reload(); })
+                    .catch(function () { window.location.reload(); });
+            });
+        });
+        (function () {
+            var form = document.getElementById('admin-login-form');
+            if (!form) return;
+            form.addEventListener('submit', function () {
+                var submit = document.getElementById('admin-login-btn');
+                if (submit && form.checkValidity()) { submit.classList.add('is-loading'); submit.setAttribute('aria-busy', 'true'); }
+            });
+        })();
+    </script>
 
     {!! ToastMagic::scripts() !!}
 
