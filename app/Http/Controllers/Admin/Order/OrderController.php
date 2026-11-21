@@ -556,6 +556,16 @@ class OrderController extends BaseController
             );
         }
 
+        // Default: the simple page (whole checkout, products, customer, address, shipping, vendors).
+        // ?full=1 keeps the detailed legacy page for rare manual actions.
+        if ($order['order_type'] === 'default_type' && !request()->boolean('full')) {
+            return view('admin-views.order.order-simple', [
+                'order' => $order,
+                'previousOrder' => $this->orderRepo->getPreviousFirstOrderWhere(id: $id),
+                'nextOrder' => $this->orderRepo->getNextFirstOrderWhere(id: $id),
+            ]);
+        }
+
         $physicalProduct = false;
         foreach ($order->details ?? [] as $orderDetail) {
             $orderDetailProduct = json_decode($orderDetail?->product_details, true);

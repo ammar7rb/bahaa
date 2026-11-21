@@ -509,6 +509,7 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
             Route::post('{id}/release', 'release')->name('release');
             Route::post('{id}/approve-and-release', 'approveAndRelease')->name('approve-and-release');
             Route::post('{id}/quick-release', 'quickRelease')->name('quick-release');
+            Route::post('{id}/complete-checkout', 'completeCheckout')->name('complete-checkout');
             Route::post('{id}/seller-follow-up', 'contactSeller')->name('seller-follow-up');
             Route::post('{id}/investigation', 'openInvestigation')->name('investigation.open');
             Route::post('investigations/{investigationId}/message', 'messageInvestigation')->name('investigation.message');

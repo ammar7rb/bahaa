@@ -24,7 +24,8 @@ class CustomerOrderGroupTest extends TestCase
             $t->unsignedBigInteger('seller_id')->default(1);
             $t->string('order_status')->default('pending'); $t->string('payment_status')->default('unpaid');
             $t->string('payment_method')->default('offline_payment'); $t->string('activation_status')->nullable();
-            $t->string('customer_cancel_request_status')->nullable(); $t->decimal('order_amount', 12, 2)->default(0); $t->timestamps();
+            $t->string('customer_cancel_request_status')->nullable(); $t->decimal('order_amount', 12, 2)->default(0);
+            $t->decimal('shipping_cost', 12, 2)->default(0); $t->string('admin_order_review_status')->nullable(); $t->date('expected_delivery_date')->nullable(); $t->date('shipping_eta_to')->nullable(); $t->timestamp('sales_settlement_due_at')->nullable(); $t->timestamp('shipping_settlement_due_at')->nullable(); $t->timestamps();
         });
         Schema::dropIfExists('support_tickets');
         Schema::create('support_tickets', function (Blueprint $t) {
@@ -137,5 +138,33 @@ class CustomerOrderGroupTest extends TestCase
 
         $this->assertSame(['rejected', 'rejected'], DB::table('orders')->whereIn('id', [100025, 100026])->orderBy('id')->pluck('customer_cancel_request_status')->all());
         $this->assertNull(DB::table('orders')->where('id', 100030)->value('customer_cancel_request_status'));
+    }
+
+    public function test_complete_checkout_sends_every_vendor_part_with_its_values(): void
+    {
+        DB::table('orders')->whereIn('id', [100025, 100026])->update(['payment_status' => 'paid', 'shipping_cost' => 60]);
+        $this->mock(\App\Services\OrderVendorPricingService::class)->shouldReceive('summary')
+            ->andReturn(['lines' => [['line_id' => 1, 'vendor_unit_price' => 10.0, 'selling_unit_price' => 10.0]], 'complete' => true]);
+        $sent = [];
+        $gate = $this->mock(\App\Services\AdminOrderGateService::class);
+        $gate->shouldReceive('reviewVersion')->andReturn(str_repeat('a', 64));
+        $gate->shouldReceive('approveAndRelease')->twice()->andReturnUsing(function ($order, $data) use (&$sent) {
+            $sent[(int) $order->id] = $data;
+            return new \App\Models\OrderAdminGateDecision();
+        });
+        $date = now()->addDays(3)->format('Y-m-d');
+        $request = Request::create('/', 'POST', ['parts' => [
+            100025 => ['vendor_order_amount' => 50, 'shipping_seller_entitlement' => 40, 'delivery_date' => $date],
+            100026 => ['vendor_order_amount' => 8, 'shipping_seller_entitlement' => 20, 'delivery_date' => $date],
+            100030 => ['vendor_order_amount' => 1, 'shipping_seller_entitlement' => 1, 'delivery_date' => $date],
+        ]]);
+        app(\App\Http\Controllers\Admin\Order\AdminOrderGateController::class)->completeCheckout($request, 100026);
+
+        $this->assertSame([100025, 100026], array_keys($sent));
+        $this->assertSame(50.0, $sent[100025]['vendor_order_amount']);
+        $this->assertSame(20.0, $sent[100026]['shipping_seller_entitlement']);
+        $this->assertSame($date, $sent[100025]['shipping_expected_delivery_date']);
+        $this->assertSame($date, $sent[100025]['items'][1]['expected_delivery_at']);
+        $this->assertSame(40.0, $sent[100025]['items'][1]['shipping_vendor_cost']);
     }
 }
