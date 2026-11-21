@@ -42,7 +42,7 @@
                         @foreach([false, true] as $careCopy)
                             <div class="care-category-group" @if($careCopy) aria-hidden="true" data-care-marquee-copy @endif>
                                 @foreach($careShortcutCategories as $category)
-                                    <a href="{{ route('category-products',['slug'=>$category['slug']]) }}" @if($careCopy) tabindex="-1" @endif><span class="care-category-circle">@if($category->icon_full_url && $category->icon_full_url['status'] == 200)<img src="{{ getStorageImages(path:$category->icon_full_url,type:'category') }}" alt="" width="36" height="36" loading="lazy">@else @include('theme-views.partials._care-icon',['icon'=>'category.png']) @endif</span><span class="care-category-name">{{ $category['name'] }}</span></a>
+                                    <a href="{{ route('category-products',['slug'=>$category['slug']]) }}" @if($careCopy) tabindex="-1" @endif><span class="care-category-circle">@if($category->icon_full_url && $category->icon_full_url['status'] == 200)<img src="{{ getStorageImages(path:$category->icon_full_url,type:'category') }}" alt="" width="36" height="36">@else @include('theme-views.partials._care-icon',['icon'=>'category.png']) @endif</span><span class="care-category-name">{{ $category['name'] }}</span></a>
                                 @endforeach
                             </div>
                         @endforeach

@@ -594,3 +594,81 @@ html[dir=rtl] .care-category-track{--care-marquee-dir:1}
 .sigma-care .care-nav-links>a:focus-visible{background:#edf2fb;color:#1a428a}
 @media(max-width:767px){.sigma-care .care-nav-links{gap:4px}}
 @media(prefers-reduced-motion:reduce){.sigma-care .care-nav-links>a::after{transition:none}}
+
+/* Polish pass 2: centred category labels, tidy icon highlight, promo cards, services and footer. */
+.sigma-care .care-category-group>a{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;text-decoration:none;background:none}
+.sigma-care .care-category-name{width:100%;text-align:center;font-size:12px;font-weight:650}
+@media(hover:hover){
+    .sigma-care .care-category-group>a:hover{background:none;color:#1a428a}
+    .sigma-care .care-category-group>a:hover .care-category-circle{background:#edf2fb}
+}
+
+/* Header actions: a round highlight behind the icon, centred on it. */
+.sigma-care .care-account-actions .care-header-action,.sigma-care .care-header-cart>.dropdown>a{background:radial-gradient(circle closest-side,#e3ecfa 97%,transparent) no-repeat 50% -9px/0 0;transition:background-size .25s ease,color .2s ease}
+@media(hover:hover){
+    .sigma-care .care-account-actions .care-header-action:hover,.sigma-care .care-header-cart>.dropdown>a:hover{background:radial-gradient(circle closest-side,#e3ecfa 97%,transparent) no-repeat 50% -9px/46px 46px;color:#1a428a}
+}
+.sigma-care .care-account-actions .care-header-action:focus-visible,.sigma-care .care-header-cart>.dropdown>a:focus-visible,.sigma-care .care-header-action[aria-expanded=true]{background:radial-gradient(circle closest-side,#e3ecfa 97%,transparent) no-repeat 50% -9px/46px 46px;color:#1a428a}
+@media(prefers-reduced-motion:reduce){.sigma-care .care-account-actions .care-header-action,.sigma-care .care-header-cart>.dropdown>a{transition:none}}
+
+/* Promo cards: the whole artwork on top, a clear title and action underneath. */
+.sigma-care .care-promotions{gap:20px}
+.sigma-care .care-promo:not(.care-promo-banner){flex-direction:column;align-items:stretch;min-height:0;background:#fff;border:1px solid #e1e8f2;border-radius:18px;transition:box-shadow .25s ease,border-color .2s ease,transform .25s ease}
+.sigma-care .care-promo:not(.care-promo-banner)>img{order:-1;width:100%;height:auto;aspect-ratio:2400/996;object-fit:cover}
+.sigma-care .care-promo:not(.care-promo-banner)>div{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;padding:16px 20px}
+.sigma-care .care-promo:not(.care-promo-banner) h2{margin:0;font-size:17px}
+.sigma-care .care-promo:not(.care-promo-banner) span{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;font-size:13px;font-weight:700;color:#1a428a}
+@media(hover:hover){.sigma-care .care-promo:not(.care-promo-banner):hover{border-color:#9db8e3;box-shadow:0 14px 28px rgb(26 66 138 / 12%);transform:translateY(-4px)}}
+@media(prefers-reduced-motion:reduce){.sigma-care .care-promo:not(.care-promo-banner):hover{transform:none}}
+
+/* Order tracking band. */
+.sigma-care .care-contact-band{position:relative;overflow:hidden;padding:36px 40px;border-radius:22px;background:linear-gradient(120deg,#14356f,#1f4f9c)}
+.sigma-care .care-contact-band::after{content:'';position:absolute;inset-block:-60% -40%;inset-inline-start:-6%;width:360px;border-radius:50%;background:radial-gradient(circle,rgb(255 255 255 / 12%),transparent 70%);pointer-events:none}
+.sigma-care .care-contact-band>*{position:relative;z-index:1}
+.sigma-care .care-contact-band h2{font-size:26px;margin-bottom:8px}
+.sigma-care .care-contact-band .btn{min-height:46px;padding-inline:26px;border-radius:50px;font-weight:700;transition:background-color .2s ease,color .2s ease,border-color .2s ease}
+.sigma-care .care-contact-button:hover{background:#fff;color:#1a428a!important;border-color:#fff}
+@media(max-width:767px){.sigma-care .care-contact-band{padding:28px 22px}.sigma-care .care-contact-band h2{font-size:22px}.sigma-care .care-contact-band .d-flex{width:100%}.sigma-care .care-contact-band .btn{flex:1 1 0}}
+
+/* Service highlights: four even cards. */
+.sigma-care .care-services{background:#f4f7fb;border:0;margin-top:8px}
+.sigma-care .care-services>.container{gap:16px;padding-block:28px}
+.sigma-care .care-services>.container>*{justify-content:flex-start;gap:14px;padding:16px 20px;background:#fff;border:1px solid #e1e8f2;border-radius:16px;font-size:14px;font-weight:650;transition:border-color .2s ease,box-shadow .2s ease,transform .25s ease}
+.sigma-care .care-services>.container>a:hover{border-color:#9db8e3;box-shadow:0 10px 22px rgb(26 66 138 / 10%);transform:translateY(-3px)}
+@media(max-width:991px){.sigma-care .care-services>.container{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:767px){.sigma-care .care-services>.container>*{padding:14px;font-size:12px;gap:10px}}
+@media(prefers-reduced-motion:reduce){.sigma-care .care-services>.container>a:hover{transform:none}}
+
+/* Footer: brand, three link columns, then the newsletter. */
+.sigma-care .care-footer{padding-block:56px 44px;background:#1a428a}
+.care-footer-grid{display:grid;grid-template-columns:minmax(260px,1.5fr) repeat(3,minmax(130px,1fr));gap:40px 56px;padding-bottom:40px}
+.care-footer-brand{display:flex;flex-direction:column;align-items:flex-start;gap:20px;min-width:0}
+.care-footer-contact{display:flex;flex-direction:column;gap:12px;margin:0;padding:0;list-style:none}
+.care-footer-contact li{display:flex;align-items:flex-start;gap:10px;line-height:1.7;overflow-wrap:anywhere}
+.care-footer-contact .bi{flex:0 0 18px;margin-top:4px;color:#cfdcf3}
+.care-footer-apps{display:flex;flex-wrap:wrap;gap:12px}
+.care-footer-apps img{height:44px;width:auto;display:block}
+.sigma-care .care-footer h2{margin:0 0 20px;padding-bottom:12px;font-size:16px;font-weight:750;color:#fff;position:relative}
+.sigma-care .care-footer h2::after{content:'';position:absolute;inset-inline-start:0;bottom:0;width:28px;height:3px;border-radius:3px;background:#7fa2dc}
+.care-footer-column ul{display:flex;flex-direction:column;gap:12px;margin:0;padding:0;list-style:none}
+.care-footer-column button{padding:0;border:0;background:none;color:#edf2fb;font:inherit;text-align:start}
+.sigma-care .care-footer :is(.care-footer-column a,.care-footer-column button,.care-footer-contact a){display:inline-block;text-decoration:none;color:#dbe6f8;transition:color .2s ease,transform .2s ease}
+@media(hover:hover){.sigma-care .care-footer :is(.care-footer-column a,.care-footer-column button,.care-footer-contact a):hover{color:#fff;transform:translateX(3px);text-decoration:none}html[dir=rtl] .sigma-care .care-footer :is(.care-footer-column a,.care-footer-column button):hover{transform:translateX(-3px)}}
+.care-footer-newsletter{display:flex;align-items:center;justify-content:space-between;gap:24px 40px;padding:24px 28px;background:rgb(255 255 255 / 8%);border:1px solid rgb(255 255 255 / 16%);border-radius:20px}
+.care-footer-newsletter-copy{min-width:0}
+.sigma-care .care-footer .care-footer-newsletter h2{margin:0 0 4px;padding:0;font-size:18px;display:flex;align-items:center;gap:10px}
+.sigma-care .care-footer .care-footer-newsletter h2::after{display:none}
+.sigma-care .care-footer-newsletter p{margin:0;color:#cfdcf3;font-size:13px}
+.care-footer-newsletter-field{display:flex;align-items:center;gap:6px;flex:0 1 460px;min-width:0;padding:5px;background:#fff;border-radius:50px}
+.sigma-care .care-footer .care-footer-newsletter-field .form-control{flex:1;min-width:0;min-height:44px;padding-inline:18px;border:0;border-radius:40px;background:transparent;box-shadow:none;color:#172942}
+.sigma-care .care-footer-newsletter-field:focus-within{outline:3px solid rgb(255 255 255 / 45%);outline-offset:2px}
+.sigma-care .care-footer-newsletter-field :focus-visible{outline:none!important}
+.sigma-care .care-footer .care-footer-newsletter-field .btn{min-height:44px;padding-inline:26px;border-radius:40px;font-weight:700;background:#1a428a;color:#fff;border-color:#1a428a}
+.sigma-care .care-footer .care-footer-newsletter-field .btn:hover{background:#14356f;border-color:#14356f}
+@media(max-width:991px){.care-footer-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:32px}.care-footer-brand{grid-column:1/-1}.care-footer-newsletter{flex-direction:column;align-items:stretch}.care-footer-newsletter-field{flex-basis:auto}}
+@media(max-width:575px){.sigma-care .care-footer{padding-block:40px 32px}.care-footer-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 20px}.care-footer-newsletter{padding:20px}}
+@media(prefers-reduced-motion:reduce){.sigma-care .care-footer a,.sigma-care .care-footer button{transition:none}}
+@media(max-width:767px){
+    .sigma-care .care-account-actions .care-header-action,.sigma-care .care-header-cart>.dropdown>a{background-position:50% -11px;background-size:0 0}
+    .sigma-care .care-account-actions .care-header-action:active,.sigma-care .care-account-actions .care-header-action:focus-visible,.sigma-care .care-header-cart>.dropdown>a:active{background-size:44px 44px}
+}
