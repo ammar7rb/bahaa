@@ -341,6 +341,7 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
             Route::get('earning-statistics', 'getEarningStatistics')->name('earning-statistics');
             Route::get('order-statistics', 'getOrderStatistics')->name('order-statistics');
             Route::get('real-time-activities', 'getRealTimeActivities')->name('real-time-activities');
+            Route::get('summary-cards', 'getSummaryCards')->name('summary-cards');
         });
     });
 

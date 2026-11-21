@@ -187,3 +187,7 @@
 @media(max-width:1100px){.admin-charts-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-chart-card.is-wide{grid-column:1/-1}}
 @media(max-width:700px){.admin-charts-grid{grid-template-columns:minmax(0,1fr)}.admin-chart-body.is-donut{grid-template-columns:120px minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.admin-shortcuts-list li{transition:none}}
+/* Live tile update pulse. */
+.admin-summary-card.is-updated{animation:admin-tile-pulse 1.4s ease-out}
+@keyframes admin-tile-pulse{0%{box-shadow:0 0 0 0 rgba(37,99,235,.45)}100%{box-shadow:0 0 0 12px rgba(37,99,235,0)}}
+@media(prefers-reduced-motion:reduce){.admin-summary-card.is-updated{animation:none}}

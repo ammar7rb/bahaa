@@ -368,15 +368,22 @@ class UserProfileController extends Controller
         $cashOnDeliveryStatus = getWebConfig(name: 'cash_on_delivery');
         $show_order = $request->input('show_order') === 'previous' ? 'previous' : 'ongoing';
         $activeStatuses = ['pending', 'confirmed', 'out_for_delivery', 'processing'];
-        $orders = $this->order->withSum('orderDetails', 'qty')
-            ->with('orderEditHistory', 'details.productAllStatus', 'seller.shop', 'postPurchaseInvoice')
+        $filtered = $this->order->newQuery()
             ->where(['customer_id' => auth('customer')->id(), 'is_guest' => 0])
             ->when($show_order === 'ongoing',
                 fn ($query) => $query->whereIn('order_status', $activeStatuses),
                 fn ($query) => $query->whereNotIn('order_status', $activeStatuses))
-            ->when($request->filled('search'), fn ($query) => $query->where('id', 'like', '%'.$request->input('search').'%'))
-            ->orderBy('id', $order_by === 'asc' ? 'asc' : 'desc')
-            ->paginate(10)->withQueryString();
+            ->when($request->filled('search'), fn ($query) => $query->where('id', 'like', '%'.$request->input('search').'%'));
+        if (theme_root_path() === 'theme_sigma_care') {
+            // One checkout = one customer order, even when several vendors fulfil it.
+            $orders = app(\App\Services\CustomerOrderGroupService::class)->paginate($filtered, (int) auth('customer')->id(), $order_by, 10,
+                ['orderEditHistory', 'details.productAllStatus', 'details.refundRequest', 'seller.shop', 'postPurchaseInvoice', 'offlinePayments']);
+        } else {
+            $orders = $filtered->withSum('orderDetails', 'qty')
+                ->with('orderEditHistory', 'details.productAllStatus', 'seller.shop', 'postPurchaseInvoice')
+                ->orderBy('id', $order_by === 'asc' ? 'asc' : 'desc')
+                ->paginate(10)->withQueryString();
+        }
         return view(VIEW_FILE_NAMES['account_orders'], compact(
             'orders',
             'show_order',
@@ -430,6 +437,7 @@ class UserProfileController extends Controller
 
             return view(VIEW_FILE_NAMES['account_order_details'], [
                 'order' => $order,
+                'orderGroup' => app(\App\Services\CustomerOrderGroupService::class)->siblings($order, ['details.productAllStatus', 'seller.shop']),
                 'paymentPresentation' => app(\App\Services\OrderPaymentSummaryService::class)->forCustomerDetails($order),
                 'refund_day_limit' => getWebConfig(name: 'refund_day_limit'),
                 'current_date' => Carbon::now(),

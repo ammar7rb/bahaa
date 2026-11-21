@@ -19,6 +19,7 @@
         ],
         'locale' => app()->getLocale(),
         'adminId' => auth('admin')->id(),
+        'summaryUrl' => route('admin.dashboard.summary-cards'),
     ];
 @endphp
 <div class="admin-dashboard"><div class="admin-page-heading"><h1>{{ translate('dashboard') }}</h1></div>
@@ -88,5 +89,5 @@
 </div>
 @endsection
 @push('script')
-<script src="{{ dynamicAsset(path: 'public/assets/back-end/js/admin-dashboard.js') }}?v=20261121"></script>
+<script src="{{ dynamicAsset(path: 'public/assets/back-end/js/admin-dashboard.js') }}?v=20261122"></script>
 @endpush

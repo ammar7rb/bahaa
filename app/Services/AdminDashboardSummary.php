@@ -29,12 +29,18 @@ class AdminDashboardSummary
             ['customers', 'summary_customers', 'users', $people ? $this->customers()->count() : null, route('admin.account-directory.index', ['type' => 'customer']), 'summary_all_records'],
             ['products', 'summary_products', 'box', Helpers::module_permission_check('catalog') ? Product::count() : null, route('admin.products.product-gallery', ['summary_scope'=>'all']), 'summary_all_records'],
             ['sales', 'summary_sales', 'chart-histogram', $sales?->map(fn ($r) => number_format($r->amount, 2).' '.$r->currency)->implode(' · ') ?: ($sales === null ? null : '0'), route('admin.report.financials.company', ['tab'=>'sales', 'metric'=>'merchandise_sale']), 'summary_sales_scope'],
-            ['orders', 'summary_orders', 'shopping-cart', $orders ? Order::count() : null, route('admin.orders.list', ['status'=>'all']), 'summary_all_records'],
+            ['orders', 'summary_orders', 'shopping-cart', $orders ? $this->checkoutCount() : null, route('admin.orders.list', ['status'=>'all']), 'summary_all_records'],
             ['customer_subscriptions', 'summary_customer_subscriptions', 'users', $people ? $this->subscriptions('customer')->count() : null, route('admin.workspace.subscriptions', ['audience'=>'customer']), 'summary_active_subscriptions'],
             ['vendor_subscriptions', 'summary_vendor_subscriptions', 'shop', $people ? $this->subscriptions('vendor')->count() : null, route('admin.workspace.subscriptions', ['audience'=>'vendor']), 'summary_active_subscriptions'],
             ['vendor_payments', 'summary_vendor_payments', 'credit-card', $people ? $pending->where('audience', 'vendor')->count() : null, route('admin.payment-reviews.index', ['audience'=>'vendor', 'status'=>'pending']), 'summary_pending_review'],
             ['customer_payments', 'summary_customer_payments', 'credit-card', ($people || $orders) ? $pending->where('audience', 'customer')->count() : null, route('admin.payment-reviews.index', ['audience'=>'customer', 'status'=>'pending']), 'summary_pending_review'],
         ];
+    }
+
+    /** One checkout split between vendors is still one customer order. */
+    private function checkoutCount(): int
+    {
+        return (int) DB::table('orders')->selectRaw('COUNT(DISTINCT '.app(CustomerOrderGroupService::class)->keySql().') as c')->value('c');
     }
 
     private function customers()

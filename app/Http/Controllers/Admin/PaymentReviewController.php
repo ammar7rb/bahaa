@@ -119,8 +119,11 @@ class PaymentReviewController extends Controller
                 app(\App\Services\CustomerPurchaseEligibilityService::class)->reviewInitialConfirmedPayment((int) $id, true, (int) auth('admin')->id(), $request->get('review_note'));
             } elseif ($type === 'customer_order') {
                 $order = Order::query()->where('payment_method', 'offline_payment')->findOrFail($id);
-                $this->reviewOrder($order, true, $request);
-                if ($order->fresh()?->payment_status === 'paid') app(\App\Services\CustomerCommunicationService::class)->recordOrderStage($order, 'payment_accepted');
+                $parts = $this->reviewGroup($order);
+                \Illuminate\Support\Facades\DB::transaction(fn () => $parts->each(fn (Order $part) => $this->reviewOrder($part, true, $request)));
+                foreach ($parts as $part) {
+                    if ($part->fresh()?->payment_status === 'paid') app(\App\Services\CustomerCommunicationService::class)->recordOrderStage($part, 'payment_accepted');
+                }
             } else {
                 throw new DomainException('offline_payment_review_not_found');
             }
@@ -159,7 +162,8 @@ class PaymentReviewController extends Controller
                 app(\App\Services\CustomerPurchaseEligibilityService::class)->reviewInitialConfirmedPayment((int) $id, false, (int) auth('admin')->id(), $request->get('review_note'));
             } elseif ($type === 'customer_order') {
                 $order = Order::query()->where('payment_method', 'offline_payment')->where('payment_status', 'unpaid')->findOrFail($id);
-                $this->reviewOrder($order, false, $request);
+                $parts = $this->reviewGroup($order);
+                \Illuminate\Support\Facades\DB::transaction(fn () => $parts->each(fn (Order $part) => $this->reviewOrder($part, false, $request)));
             } else {
                 throw new DomainException('offline_payment_review_not_found');
             }
@@ -255,6 +259,21 @@ class PaymentReviewController extends Controller
         if (!is_array($information)) return [];
         if (isset($information['image_name'])) return $this->proofFiles($information);
         return array_merge($this->proofFiles($information['payment_proof'] ?? []), $this->proofFiles($information['payment_screenshot'] ?? []));
+    }
+
+    /**
+     * The vendor parts of one checkout that still wait for this offline proof decision.
+     * When nothing is left to review, the selected order alone is returned so the usual
+     * "already reviewed" message is shown.
+     */
+    private function reviewGroup(Order $order): Collection
+    {
+        $pending = app(\App\Services\CustomerOrderGroupService::class)->siblings($order)
+            ->filter(fn (Order $part) => $part->payment_method === 'offline_payment' && $part->payment_status === 'unpaid'
+                && $part->activation_status !== 'offline_payment_rejected'
+                && !in_array($part->order_status, ['canceled', 'failed', 'returned'], true))
+            ->values();
+        return $pending->isNotEmpty() ? $pending : collect([$order]);
     }
 
     private function reviewOrder(Order $order, bool $approve, Request $request): void
@@ -411,10 +430,16 @@ class PaymentReviewController extends Controller
                 ->when($recordId, fn ($q) => $q->where('id', $recordId))
                 ->latest('id')
                 ->get()
-                ->each(function (Order $order) use (&$rows, $search) {
-                    $text = strtolower(implode(' ', [$order->id, $order->customer?->email, $order->customer?->phone]));
+                // One checkout = one transfer proof = one review, however many vendors it was split into.
+                ->groupBy(fn (Order $order) => app(\App\Services\CustomerOrderGroupService::class)->key($order))
+                ->each(function ($group) use (&$rows, $search) {
+                    $group = $group->sortBy('id')->values();
+                    $order = $group->first();
+                    $ids = $group->pluck('id');
+                    $text = strtolower(implode(' ', [$ids->implode(' '), $order->customer?->email, $order->customer?->phone]));
                     if ($search !== '' && !str_contains($text, strtolower($search))) return;
-                    $status = $order->activation_status === 'offline_payment_rejected' ? 'rejected' : ($order->payment_status === 'paid' ? 'approved' : 'pending');
+                    $status = $group->contains(fn (Order $o) => $o->activation_status !== 'offline_payment_rejected' && $o->payment_status !== 'paid') ? 'pending'
+                        : ($order->activation_status === 'offline_payment_rejected' ? 'rejected' : 'approved');
                     $rows->push([
                         'id' => $order->id,
                         'type' => 'customer_order',
@@ -422,9 +447,10 @@ class PaymentReviewController extends Controller
                         'audience' => 'customer',
                         'status' => $status,
                         'actor' => $order->customer,
-                        'label' => orderUiText('order_number', ['id' => $order->id]),
+                        'label' => orderUiText('order_number', ['id' => $order->id]).($group->count() > 1 ? ' · '.$group->count().' شحنات ('.$ids->map(fn ($id) => '#'.$id)->implode('، ').')' : ''),
                         '_order' => $order,
-                        'amount' => (float) $order->order_amount,
+                        'group_ids' => $ids->all(),
+                        'amount' => (float) $group->sum('order_amount'),
                         'currency' => getCurrencyCode(type: 'default'),
                         'reference' => $order->transaction_ref ?: 'ORD-'.$order->id,
                         'offline' => $order->offlinePayments?->payment_info,

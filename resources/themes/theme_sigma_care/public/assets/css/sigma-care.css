@@ -712,3 +712,8 @@ html[dir=rtl] .care-category-track{--care-marquee-dir:1}
 .care-detail-purchase .width--24rem{width:100%!important}
 .pay-method-icon{display:inline-grid;flex:0 0 44px;place-items:center;width:44px;height:44px;border-radius:12px;background:#eaf1fb;color:#1a428a;font-size:24px;line-height:1}
 .pay-method-icon .bi{font-size:24px;line-height:1}
+.pay-method-list{grid-template-columns:minmax(0,1fr)!important}
+.pay-method-list .payment-method{min-height:72px;padding:12px 18px!important;border:1px solid #e3eaf4;border-radius:16px;background:#fff;text-align:start;transition:border-color .16s,box-shadow .2s}
+.pay-method-list .payment-method:hover,.pay-method-list .payment-method:focus-visible{border-color:#1a428a;box-shadow:0 8px 22px -16px rgba(23,41,66,.45)}
+.pay-method-icon{width:48px;height:48px;flex-basis:48px;border-radius:14px;background:linear-gradient(145deg,#eaf1fb,#dbe7f8)}
+.pay-method-icon .bi{font-size:22px}

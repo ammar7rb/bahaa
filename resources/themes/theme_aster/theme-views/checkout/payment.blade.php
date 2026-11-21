@@ -38,7 +38,7 @@
                                 <h5 class="mb-4 text-capitalize">{{ translate('payment_information') }}</h5>
 
                                 <div class="mb-30">
-                                    <ul class="option-select-btn d-grid flex-wrap gap-3">
+                                    <ul class="option-select-btn d-grid flex-wrap gap-3 pay-method-list">
                                         @if ($cashOnDeliveryBtnShow && $cash_on_delivery['status'])
                                             <li>
                                                 <form action="{{ route('checkout-complete') }}" method="get"
@@ -98,7 +98,7 @@
                                                         class="payment-method payment-method_parent d-flex align-items-center gap-3 overflow-hidden w-100 disabled-proceed-to-payment"
                                                         type="submit" data-bs-toggle="modal"
                                                         data-bs-target="#wallet_submit_button">
-                                                        <span class="pay-method-icon" aria-hidden="true"><i class="bi bi-piggy-bank"></i></span>
+                                                        <span class="pay-method-icon" aria-hidden="true"><i class="bi bi-wallet-fill"></i></span>
                                                         <span class="fs-16">{{ translate('pay_with_purchase_balance') }}</span>
                                                     </button>
                                                 </label>
@@ -113,7 +113,7 @@
                                                                 class="payment-method d-flex align-items-center gap-3 overflow-hidden w-100 js-offline-channel"
                                                                 data-method-id="{{ $method->id }}"
                                                                 data-bs-toggle="modal" data-bs-target="#offline_payment_submit_button">
-                                                            <span class="pay-method-icon" aria-hidden="true"><i class="bi {{ ($method->payment_channel ?? 'other') === 'wallet' ? 'bi-wallet2' : 'bi-send' }}"></i></span>
+                                                            <span class="pay-method-icon" aria-hidden="true"><i class="bi {{ ($method->payment_channel ?? 'other') === 'wallet' ? 'bi-phone-fill' : 'bi-lightning-charge-fill' }}"></i></span>
                                                             <span class="fs-16">{{ ($method->payment_channel ?? 'other') === 'wallet' ? translate('pay_with_electronic_wallet') : translate('pay_with_instapay') }}</span>
                                                         </button>
                                                     </label>

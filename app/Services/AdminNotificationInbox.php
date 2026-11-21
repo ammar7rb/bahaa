@@ -147,12 +147,12 @@ class AdminNotificationInbox
         if (!Helpers::module_permission_check('orders') || !Schema::hasTable('orders')) return;
         $since = now()->subDays(self::WINDOW_DAYS);
         $orders = DB::table('orders')->where('created_at', '>=', $since)->orderByDesc('id')->limit(200)
-            ->get(['id', 'customer_id', 'is_guest', 'order_amount', 'payment_method', 'payment_status', 'order_status', 'created_at']);
+            ->get(['id', 'order_group_id', 'customer_id', 'is_guest', 'order_amount', 'payment_method', 'payment_status', 'order_status', 'created_at']);
         $proofs = Schema::hasTable('offline_payments')
             ? DB::table('offline_payments')->where('created_at', '>=', $since)->orderByDesc('id')->limit(200)->get(['id', 'order_id', 'created_at'])
             : collect();
         $proofOrders = DB::table('orders')->whereIn('id', $proofs->pluck('order_id')->unique())
-            ->get(['id', 'customer_id', 'is_guest', 'order_amount', 'payment_status'])->keyBy('id');
+            ->get(['id', 'order_group_id', 'customer_id', 'is_guest', 'order_amount', 'payment_status'])->keyBy('id');
         $customers = DB::table('users')->whereIn('id', $orders->concat($proofOrders)->where('is_guest', 0)
             ->pluck('customer_id')->filter()->unique())->get(['id', 'f_name', 'l_name'])->keyBy('id');
         $subject = function ($order) use ($customers) {
@@ -163,17 +163,26 @@ class AdminNotificationInbox
             $name = trim(($customer->f_name ?? '').' '.($customer->l_name ?? ''));
             return ($name !== '' ? $name.' · ' : '').translate('customer').' #'.$order->customer_id;
         };
-        foreach ($orders as $order) {
-            $items->push($this->item('order:new:'.$order->id, 'orders', 'طلب جديد #'.$order->id, $subject($order),
-                number_format((float) $order->order_amount, 2).' ج.م · '.translate($order->payment_method).' · '.translate($order->payment_status).' · '.translate($order->order_status),
-                $order->created_at, route('admin.orders.details', $order->id), 'shopping-cart'));
+        // A checkout split between vendors is one customer order: one notice and one proof.
+        $groups = app(\App\Services\CustomerOrderGroupService::class);
+        foreach ($orders->groupBy(fn ($order) => $groups->key($order)) as $group) {
+            $lead = $group->sortBy('id')->first();
+            $amount = $group->sum(fn ($order) => (float) $order->order_amount);
+            $items->push($this->item('order:new:'.$lead->id, 'orders', 'طلب جديد #'.$lead->id, $subject($lead),
+                number_format($amount, 2).' ج.م · '.translate($lead->payment_method).' · '.translate($lead->payment_status).' · '.translate($lead->order_status),
+                $group->max('created_at'), route('admin.orders.details', $lead->id), 'shopping-cart'));
         }
-        foreach ($proofs as $proof) {
-            $order = $proofOrders->get($proof->order_id);
-            if (!$order) continue;
-            $items->push($this->item('order:payment:'.$proof->id, 'order_payments', 'إثبات دفع لطلب #'.$order->id, $subject($order),
-                number_format((float) $order->order_amount, 2).' ج.م · '.($order->payment_status === 'paid' ? 'تم اعتماد الدفع' : 'بانتظار مراجعة الدفع'),
-                $proof->created_at, route('admin.orders.details', $order->id), 'credit-card'));
+        $proofGroups = $proofs->filter(fn ($proof) => $proofOrders->has($proof->order_id))
+            ->groupBy(fn ($proof) => $groups->key($proofOrders->get($proof->order_id)));
+        foreach ($proofGroups as $groupProofs) {
+            $groupOrders = $groupProofs->map(fn ($proof) => $proofOrders->get($proof->order_id))->sortBy('id')->values();
+            $order = $groupOrders->first();
+            $first = $groupProofs->sortBy('id')->first();
+            $amount = $groupOrders->sum(fn ($o) => (float) $o->order_amount);
+            $paid = $groupOrders->every(fn ($o) => $o->payment_status === 'paid');
+            $items->push($this->item('order:payment:'.$first->id, 'order_payments', 'إثبات دفع لطلب #'.$order->id, $subject($order),
+                number_format($amount, 2).' ج.م · '.($paid ? 'تم اعتماد الدفع' : 'بانتظار مراجعة الدفع'),
+                $groupProofs->max('created_at'), route('admin.orders.details', $order->id), 'credit-card'));
         }
     }
 

@@ -271,6 +271,50 @@
         });
     }
 
+    /* ---- live summary: refresh the tiles every 20s while the page is visible ---- */
+    if (data.summaryUrl && window.fetch) {
+        var POLL = 20000;
+        var timer = null;
+        var animateTo = function (node, from, to) {
+            if (reduce || from === to) { node.textContent = nf.format(to); return; }
+            var start = performance.now();
+            (function step(now) {
+                var p = Math.min(1, (now - start) / 600);
+                node.textContent = nf.format(Math.round(from + (to - from) * (1 - Math.pow(1 - p, 3))));
+                if (p < 1) requestAnimationFrame(step);
+            })(start);
+        };
+        var refresh = function () {
+            if (!document.body.contains(root)) { clearInterval(timer); return; }
+            if (document.hidden) return;
+            fetch(data.summaryUrl, {credentials: 'same-origin', headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}})
+                .then(function (r) { return r.ok ? r.json() : null; })
+                .then(function (payload) {
+                    if (!payload || !payload.cards) return;
+                    Object.keys(payload.cards).forEach(function (kind) {
+                        var card = root.querySelector('.admin-summary-card[data-summary-kind="' + kind + '"]');
+                        var node = card && card.querySelector('strong');
+                        if (!node) return;
+                        var value = payload.cards[kind];
+                        if (typeof value === 'number') {
+                            var old = parseInt(node.dataset.count, 10);
+                            if (old === value) return;
+                            node.dataset.count = String(value);
+                            animateTo(node, isFinite(old) ? old : 0, value);
+                            card.classList.remove('is-updated');
+                            void card.offsetWidth;
+                            card.classList.add('is-updated');
+                        } else if (node.textContent !== value) {
+                            node.textContent = value;
+                        }
+                    });
+                })
+                .catch(function () {});
+        };
+        timer = setInterval(refresh, POLL);
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
+    }
+
     /* ---- shortcuts (stored per admin, in this browser) ---- */
     var box = root.querySelector('[data-admin-shortcuts]');
     if (!box) return;

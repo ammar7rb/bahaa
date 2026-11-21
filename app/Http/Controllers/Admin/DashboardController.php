@@ -79,6 +79,16 @@ class DashboardController extends BaseController
         return view('admin-views.system.dashboard', compact('cards', 'summaryError', 'charts'));
     }
 
+    /** Live values for the summary tiles, polled by the dashboard so counts update without a reload. */
+    public function getSummaryCards(): \Illuminate\Http\JsonResponse
+    {
+        $values = [];
+        foreach (app(\App\Services\AdminDashboardSummary::class)->cards() as [$key, , , $value]) {
+            if ($value !== null) $values[$key] = is_numeric($value) ? (int) $value : (string) $value;
+        }
+        return response()->json(['cards' => $values], 200, ['Cache-Control' => 'no-store']);
+    }
+
     public function getOrderStatus(Request $request)
     {
         session()->put('statistics_type', $request['statistics_type']);
