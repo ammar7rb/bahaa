@@ -556,7 +556,10 @@ html[dir=rtl] .care-category-track{--care-marquee-dir:1}
 
 /* Homepage product cards: calmer rail, clearer card, one obvious action. */
 .sigma-care .care-product-rail.is-continuous{padding:14px 2px 30px}
-.sigma-care .is-continuous .care-home-product{filter:none;opacity:1}
+.sigma-care .is-continuous .care-home-product{filter:blur(1.5px);opacity:.72}
+.sigma-care .is-continuous .care-home-product.is-centered,.sigma-care .is-continuous .care-home-product:focus-within,.sigma-care .is-continuous.is-static .care-home-product{filter:none;opacity:1}
+@media(hover:hover){.sigma-care .is-continuous .care-home-product:hover{filter:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.sigma-care .is-continuous .care-home-product{filter:none;opacity:1}}
 .care-home-product,.is-continuous .care-home-product{flex-basis:212px;width:212px}
 @media(max-width:991px){.care-home-product,.is-continuous .care-home-product{flex-basis:184px;width:184px}}
 @media(max-width:767px){.care-home-product,.is-continuous .care-home-product{flex-basis:164px;width:164px}}
@@ -611,11 +614,11 @@ html[dir=rtl] .care-category-track{--care-marquee-dir:1}
 }
 
 /* Header actions: a round highlight behind the icon, centred on it. */
-.sigma-care .care-account-actions .care-header-action,.sigma-care .care-header-cart>.dropdown>a{background:radial-gradient(circle closest-side,#e3ecfa 97%,transparent) no-repeat 50% -9px/0 0;transition:background-size .25s ease,color .2s ease}
+.sigma-care .care-account-actions .care-header-action,.sigma-care .care-header-cart>.dropdown>a{background:radial-gradient(circle closest-side,#e3ecfa 97%,transparent) no-repeat 50% 0/0 0;transition:background-size .25s ease,color .2s ease}
 @media(hover:hover){
-    .sigma-care .care-account-actions .care-header-action:hover,.sigma-care .care-header-cart>.dropdown>a:hover{background:radial-gradient(circle closest-side,#e3ecfa 97%,transparent) no-repeat 50% -9px/46px 46px;color:#1a428a}
+    .sigma-care .care-account-actions .care-header-action:hover,.sigma-care .care-header-cart>.dropdown>a:hover{background:radial-gradient(circle closest-side,#e3ecfa 97%,transparent) no-repeat 50% 0/46px 46px;color:#1a428a}
 }
-.sigma-care .care-account-actions .care-header-action:focus-visible,.sigma-care .care-header-cart>.dropdown>a:focus-visible,.sigma-care .care-header-action[aria-expanded=true]{background:radial-gradient(circle closest-side,#e3ecfa 97%,transparent) no-repeat 50% -9px/46px 46px;color:#1a428a}
+.sigma-care .care-account-actions .care-header-action:focus-visible,.sigma-care .care-header-cart>.dropdown>a:focus-visible,.sigma-care .care-header-action[aria-expanded=true]{background:radial-gradient(circle closest-side,#e3ecfa 97%,transparent) no-repeat 50% 0/46px 46px;color:#1a428a}
 @media(prefers-reduced-motion:reduce){.sigma-care .care-account-actions .care-header-action,.sigma-care .care-header-cart>.dropdown>a{transition:none}}
 
 /* Promo cards: the whole artwork on top, a clear title and action underneath. */
@@ -676,6 +679,9 @@ html[dir=rtl] .care-category-track{--care-marquee-dir:1}
 @media(max-width:575px){.sigma-care .care-footer{padding-block:40px 32px}.care-footer-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 20px}.care-footer-newsletter{padding:20px}}
 @media(prefers-reduced-motion:reduce){.sigma-care .care-footer a,.sigma-care .care-footer button{transition:none}}
 @media(max-width:767px){
-    .sigma-care .care-account-actions .care-header-action,.sigma-care .care-header-cart>.dropdown>a{background-position:50% -11px;background-size:0 0}
+    .sigma-care .care-account-actions .care-header-action,.sigma-care .care-header-cart>.dropdown>a{background-position:50% 0;background-size:0 0}
     .sigma-care .care-account-actions .care-header-action:active,.sigma-care .care-account-actions .care-header-action:focus-visible,.sigma-care .care-header-cart>.dropdown>a:active{background-size:44px 44px}
 }
+
+/* Highlight circle lives inside the button: padding makes room, the negative margin keeps layout unchanged. */
+.sigma-care .care-account-actions .care-header-action,.sigma-care .care-header-cart>.dropdown>a{padding-top:9px;margin-top:-9px}
