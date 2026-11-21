@@ -20,7 +20,8 @@
             @include('theme-views.partials._profile-aside')
             <div class="col-lg-9 od-page" dir="rtl">
                 @include('theme-views.users-profile.account-order-details._care-overview')
-                @include('customer-checkout.order-state')
+                @include('customer-checkout.order-state', ['hideLegacyCancel' => true])
+                <div class="od-cancel">@include('customer-checkout.cancellation-request', ['groupOrders' => $odParts, 'state' => []])</div>
                 @include('theme-views.users-profile.account-order-details._order-details-head', ['order' => $order])
                 @if($order->order_status === 'delivered' && $order->customer_delivery_confirmation_status === 'pending')
                     <div class="alert alert-info d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -49,6 +50,9 @@
                                     <span>{{ $line->qty }} × <bdi>{{ $odMoney($line->price) }}</bdi>@if($line->variant) · {{ $line->variant }}@endif</span>
                                     @if((float) $line->discount > 0)<span class="od-line__discount">خصم <bdi>{{ $odMoney($line->discount) }}</bdi></span>@endif
                                     @if($refundLabel)<span class="od-pill">{{ orderUiLabel('states', $refundLabel) }}</span>@endif
+                                    @if($odParts->count() > 1)
+                                        <span class="od-pill od-pill--{{ $part->order_status === 'delivered' ? 'good' : (in_array($part->order_status, ['canceled', 'failed', 'returned'], true) ? 'danger' : 'waiting') }}">{{ orderUiLabel('states', $part->order_status ?: 'pending') }}@if($part->customer_cancel_request_status === 'pending') · طلب إلغاء قيد المراجعة@endif</span>
+                                    @endif
                                 </div>
                                 <strong class="od-line__total"><bdi>{{ $odMoney($lineTotal) }}</bdi></strong>
                                 @if($part->payment_status === 'paid' && $line->product?->product_type === 'digital' && ($line->product->digital_product_type === 'ready_product' || $line->digital_file_after_sell))
@@ -114,6 +118,8 @@
 .od-page .od-line__main span{font-size:13px;color:#53657d}
 .od-page .od-line__discount{color:#16653c!important}
 .od-page .od-pill{align-self:flex-start;padding:2px 10px;border-radius:50px;background:#edf3fc;color:#254f8e!important;font-weight:700}
+.od-page .od-pill--good{background:#e3f5ea;color:#17633d!important}.od-page .od-pill--danger{background:#fdeceb;color:#b42318!important}.od-page .od-pill--waiting{background:#fff4e0;color:#8a5300!important}
+.od-page .od-cancel:empty{display:none}.od-page .od-cancel{margin:0 0 4px}.od-page .od-cancel .customer-order-cancel{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.od-page .od-cancel .customer-order-cancel small{flex-basis:100%}.od-page .od-cancel .customer-order-cancel-note{margin:0;padding:12px 14px;border-radius:14px;background:#fff4e0;color:#8a5300;font-weight:700}
 .od-page .od-line__total{font-size:16px;font-weight:800;color:#173556;font-variant-numeric:tabular-nums}
 .od-page .od-download{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:#edf3fc;color:#1a428a}
 .od-page .od-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
