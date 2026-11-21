@@ -1,6 +1,6 @@
 @php
     $portions = app(\App\Services\CustomerVendorTrackingService::class)->forOrder($order);
-    $stageIcons = ['accepted' => 'check-circle', 'preparing' => 'box-seam', 'ready' => 'check2-square', 'shipping' => 'truck', 'delivered' => 'bag-check'];
+    $stageIcons = ['review' => 'hourglass-split', 'accepted' => 'check-circle', 'preparing' => 'box-seam', 'ready' => 'check2-square', 'shipping' => 'truck', 'delivered' => 'bag-check'];
 @endphp
 <section class="care-tracking" aria-labelledby="care-tracking-title">
     <h2 id="care-tracking-title"><i class="bi bi-truck" aria-hidden="true"></i> {{ orderUiText('tracking_title') }}</h2>

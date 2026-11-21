@@ -3,13 +3,15 @@
 @endif
 @if($order->customer_checkout_operation_id && in_array($order->order_status, ['pending','confirmed','processing'], true))
     @php($purchaseState = app(\App\Services\CustomerPurchaseEligibilityService::class)->orderPayload($order))
+    @if($purchaseState['stage'] !== 'payment_under_review')
     <div class="alert {{ $purchaseState['stage'] === 'ready_for_fulfillment' ? 'alert-success' : 'alert-warning' }} d-flex flex-wrap justify-content-between align-items-center gap-2" dir="auto" role="status">
-        <span>{{ orderUiLabel('checkout_stages', $purchaseState['stage']) }}</span>
+        <span class="d-inline-flex align-items-center gap-2">@if(str_starts_with((string) $purchaseState['stage'], 'waiting_for'))<i class="bi bi-exclamation-triangle-fill text-warning" aria-hidden="true"></i>@endif{{ orderUiLabel('checkout_stages', $purchaseState['stage']) }}</span>
         @include('customer-checkout.next-action')
         @if($purchaseState['can_cancel_for_package'] ?? false)
             <form method="post" action="{{ route('customer.order.package-cancellation', $order->id) }}" data-confirm="{{ orderUiText('confirm_cancel_and_refund') }}" onsubmit="return confirm(this.dataset.confirm)">@csrf<button class="btn btn-outline-danger" type="submit">{{ orderUiText('cancel_and_refund') }}</button></form>
         @endif
     </div>
+    @endif
 @endif
 @if($order->payment_status === 'paid' && in_array($order->order_status, ['pending','confirmed','processing'], true) && !$order->shipment_reference && !$order->third_party_delivery_tracking_id && $order->customer_cancel_request_status !== 'pending' && !($purchaseState['can_cancel_for_package'] ?? false))
     <form method="post" action="{{ route('customer.order.paid-cancellation', $order->id) }}" class="card p-3 mb-3" dir="auto" data-confirm="{{ orderUiText('confirm_cancel_review') }}" onsubmit="return confirm(this.dataset.confirm)">

@@ -87,11 +87,9 @@ class CustomerCommunicationService
             $target = ['type' => 'message', 'id' => (int) $match[1]];
             $url = route('support-ticket.index', $match[1]);
         }
-        // The "order waits for a package" notice walks the customer through the steps.
+        // The "order waits for a package" notice has one shortcut: the packages page.
         $actions = ($target['type'] ?? null) === 'subscription' ? [
-            ['label' => '١. شحن رصيد المحفظة', 'url' => route('wallet').'#purchase-balance', 'style' => 'primary'],
-            ['label' => '٢. الاشتراك في باقة', 'url' => route('customer.subscription.index'), 'style' => 'outline'],
-            ['label' => 'الدعم الفني', 'url' => route('customer.messages.index'), 'style' => 'muted'],
+            ['label' => 'الباقات', 'url' => route('customer.subscription.index'), 'style' => 'primary', 'icon' => 'bi-box-seam'],
         ] : [];
         return ['id' => $notice->id, 'title' => $notice->title, 'description' => $notice->description,
             'created_at' => $notice->created_at?->toIso8601String(), 'target' => $target, 'url' => $url, 'actions' => $actions];
@@ -153,9 +151,16 @@ class CustomerCommunicationService
         $customerId = (int) data_get($order, 'customer_id');
         $orderId = (int) data_get($order, 'id');
         if (data_get($order, 'is_guest') || !$customerId || !$orderId) return;
+        if (in_array($stage, ['placed', 'payment_accepted'], true)) {
+            // A checkout split between vendors is one order for the customer: one notice, under its first number.
+            $group = (string) data_get($order, 'order_group_id', '');
+            if ($group !== '' && $group !== CustomerOrderGroupService::LEGACY_GROUP) {
+                $orderId = (int) (DB::table('orders')->where('order_group_id', $group)->where('customer_id', $customerId)->min('id') ?: $orderId);
+            }
+        }
         $text = [
             'placed' => 'تم استلام طلبك، وهو الآن قيد مراجعة الإدارة. سنبلغك بكل خطوة.',
-            'payment_accepted' => 'تم قبول الدفع، وجارٍ إرسال الطلب للتاجر.',
+            'payment_accepted' => 'تم قبول الدفع، وجارٍ معالجة طلبك.',
             'ready' => 'طلبك جاهز وسيتم تسليمه للشحن قريبًا.',
         ][$stage] ?? null;
         if (!$text) return;

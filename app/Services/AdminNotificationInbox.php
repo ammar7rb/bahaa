@@ -182,7 +182,7 @@ class AdminNotificationInbox
             $paid = $groupOrders->every(fn ($o) => $o->payment_status === 'paid');
             $items->push($this->item('order:payment:'.$first->id, 'order_payments', 'إثبات دفع لطلب #'.$order->id, $subject($order),
                 number_format($amount, 2).' ج.م · '.($paid ? 'تم اعتماد الدفع' : 'بانتظار مراجعة الدفع'),
-                $groupProofs->max('created_at'), route('admin.orders.details', $order->id), 'credit-card'));
+                $groupProofs->max('created_at'), route('admin.payment-reviews.index', ['record_type' => 'customer_order', 'record_id' => $order->id]), 'credit-card'));
         }
     }
 

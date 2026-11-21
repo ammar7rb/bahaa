@@ -121,8 +121,12 @@ class PaymentReviewController extends Controller
                 $order = Order::query()->where('payment_method', 'offline_payment')->findOrFail($id);
                 $parts = $this->reviewGroup($order);
                 \Illuminate\Support\Facades\DB::transaction(fn () => $parts->each(fn (Order $part) => $this->reviewOrder($part, true, $request)));
-                foreach ($parts as $part) {
-                    if ($part->fresh()?->payment_status === 'paid') app(\App\Services\CustomerCommunicationService::class)->recordOrderStage($part, 'payment_accepted');
+                // One notice for the whole order. When it waits for a package, the package notice already says the payment was accepted.
+                $lead = $parts->first()->fresh();
+                if ($lead?->payment_status === 'paid') {
+                    $waiting = $lead->customer_checkout_operation_id
+                        && in_array(app(\App\Services\CustomerPurchaseEligibilityService::class)->orderPayload($lead)['stage'] ?? null, ['waiting_for_package', 'waiting_for_suitable_package'], true);
+                    if (!$waiting) app(\App\Services\CustomerCommunicationService::class)->recordOrderStage($lead, 'payment_accepted');
                 }
             } else {
                 throw new DomainException('offline_payment_review_not_found');
@@ -203,8 +207,24 @@ class PaymentReviewController extends Controller
             $row['note'] = $intent?->message ?: $row['_deposit']->payment_note;
             $row['purpose'] = $intent?->kind;
         }
+        // Tags for the simplified table: guest account and whether the payer has an active package.
+        $actorId = (int) ($row['actor']?->id ?? 0);
+        $row['is_guest_account'] = ($row['customer_state']['customer']['onboarding_journey'] ?? $row['actor']?->onboarding_journey ?? null) === 'checkout_first';
+        $row['package_active'] = isset($row['customer_state']['customer']['subscription']['active'])
+            ? (bool) $row['customer_state']['customer']['subscription']['active']
+            : ($actorId ? $this->hasActivePackage($row['audience'], $actorId) : null);
         unset($row['_order'], $row['_deposit']);
         return $row;
+    }
+
+    private function hasActivePackage(string $audience, int $actorId): ?bool
+    {
+        try {
+            $query = app(\App\Services\AdminDashboardSummary::class)->subscriptions($audience === 'vendor' ? 'vendor' : 'customer');
+            return $query->where($audience === 'vendor' ? 'seller_id' : 'customer_id', $actorId)->exists();
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     private function authorizeType(string $type): void
@@ -427,7 +447,10 @@ class PaymentReviewController extends Controller
                     $q->whereIn('payment_status', ['unpaid', 'paid'])
                         ->orWhere('activation_status', 'offline_payment_rejected');
                 }))
-                ->when($recordId, fn ($q) => $q->where('id', $recordId))
+                // A link to one order opens the review of its whole checkout.
+                ->when($recordId, fn ($q) => ($picked = Order::find($recordId))
+                    ? $q->whereIn('id', app(\App\Services\CustomerOrderGroupService::class)->siblings($picked)->pluck('id'))
+                    : $q->where('id', $recordId))
                 ->latest('id')
                 ->get()
                 // One checkout = one transfer proof = one review, however many vendors it was split into.
@@ -451,6 +474,8 @@ class PaymentReviewController extends Controller
                         '_order' => $order,
                         'group_ids' => $ids->all(),
                         'amount' => (float) $group->sum('order_amount'),
+                        'breakdown' => ['orders' => $group->count(), 'shipping' => (float) $group->sum('shipping_cost'),
+                            'products' => (float) $group->sum('order_amount') - (float) $group->sum('shipping_cost')],
                         'currency' => getCurrencyCode(type: 'default'),
                         'reference' => $order->transaction_ref ?: 'ORD-'.$order->id,
                         'offline' => $order->offlinePayments?->payment_info,

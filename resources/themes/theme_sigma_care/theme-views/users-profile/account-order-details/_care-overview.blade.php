@@ -40,7 +40,7 @@
                         <a href="{{ route('account-order-details', ['id' => $part->id]) }}" @if((int) $part->id === (int) $order->id) aria-current="page" @endif>
                             <strong>شحنة {{ $loop->iteration }}</strong>
                             <span>{{ $part->details->map(fn ($line) => $line->productAllStatus?->name ?? (json_decode($line->product_details ?? '{}', true)['name'] ?? 'منتج'))->take(2)->implode('، ') }}@if($part->details->count() > 2) و{{ $part->details->count() - 2 }} أخرى@endif</span>
-                            <small>{{ orderUiLabel('states', $part->order_status) }} · <bdi>{{ formatOrderMoney($part->order_amount) }}</bdi></small>
+                            <small>{{ orderUiLabel('states', $part->order_status) }}</small>
                         </a>
                     </li>
                 @endforeach

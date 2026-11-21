@@ -436,7 +436,7 @@ class CustomerPurchaseEligibilityService
     {
         $orderId = $this->packageNoticeOrderId($order);
         app(CustomerPaymentNotificationService::class)->notify((int) $order->customer_id, 'initial-order-'.$orderId.'-requirements',
-            'تم قبول عملية الدفع لطلبك #'.$orderId.'، لكن الطلب معلق لحين الاشتراك في باقة. للاشتراك: اشحن رصيد محفظتك أولًا، ثم اشترك في الباقة المناسبة من رصيد المحفظة، وسيكمل طلبك تلقائيًا. قيمة المشتريات مدفوعة بالفعل، وللمساعدة تواصل مع الدعم الفني.',
+            'تم قبول عملية الدفع لطلبك #'.$orderId.'، لكن الطلب معلق لحين الاشتراك في باقة.',
             'customer_package');
     }
 

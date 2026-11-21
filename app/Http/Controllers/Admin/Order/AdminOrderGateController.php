@@ -105,6 +105,54 @@ class AdminOrderGateController extends Controller
         }
     }
 
+    /**
+     * Short path from the order page: the admin enters only the vendor's product amount
+     * and shipping amount; dates and line values take the order's saved defaults.
+     */
+    public function quickRelease(Request $request, int $id): RedirectResponse
+    {
+        $input = $request->validate([
+            'vendor_order_amount' => ['required', 'numeric', 'min:0', 'max:999999999999'],
+            'shipping_seller_entitlement' => ['required', 'numeric', 'min:0', 'max:999999999999'],
+        ]);
+        $order = Order::findOrFail($id);
+        $pricing = app(\App\Services\OrderVendorPricingService::class)->summary($order, null, true);
+        $today = now()->startOfDay();
+        $date = function ($value) use ($today) {
+            $parsed = $value ? \Carbon\Carbon::parse($value)->startOfDay() : null;
+            return ($parsed && $parsed->gte($today) ? $parsed : $today->copy()->addDays(7))->format('Y-m-d');
+        };
+        $delivery = $date($order->expected_delivery_date ?: $order->shipping_eta_to);
+        $settlement = $date($order->sales_settlement_due_at ?: $order->shipping_settlement_due_at ?: $delivery);
+        $items = [];
+        foreach (array_values($pricing['lines']) as $index => $line) {
+            $items[$line['line_id']] = [
+                'vendor_unit_price' => $line['vendor_unit_price'] ?? $line['selling_unit_price'],
+                'shipping_customer_cost' => $index === 0 ? (float) $order->shipping_cost : 0,
+                'shipping_vendor_cost' => $index === 0 ? (float) $input['shipping_seller_entitlement'] : 0,
+                'expected_delivery_at' => $delivery,
+                'vendor_payment_due_at' => $settlement,
+            ];
+        }
+        try {
+            $this->service->approveAndRelease($order, [
+                'review_version' => $this->service->reviewVersion($order),
+                'vendor_order_amount' => (float) $input['vendor_order_amount'],
+                'vendor_pricing_mode' => 'amount',
+                'shipping_seller_entitlement' => (float) $input['shipping_seller_entitlement'],
+                'shipping_expected_delivery_date' => $delivery,
+                'shipping_settlement_due_at' => $settlement,
+                'items' => $items,
+            ], (int) auth('admin')->id());
+            ToastMagic::success('تم إرسال طلب #'.$order->id.' إلى التاجر.');
+        } catch (\Illuminate\Validation\ValidationException $exception) {
+            throw $exception;
+        } catch (\DomainException $exception) {
+            return back()->withErrors(['quick_release_'.$order->id => translate($exception->getMessage())]);
+        }
+        return back();
+    }
+
     public function approveVendorPrice(int $id): RedirectResponse
     {
         try {

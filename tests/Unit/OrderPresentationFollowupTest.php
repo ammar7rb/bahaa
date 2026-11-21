@@ -150,7 +150,8 @@ class OrderPresentationFollowupTest extends TestCase
         $order = (new Order())->forceFill(['id' => 52, 'seller_is' => 'seller', 'seller_id' => 8, 'order_status' => 'out_for_delivery']);
         $portions = app(\App\Services\CustomerVendorTrackingService::class)->forOrder($order);
         $this->assertSame('preparing', $portions[0]['stage']);
-        $this->assertNull($portions[1]['stage']);
+        // Before the vendor's first update the customer sees "under review".
+        $this->assertSame('review', $portions[1]['stage']);
         $this->assertFalse(collect($portions[0]['steps'])->firstWhere('stage', 'shipping')['done']);
     }
 

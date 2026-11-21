@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\Schema;
 
 class CustomerVendorTrackingService
 {
-    private const STAGES = ['accepted', 'preparing', 'ready', 'shipping', 'delivered'];
+    // The customer sees "under review" until the vendor starts preparing (accepting alone is still review).
+    private const STAGES = ['review', 'preparing', 'ready', 'shipping', 'delivered'];
     private const EVENTS = ['accepted', 'preparing', 'ready', 'shipping', 'delivered', 'canceled', 'rejected'];
     private const LEGACY = [
         'confirmed' => 'accepted', 'processing' => 'preparing', 'processed' => 'ready',
@@ -42,7 +43,8 @@ class CustomerVendorTrackingService
 
     private function progress(Collection $events, bool $showReady = true): array
     {
-        $stage = $events->last()?->event_type;
+        $events = $events->map(fn ($event) => (object) ['event_type' => $event->event_type === 'accepted' ? 'review' : $event->event_type, 'created_at' => $event->created_at]);
+        $stage = $events->last()?->event_type ?? 'review';
         $highest = $events->pluck('event_type')->reduce(function (int $rank, string $event) {
             $index = array_search($event, self::STAGES, true);
             return $index === false ? $rank : max($rank, $index);
@@ -51,7 +53,7 @@ class CustomerVendorTrackingService
         $steps = [];
         foreach (self::STAGES as $index => $step) {
             if (!$showReady && $step === 'ready' && !$byStage->has($step)) continue;
-            $steps[] = ['stage' => $step, 'done' => $index <= $highest, 'current' => $stage === $step,
+            $steps[] = ['stage' => $step, 'done' => $index <= max(0, $highest), 'current' => $stage === $step,
                 'date' => $byStage->get($step)?->created_at];
         }
 

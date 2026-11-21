@@ -238,7 +238,7 @@ class CustomerPurchaseEligibilityTest extends TestCase
         $this->assertTrue($this->service()->orderPayload(\App\Models\Order::find(2))['package_request_sent']);
         $this->assertSame(1, DB::table('notifications')->count());
         // Packages are bought from the wallet only: the notice walks the customer through it.
-        $this->assertStringContainsString('اشحن رصيد محفظتك أولًا، ثم اشترك في الباقة المناسبة', DB::table('notifications')->value('description'));
+        $this->assertStringContainsString('لكن الطلب معلق لحين الاشتراك في باقة', DB::table('notifications')->value('description'));
         $this->assertSame('paid', DB::table('orders')->where('id',1)->value('payment_status'));
         $this->assertNull(DB::table('orders')->where('id',1)->value('customer_eligible_at'));
         Schema::drop('notifications');

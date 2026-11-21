@@ -41,7 +41,9 @@ foreach ($order->details as $key => $detail) {
 <div class="border-bottom d-flex align-items-center justify-content-between flex-wrap gap-3 pb-20 mb-20">
     <div class="d-flex align-items-center gap-2 flex-wrap">
         {{-- Seller identity is intentionally hidden from customer order details. --}}
-        @if($order['order_status']=='failed' || $order['order_status']=='canceled')
+        @if(theme_root_path() === 'theme_sigma_care')
+            {{-- The order summary above already shows the status. --}}
+        @elseif($order['order_status']=='failed' || $order['order_status']=='canceled')
             <span class="badge text-danger border-danger-1 text-bg-danger rounded-1 fw-normal fs-12 bg-opacity-10">
             {{ translate($order['order_status']=='failed' ? 'Failed To Deliver' : $order['order_status']) }}
         </span>
