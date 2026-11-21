@@ -27,7 +27,7 @@
                 </table>
             </div>
             <div class="d-flex flex-wrap gap-3 align-items-end">
-                <form method="post" action="{{ route('admin.orders.approve-cancellation', $order->id) }}" onsubmit="return confirm('تأكيد إلغاء الطلب #{{ $cancelLead->id }} بالكامل؟')">
+                <form method="post" action="{{ route('admin.orders.approve-cancellation', $order->id) }}" data-confirm-title="إلغاء الطلب" data-confirm-message="هيتلغي الطلب #{{ $cancelLead->id }} بكل منتجاته. متأكد؟" data-confirm-ok="إلغاء الطلب" data-confirm-danger="1">
                     @csrf
                     <button class="btn btn-danger" type="submit">الموافقة وإلغاء الطلب بالكامل</button>
                 </form>

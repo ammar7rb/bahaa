@@ -30,6 +30,7 @@ return [
     'withdrawal_method_saved' => 'تم حفظ وسيلة السحب ويمكن استخدامها الآن.',
     'withdrawal_method_disabled' => 'وسيلة السحب غير مفعّلة.',
     'vendor_subscriptions' => 'الاشتراكات',
+    'vendor_ad_slots' => 'المساحات الإعلانية',
     'vendor_discount_fixed' => 'مبلغ ثابت',
     'vendor_discount_percent' => 'نسبة مئوية',
     'vendor_manage_payment_methods' => 'إدارة طرق الدفع',

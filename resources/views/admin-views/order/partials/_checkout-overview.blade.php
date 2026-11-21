@@ -42,7 +42,7 @@
     $coEditable = collect($coRows)->filter(fn ($row) => $row['vendor'] && !$row['released'] && !$row['special']);
     $coCanComplete = $coPaid && $coEditable->isNotEmpty() && $coEditable->every(fn ($row) => $row['pricing']['complete']);
 @endphp
-<form class="card mb-3 co-overview" method="post" action="{{ route('admin.orders.admin-gate.complete-checkout', $coLead->id) }}" data-co-form aria-labelledby="co-overview-title">
+<form class="card mb-3 co-overview" method="post" action="{{ route('admin.orders.admin-gate.complete-checkout', $coLead->id) }}" data-co-form data-confirm-title="إتمام الطلب" data-confirm-message="هيتبعت كل منتج لتاجره بالقيم اللي أكدتها. متأكد؟" data-confirm-ok="إتمام الطلب" aria-labelledby="co-overview-title">
     @csrf
     <div class="card-body">
         <div class="co-head">
@@ -195,9 +195,10 @@
     });
     refresh();
     form.addEventListener('submit', function (event) {
-        if (complete && complete.disabled) { event.preventDefault(); return; }
-        if (!window.confirm('إتمام الطلب وإرسال كل المنتجات إلى التجار؟')) { event.preventDefault(); return; }
-        if (complete) { complete.disabled = true; complete.textContent = 'جارٍ الإرسال…'; }
+        if (complete && complete.disabled && form.dataset.sigmaConfirmed !== '1') { event.preventDefault(); }
+    }, true);
+    form.addEventListener('sigma:confirmed', function () {
+        if (complete) { complete.textContent = 'جارٍ الإرسال…'; setTimeout(function () { complete.disabled = true; }, 0); }
     });
 })();
 </script>

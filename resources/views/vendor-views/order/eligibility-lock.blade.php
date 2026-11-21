@@ -1,11 +1,18 @@
 @php($eligibility = $row['fulfillment_eligibility'])
 @php($fullyLocked = (bool) ($eligibility['details_locked'] ?? false))
+@php($lockHasPackage = app(\App\Services\VendorFulfillmentUnlockService::class)->hasActivePackage((int) auth('seller')->id()))
+@php($lockPortion = collect($eligibility['portions'] ?? [])->first(fn ($portion) => in_array($portion['status'] ?? null, ['locked', 'pending_vendor'], true)))
 <section class="vo-lock" dir="rtl" aria-labelledby="vo-lock-title-{{ $row['id'] }}">
     <div class="vo-lock__head">
         <span class="vo-lock__badge" aria-hidden="true"><i class="fi fi-rr-lock"></i></span>
         <div>
-            <h3 id="vo-lock-title-{{ $row['id'] }}" class="vo-lock__title">{{ $fullyLocked ? 'عندك طلب جديد في انتظارك!' : 'جزء من الطلب في انتظار الباقة' }}</h3>
-            <p class="vo-lock__sub">{{ $eligibility['pending_on_vendor_side'] ? 'الطلب بانتظارك — اشترك في باقة لتبدأ التنفيذ.' : 'اشترك في باقة وتفتح لك التفاصيل كاملة فورًا.' }}</p>
+            @if($lockHasPackage)
+                <h3 id="vo-lock-title-{{ $row['id'] }}" class="vo-lock__title">{{ $fullyLocked ? 'عندك طلب جديد، والمنتج خارج مساحاتك الإعلانية' : 'جزء من الطلب لمنتج خارج مساحاتك الإعلانية' }}</h3>
+                <p class="vo-lock__sub">أضف المنتج إلى مساحة إعلانية لتظهر لك تفاصيل الطلب كاملة.</p>
+            @else
+                <h3 id="vo-lock-title-{{ $row['id'] }}" class="vo-lock__title">{{ $fullyLocked ? 'عندك طلب جديد في انتظارك!' : 'جزء من الطلب في انتظار الباقة' }}</h3>
+                <p class="vo-lock__sub">لازم تشترك في باقة أولًا، وبعدها تضيف المنتج لمساحة إعلانية وتفتح الطلب.</p>
+            @endif
         </div>
     </div>
 
@@ -27,6 +34,12 @@
 
 
     <div class="vo-lock__actions">
-        <a class="vo-lock__cta" href="{{ route('vendor.packages.index') }}">اشترك الآن وافتح الطلب</a>
+        @if($lockHasPackage && $lockPortion)
+            <a class="vo-lock__cta" href="{{ route('vendor.fulfillment.quote', $lockPortion['id']) }}">أضف المنتج لمساحة إعلانية وافتح الطلب</a>
+            <a class="vo-lock__link" href="{{ route('vendor.packages.slots') }}">إدارة المساحات الإعلانية</a>
+            <small class="vo-lock__note">لو مساحاتك كلها مشغولة، هتقدر تضيف مساحة إضافية بمبلغ يظهر لك قبل التأكيد.</small>
+        @else
+            <a class="vo-lock__cta" href="{{ route('vendor.packages.index') }}">اشترك في باقة</a>
+        @endif
     </div>
 </section>

@@ -273,3 +273,12 @@ html[data-vendor-theme="dark"] .vendor-debts-table td.is-due{color:#ffadad}
 
 .vendor-balance-grid{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
 .vendor-balance-panel.is-pending{background:linear-gradient(135deg,#fff4e0,#fff 70%);border-color:#f2d39a;text-decoration:none}
+/* Roomier header popovers: orders show the product picture and the vendor's amount. */
+.app-v2.vendor-shell>.v2-header .vendor-inbox-popover{width:460px}
+.vendor-inbox-popover .vendor-preview-row{gap:14px;padding:16px 18px;align-items:flex-start}
+.vendor-inbox-popover .vendor-preview-copy{gap:4px;line-height:1.6}
+.vendor-inbox-popover .vendor-preview-copy strong{font-size:15px}
+.vendor-inbox-popover .vendor-preview-thumb{flex:0 0 56px;width:56px;height:56px;object-fit:contain;border-radius:12px;border:1px solid #e1e8f2;background:#fff}
+.vendor-inbox-popover .vendor-preview-meta{color:#52627a;font-size:13px}
+.vendor-inbox-popover .vendor-preview-amount{display:inline-block;align-self:flex-start;margin-top:2px;padding:3px 10px;border-radius:50px;background:#e4f6ec;color:#16653c;font-size:13px;font-weight:800}
+.vendor-identity-strip .vendor-inbox-popover{width:min(440px,calc(100vw - 32px))}

@@ -7,7 +7,8 @@
         ['add','add_product','vendor.products.add',[],request()->routeIs('vendor.products.add')],
         ['products','products','vendor.products.list',['type'=>'all'],request()->routeIs('vendor.products.*') && !request()->routeIs('vendor.products.add')],
         ['orders','orders','vendor.orders.list',['status'=>'all'],request()->routeIs('vendor.orders.*')],
-        ['marketing','vendor_subscriptions','vendor.packages.index',[],request()->routeIs('vendor.packages.*')],
+        ['marketing','vendor_subscriptions','vendor.packages.index',[],request()->routeIs('vendor.packages.*') && !request()->routeIs('vendor.packages.slots')],
+        ['ads','vendor_ad_slots','vendor.packages.slots',[],request()->routeIs('vendor.packages.slots')],
         ['invoices','vendor_invoices','vendor.invoices',[],request()->routeIs('vendor.invoices')],
     ];
 @endphp

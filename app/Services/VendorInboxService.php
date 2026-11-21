@@ -38,6 +38,27 @@ class VendorInboxService
         }
         return $notification;
     }
+    /** Picture and the vendor's amount for an order alert; hidden products show no picture. */
+    private function orderPreviewMedia(Order $order, ?array $eligibility, bool $locked): array
+    {
+        try {
+            $hidden = $locked || ($eligibility['details_locked'] ?? false);
+            $image = null;
+            if (!$hidden) {
+                $line = \App\Models\OrderDetail::with('productAllStatus')->where('order_id', $order->id)->orderBy('id')->first();
+                $image = $line?->productAllStatus ? getStorageImages(path: $line->productAllStatus->thumbnail_full_url, type: 'product') : null;
+            }
+            $pricing = \App\Models\OrderVendorPricing::where('order_id', $order->id)->first();
+            $amount = $eligibility
+                ? (($eligibility['details_locked'] ?? false) ? $eligibility['restricted_amount'] : ($eligibility['accessible_amount'] + ($eligibility['partially_locked'] ? $eligibility['restricted_amount'] : 0)))
+                : ($pricing ? (float) $pricing->procurement_amount + (float) ($order->seller_shipping_allocation ?? 0) : null);
+            return ['image' => $image, 'amount' => $amount, 'items_count' => (int) \App\Models\OrderDetail::where('order_id', $order->id)->sum('qty')];
+        } catch (\Throwable $exception) {
+            report($exception);
+            return [];
+        }
+    }
+
     public function notifications(Seller $seller)
     {
         return Notification::query()->active()->where('sent_to', 'seller')
@@ -77,7 +98,7 @@ class VendorInboxService
         $readMessages = $reads->where('kind', 'support_message')->pluck('record_id')->all();
         $readOrders = $reads->where('kind', 'order_alert')->pluck('record_id')->all();
         $seenNotifications = NotificationSeen::where('seller_id', $seller->id)->pluck('notification_id')->all();
-        $orders = $this->orders($seller)->with('sellerOrderInsurance')->select(['id', 'order_status', 'order_amount', 'seller_restricted_access_token', 'created_at', 'seller_id', 'commerce_flow_version', 'commerce_flow_status', 'admin_order_review_status', 'post_purchase_status'])->latest('id')->get();
+        $orders = $this->orders($seller)->with('sellerOrderInsurance')->select(['id', 'order_status', 'order_amount', 'seller_shipping_allocation', 'seller_restricted_access_token', 'created_at', 'seller_id', 'commerce_flow_version', 'commerce_flow_status', 'admin_order_review_status', 'post_purchase_status'])->latest('id')->get();
         $orderIds = $orders->pluck('id')->all();
         $notifications = $this->notifications($seller)->latest('id')->get();
         $orderNotifications = [];
@@ -92,6 +113,7 @@ class VendorInboxService
                 'body' => $notification->description, 'created_at' => $notification->created_at?->toIso8601String(),
                 'unread' => !in_array($notification->id, $seenNotifications, true)];
         }
+        $previewed = 0;
         foreach ($orders as $order) {
             $linked = $orderNotifications[$order->id] ?? [];
             // Existing notification acknowledgements are respected; orders with no
@@ -111,7 +133,7 @@ class VendorInboxService
                 // Order alerts start at administrative release, not customer checkout.
                 'created_at' => $eligibility['forwarded_at'] ?? ($order->admin_order_reviewed_at ?? $order->created_at)?->toIso8601String(), 'unread' => $unread,
                 'fulfillment_eligibility' => $eligibility,
-                'action_url' => route('vendor.orders.details', $reference)];
+                'action_url' => route('vendor.orders.details', $reference)] + ($previewed++ < 20 ? $this->orderPreviewMedia($order, $eligibility, $locked) : []);
         }
         $messages = $this->messages($seller)->with('thread')->latest('id')->get()->map(fn ($m) => [
             'kind' => 'message', 'id' => $m->id, 'thread_id' => $m->vendor_support_thread_id,

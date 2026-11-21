@@ -32,39 +32,64 @@
                             <div class="wallet-card-heading"><h2 class="h6 mb-0">{{ translate($walletType . '_balance_title') }}</h2><span class="wallet-icon-tile">@include('web-views.users-profile.partials.wallet-icon', ['icon' => $walletType])</span></div>
                             <p class="wallet-amount my-3"><bdi>{{ webCurrencyConverter( $purchaseBalance) }}</bdi></p>
 
-                            <details class="wallet-deposit">
-                                <summary>@include('web-views.users-profile.partials.wallet-icon', ['icon' => 'plus']) {{ translate('deposit_to_' . $walletType . '_balance') }}</summary>
-                                <div class="wallet-deposit-content">
-                            @if($canDeposit && $purchaseWalletEnabled)
-                                <details class="border rounded p-3">
-                                    <summary class="text-primary cursor-pointer font-weight-bold">{{ translate('wallet_online_deposit') }}</summary>
-                                    <form class="mt-3" method="post" action="{{ route('customer.add-fund-request') }}">
-                                        @csrf
-                                        <input type="hidden" name="wallet_type" value="{{ $walletType }}">
-                                        <input type="hidden" name="payment_platform" value="web">
-                                        <label for="{{ $walletType }}-amount">{{ translate('amount') }} ({{ session('currency_symbol') }})</label>
-                                        <input id="{{ $walletType }}-amount" type="number" name="amount" min="0.01" step="0.01" required class="form-control mb-3">
-                                        <label for="{{ $walletType }}-gateway">{{ translate('payment_method') }}</label>
-                                        <select id="{{ $walletType }}-gateway" name="payment_method" required class="form-control mb-3">
-                                            <option value="">{{ translate('balance_choose_payment_method') }}</option>
-                                            @foreach($paymentGatewayList as $gateway)
-                                                <option value="{{ $gateway->key_name }}">{{ data_get(json_decode($gateway->additional_data ?? '{}', true), 'gateway_title') ?: ucwords(str_replace('_', ' ', $gateway->key_name)) }}</option>
-                                            @endforeach
-                                        </select>
-                                        <p class="small text-muted">{{ translate('balance_credited_after_payment_confirmation') }}</p>
-                                        <button class="btn btn--primary" type="submit">{{ translate('continue_to_payment') }}</button>
-                                    </form>
-                                </details>
-                            @else
-                                @if(!$canDepositOffline || $offlinePaymentMethods->isEmpty() || ($walletType === 'purchase' && !$purchaseWalletEnabled))
-                                    <p class="small text-muted">{{ translate('balance_deposits_unavailable') }}</p>
-                                @endif
-                            @endif
-                            @if($canDepositOffline && $purchaseWalletEnabled)
-                                @include('web-views.users-profile.partials.balance-offline-deposit')
-                            @endif
+                            <button type="button" class="wallet-deposit-open" data-deposit-open="deposit-dialog-{{ $walletType }}">@include('web-views.users-profile.partials.wallet-icon', ['icon' => 'plus']) {{ translate('deposit_to_' . $walletType . '_balance') }}</button>
+                            <dialog class="deposit-dialog" id="deposit-dialog-{{ $walletType }}" aria-labelledby="deposit-dialog-title-{{ $walletType }}" dir="rtl">
+                                <div class="deposit-dialog__head">
+                                    <button type="button" class="deposit-dialog__back" data-deposit-back hidden aria-label="رجوع لاختيار طريقة الدفع"><i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+                                    <h2 id="deposit-dialog-title-{{ $walletType }}">{{ translate('deposit_to_' . $walletType . '_balance') }}</h2>
+                                    <button type="button" class="deposit-dialog__close" data-deposit-close aria-label="إغلاق"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
                                 </div>
-                            </details>
+                                <div class="deposit-dialog__choices" data-deposit-choices>
+                                    <p class="deposit-dialog__hint">اختر طريقة الدفع</p>
+                                    @if($canDepositOffline && $purchaseWalletEnabled)
+                                        @foreach($offlinePaymentMethods as $method)
+                                            @php($channel = $method->payment_channel ?? 'other')
+                                            <button type="button" class="deposit-choice" data-deposit-pick="deposit-method-{{ $walletType }}-{{ $method->id }}">
+                                                <span class="deposit-choice__icon"><i class="bi {{ $channel === 'wallet' ? 'bi-phone-fill' : ($channel === 'instapay' ? 'bi-lightning-charge-fill' : 'bi-bank') }}" aria-hidden="true"></i></span>
+                                                <span class="deposit-choice__text"><strong>{{ offlinePaymentMethodDisplayName($method) }}</strong><small>{{ $channel === 'wallet' ? 'فودافون كاش، اتصالات كاش، أورنج كاش…' : ($channel === 'instapay' ? 'تحويل فوري من تطبيق إنستا باي' : 'تحويل يدوي') }}</small></span>
+                                                <i class="bi bi-chevron-left deposit-choice__arrow" aria-hidden="true"></i>
+                                            </button>
+                                        @endforeach
+                                    @endif
+                                    @if($canDeposit && $purchaseWalletEnabled)
+                                        <button type="button" class="deposit-choice" data-deposit-pick="deposit-online-{{ $walletType }}">
+                                            <span class="deposit-choice__icon"><i class="bi bi-credit-card-2-front-fill" aria-hidden="true"></i></span>
+                                            <span class="deposit-choice__text"><strong>{{ translate('wallet_online_deposit') }}</strong><small>بطاقة أو بوابة دفع إلكتروني</small></span>
+                                            <i class="bi bi-chevron-left deposit-choice__arrow" aria-hidden="true"></i>
+                                        </button>
+                                    @endif
+                                    @if(!$purchaseWalletEnabled || ((!$canDepositOffline || $offlinePaymentMethods->isEmpty()) && !$canDeposit))
+                                        <p class="small text-muted">{{ translate('balance_deposits_unavailable') }}</p>
+                                    @endif
+                                </div>
+                                @if($canDepositOffline && $purchaseWalletEnabled)
+                                    @foreach($offlinePaymentMethods as $method)
+                                        <div class="deposit-dialog__panel" id="deposit-method-{{ $walletType }}-{{ $method->id }}" hidden>
+                                            @include('customer-subscription.transfer-form',['transferMode'=>'deposit','transferAmount'=>0,'transferCurrency'=>session('currency_code','EGP'),'transferAction'=>route('customer-balances.offline')])
+                                        </div>
+                                    @endforeach
+                                @endif
+                                @if($canDeposit && $purchaseWalletEnabled)
+                                    <div class="deposit-dialog__panel" id="deposit-online-{{ $walletType }}" hidden>
+                                        <form method="post" action="{{ route('customer.add-fund-request') }}">
+                                            @csrf
+                                            <input type="hidden" name="wallet_type" value="{{ $walletType }}">
+                                            <input type="hidden" name="payment_platform" value="web">
+                                            <label for="{{ $walletType }}-amount">{{ translate('amount') }} ({{ session('currency_symbol') }})</label>
+                                            <input id="{{ $walletType }}-amount" type="number" name="amount" min="0.01" step="0.01" required class="form-control mb-3">
+                                            <label for="{{ $walletType }}-gateway">{{ translate('payment_method') }}</label>
+                                            <select id="{{ $walletType }}-gateway" name="payment_method" required class="form-control mb-3">
+                                                <option value="">{{ translate('balance_choose_payment_method') }}</option>
+                                                @foreach($paymentGatewayList as $gateway)
+                                                    <option value="{{ $gateway->key_name }}">{{ data_get(json_decode($gateway->additional_data ?? '{}', true), 'gateway_title') ?: ucwords(str_replace('_', ' ', $gateway->key_name)) }}</option>
+                                                @endforeach
+                                            </select>
+                                            <p class="small text-muted">{{ translate('balance_credited_after_payment_confirmation') }}</p>
+                                            <button class="btn btn--primary w-100" type="submit">{{ translate('continue_to_payment') }}</button>
+                                        </form>
+                                    </div>
+                                @endif
+                            </dialog>
                         </div></div>
                     </div>
                 @endforeach
@@ -100,4 +125,51 @@
         </section>
     </div>
 </div>
+<style>
+.wallet-deposit-open{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;border:1px solid #cfe0f5;border-radius:14px;background:#eef5fd;color:#1d4ed8;font-weight:700;font-size:16px;cursor:pointer;transition:background-color .16s,border-color .16s}
+.wallet-deposit-open:hover{background:#e2eefc;border-color:#9fc2ee}
+.deposit-dialog{width:min(520px,calc(100vw - 24px));max-height:calc(100vh - 24px);padding:0;border:1px solid #dce4f0;border-radius:20px;background:#fff;color:#172942;box-shadow:0 24px 64px rgba(23,41,66,.28);overflow:auto}
+.deposit-dialog::backdrop{background:rgba(15,23,42,.5);backdrop-filter:blur(2px)}
+.deposit-dialog[open]{animation:deposit-in .2s ease-out}
+@keyframes deposit-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.deposit-dialog__head{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid #e5ebf4;background:#fff}
+.deposit-dialog__head h2{flex:1;margin:0;font-size:18px;font-weight:800}
+.deposit-dialog__back,.deposit-dialog__close{display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:10px;background:#f4f7fc;color:#52627a;cursor:pointer}
+.deposit-dialog__choices,.deposit-dialog__panel{padding:18px}
+.deposit-dialog__hint{margin:0 0 12px;color:#52627a;font-size:14px}
+.deposit-choice{display:flex;align-items:center;gap:14px;width:100%;padding:14px;margin-bottom:10px;border:1px solid #dce4f0;border-radius:16px;background:#fff;color:inherit;text-align:start;cursor:pointer;transition:border-color .16s,box-shadow .2s}
+.deposit-choice:hover,.deposit-choice:focus-visible{border-color:#1a428a;box-shadow:0 8px 22px -14px rgba(23,41,66,.45)}
+.deposit-choice__icon{display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;border-radius:14px;background:linear-gradient(145deg,#eaf1fb,#dbe7f8);color:#1a428a;font-size:22px}
+.deposit-choice__text{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.deposit-choice__text strong{font-size:15px}
+.deposit-choice__text small{color:#52627a;font-size:12px}
+.deposit-choice__arrow{color:#94a3b8}
+@media(prefers-reduced-motion:reduce){.deposit-dialog[open]{animation:none}}
+</style>
+<script>
+(function () {
+    document.querySelectorAll('[data-deposit-open]').forEach(function (button) {
+        var dialog = document.getElementById(button.dataset.depositOpen);
+        if (!dialog || typeof dialog.showModal !== 'function') return;
+        var choices = dialog.querySelector('[data-deposit-choices]');
+        var back = dialog.querySelector('[data-deposit-back]');
+        function show(panelId) {
+            choices.hidden = !!panelId;
+            back.hidden = !panelId;
+            dialog.querySelectorAll('.deposit-dialog__panel').forEach(function (panel) { panel.hidden = panel.id !== panelId; });
+            var focus = panelId ? document.getElementById(panelId).querySelector('input:not([type=hidden]),select') : choices.querySelector('.deposit-choice');
+            if (focus) focus.focus();
+        }
+        button.addEventListener('click', function () { show(null); dialog.showModal(); });
+        dialog.querySelectorAll('[data-deposit-pick]').forEach(function (pick) { pick.addEventListener('click', function () { show(pick.dataset.depositPick); }); });
+        back.addEventListener('click', function () { show(null); });
+        dialog.querySelector('[data-deposit-close]').addEventListener('click', function () { dialog.close(); });
+        dialog.addEventListener('click', function (event) { if (event.target === dialog) dialog.close(); });
+        // Coming from "شحن رصيد المحفظة" (packages page) opens the deposit choices directly.
+        if (window.location.hash === '#purchase-balance' && !dialog.open) { show(null); dialog.showModal(); }
+        // Validation errors bring the customer back to the form they used.
+        if (dialog.querySelector('.is-invalid, .invalid-feedback:not(:empty)')) { var panel = dialog.querySelector('.is-invalid')?.closest('.deposit-dialog__panel'); dialog.showModal(); show(panel ? panel.id : null); }
+    });
+})();
+</script>
 @endsection

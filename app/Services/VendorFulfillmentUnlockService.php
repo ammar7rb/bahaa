@@ -28,8 +28,9 @@ class VendorFulfillmentUnlockService
     }
 
     /**
-     * Buying a package opens every restricted order of the seller at once: no
-     * slot choice and no extra charge. Closed orders stay as they were.
+     * A package alone does not open an order: a restricted order opens once every
+     * product in it sits in one of the seller's current advertising slots (the seller
+     * places them from the order or the slots page). Closed orders stay as they were.
      */
     public function notifyPackageConfirmed(SellerPackageSubscription $subscription): void
     {
@@ -48,16 +49,19 @@ class VendorFulfillmentUnlockService
                 $row = VendorFulfillmentRequest::lockForUpdate()->find($id);
                 if (! $order || ! $row || ! in_array($row->status, ['locked', 'pending_vendor'], true)) return;
                 if (in_array($order->order_status, ['canceled', 'returned', 'failed', 'delivered'], true)) return;
-                $snapshot = ['auto_unlock' => 'package_purchase', 'subscription_id' => $subscription->id];
+                $products = DB::table('vendor_fulfillment_request_items')->where('request_id', $id)->pluck('product_id');
+                $eligibility = app(VendorFulfillmentEligibilityService::class);
+                if ($products->isEmpty() || $products->contains(fn ($product) => !$eligibility->slotFor((int) $row->seller_id, (int) $product))) return;
+                $snapshot = ['auto_unlock' => 'products_in_slots', 'subscription_id' => $subscription->id];
                 $row->update(['status' => 'available', 'unlocked_at' => now(), 'unlock_snapshot' => $snapshot]);
                 DB::table('vendor_fulfillment_events')->insert(array_filter([
                     'request_id' => $id, 'event_type' => 'unlocked',
                     'metadata' => $metadata ? json_encode($snapshot) : null, 'created_at' => now(),
                 ], fn ($v, $k) => $k !== 'metadata' || $v !== null, ARRAY_FILTER_USE_BOTH));
-                app(VendorFulfillmentDecisionService::class)->record($order, $row, 'unlocked', 'تم فتح تفاصيل الطلب تلقائيًا بعد تفعيل الباقة.', 'system');
+                app(VendorFulfillmentDecisionService::class)->record($order, $row, 'unlocked', 'تم فتح تفاصيل الطلب لأن منتجاته داخل مساحات إعلانية.', 'system');
                 if ($hasKey) DB::table('notifications')->insertOrIgnore([
                     'customer_event_key' => 'fulfillment-package-unlocked-'.$id, 'sent_by' => 'admin', 'sent_to' => 'seller', 'seller_id' => $row->seller_id,
-                    'title' => 'تم فتح تفاصيل طلبك', 'description' => 'تم تفعيل باقتك، وأصبحت تفاصيل طلب #'.$row->order_id.' متاحة الآن.',
+                    'title' => 'تم فتح تفاصيل طلبك', 'description' => 'منتجات طلب #'.$row->order_id.' داخل مساحاتك الإعلانية، وتفاصيله متاحة الآن.',
                     'image' => '', 'status' => 1, 'notification_count' => 1, 'created_at' => now(), 'updated_at' => now(),
                 ]);
             });
