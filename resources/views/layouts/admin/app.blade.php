@@ -121,6 +121,7 @@
 <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/full-page-print.js') }}?v={{ filemtime(public_path('assets/back-end/js/full-page-print.js')) }}"></script>
 
 <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/sigma-confirm.js') }}?v={{ filemtime(public_path('assets/back-end/js/sigma-confirm.js')) }}"></script>
+<script src="{{ dynamicAsset(path: 'public/assets/back-end/js/admin-product-image-delete.js') }}?v={{ filemtime(public_path('assets/back-end/js/admin-product-image-delete.js')) }}"></script>
 @stack('script')
 <script src="{{ dynamicAsset(path: 'public/assets/sigma-motion/sigma-motion.js') }}?v={{ filemtime(public_path('assets/sigma-motion/sigma-motion.js')) }}" defer></script>
 <script src="{{ dynamicAsset(path: 'public/assets/front-end/js/egypt-phone-validation.js') }}?v=20261121" defer></script>

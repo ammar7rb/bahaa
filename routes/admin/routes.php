@@ -425,7 +425,8 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
             Route::get('update/{id}', 'getUpdateView')->name('update');
             Route::post('update/{id}', 'update');
             Route::post('update-product-images/{id}', 'updateProductImages')->name('update-product-images');
-            Route::get('delete-image', 'deleteImage')->name('delete-image');
+            // State change: POST + CSRF only. Links become POST requests via admin-product-image-delete.js.
+            Route::post('delete-image', 'deleteImage')->name('delete-image');
             Route::get('get-variations', 'getVariations')->name('get-variations');
             Route::post('update-quantity', 'updateQuantity')->name('update-quantity');
             Route::get('bulk-import', 'getBulkImportView')->name('bulk-import');

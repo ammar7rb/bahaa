@@ -110,30 +110,6 @@
 @endsection
 
 @push('script')
-    <script>
-        // Removing a saved image happens in place: no page reload, so unsaved edits are not lost.
-        document.addEventListener('click', function (event) {
-            var link = event.target.closest('a.remove_btn[href*="/products/delete-image"]');
-            if (!link || link.dataset.busy) return;
-            event.preventDefault();
-            event.stopImmediatePropagation();
-            link.dataset.busy = '1';
-            var say = function (ok, text) {
-                if (window.toastMagic && toastMagic[ok ? 'success' : 'error']) toastMagic[ok ? 'success' : 'error'](text);
-                else if (window.toastr) toastr[ok ? 'success' : 'error'](text);
-            };
-            fetch(link.href, {headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}, credentials: 'same-origin'})
-                .then(function (response) { return response.json().then(function (body) { return {ok: response.ok && body.success, body: body}; }); })
-                .then(function (result) {
-                    if (result.ok) {
-                        var tile = link.closest('.upload-file');
-                        if (tile) tile.remove();
-                    } else { delete link.dataset.busy; }
-                    say(result.ok, result.body.message || '');
-                })
-                .catch(function () { delete link.dataset.busy; say(false, 'تعذّر حذف الصورة. حاول مرة أخرى.'); });
-        }, true);
-    </script>
     <script src="{{ dynamicAsset(path: 'public/assets/back-end/libs/quill-editor/quill-editor.js') }}"></script>
     <script src="{{ dynamicAsset(path: 'public/assets/back-end/libs/quill-editor/quill-editor-init.js') }}?v={{ filemtime(public_path('assets/back-end/libs/quill-editor/quill-editor-init.js')) }}"></script>
 

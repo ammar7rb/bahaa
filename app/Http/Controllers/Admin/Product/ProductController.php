@@ -706,10 +706,19 @@ class ProductController extends BaseController
 
     public function deleteImage(Request $request, ProductService $service): RedirectResponse|JsonResponse
     {
+        $request->validate(['id' => 'required|integer|min:1', 'name' => 'required|string|max:255']);
         $product = $this->productRepo->getFirstWhere(params: ['id' => $request['id']]);
+        abort_unless($product, 404);
         $workspace = app(\App\Services\VendorProductWorkspaceService::class);
         $vendorEditorial = config('vendor_product_workspace.enabled') && $product->added_by === 'seller';
         if (config('vendor_product_workspace.enabled')) $workspace->projectForEditorial($product);
+
+        // Only an image that really belongs to this product may be removed (and its file deleted).
+        if (!$service->hasProductImage($product, (string) $request['name'])) {
+            $message = translate('image_not_found');
+            if ($request->expectsJson()) return response()->json(['success' => false, 'message' => $message], 404);
+            abort(404);
+        }
 
         if (count(json_decode($product['images']) ?: []) < 2) {
             $message = translate('you_can_not_delete_all_images');
