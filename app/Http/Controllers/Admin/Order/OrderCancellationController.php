@@ -54,7 +54,12 @@ class OrderCancellationController extends Controller
                 return $event && (json_decode((string) $event->metadata, true)['actor'] ?? null) === 'seller';
             })->keyBy('order_detail_id');
         }
-        return view('admin-views.order.center.cancellations', compact('items', 'settlements', 'cancellationEvents', 'vendorCancellations'));
+        $stats = [
+            'canceled' => OrderWorkItem::query()->where('status', 'canceled')->count(),
+            'refunded' => DB::table('order_cancellation_settlements')->where('canceled_by', 'customer')->count(),
+            'seller_debt' => (float) DB::table('order_cancellation_settlements')->where('canceled_by', 'seller')->sum('seller_debt_amount'),
+        ];
+        return view('admin-views.order.center.cancellations', compact('items', 'settlements', 'cancellationEvents', 'vendorCancellations', 'stats'));
     }
 
     public function refundCustomer(Request $request, Order $order, OrderCancellationSettlementService $service): RedirectResponse
