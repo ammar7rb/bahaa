@@ -704,26 +704,39 @@ class ProductController extends BaseController
         ], 200);
     }
 
-    public function deleteImage(Request $request, ProductService $service): RedirectResponse
+    public function deleteImage(Request $request, ProductService $service): RedirectResponse|JsonResponse
     {
-        $this->deleteFile(filePath: '/product/' . $request['image']);
         $product = $this->productRepo->getFirstWhere(params: ['id' => $request['id']]);
+        $workspace = app(\App\Services\VendorProductWorkspaceService::class);
+        $vendorEditorial = config('vendor_product_workspace.enabled') && $product->added_by === 'seller';
+        if (config('vendor_product_workspace.enabled')) $workspace->projectForEditorial($product);
 
-        if (config('vendor_product_workspace.enabled')) app(\App\Services\VendorProductWorkspaceService::class)->projectForEditorial($product);
-        if (count(json_decode($product['images'])) < 2) {
-            ToastMagic::warning(translate('you_can_not_delete_all_images'));
+        if (count(json_decode($product['images']) ?: []) < 2) {
+            $message = translate('you_can_not_delete_all_images');
+            if ($request->expectsJson()) return response()->json(['success' => false, 'message' => $message], 422);
+            ToastMagic::warning($message);
             return back();
         }
 
         $imageProcessing = $service->deleteImage(request: $request, product: $product);
-
         $updateData = [
             'images' => json_encode($imageProcessing['images']),
             'color_image' => json_encode($imageProcessing['color_images']),
         ];
-        $this->productRepo->update(id: $request['id'], data: $updateData);
 
-        ToastMagic::success(translate('product_image_removed_successfully'));
+        if ($vendorEditorial) {
+            // A vendor product is edited as an editorial draft: the live listing and its files stay untouched
+            // until the admin publishes, and nothing here needs the page to reload.
+            $state = $workspace->state($product);
+            $workspace->saveEditorialDraft($product, $updateData, (int) $state->revision, false);
+        } else {
+            $this->deleteFile(filePath: '/product/' . $request['name']);
+            $this->productRepo->update(id: $request['id'], data: $updateData);
+        }
+
+        $message = translate('product_image_removed_successfully');
+        if ($request->expectsJson()) return response()->json(['success' => true, 'message' => $message]);
+        ToastMagic::success($message);
         return back();
     }
 
