@@ -8,19 +8,8 @@
                     <div class="pd-img-wrap position-relative h-100">
                         <div class="w-100 d-flex justify-content-center">
                             <div class="swiper-container quickviewSlider2 active-border border rounded aspect-1 border--gray">
-                                <div class="product__actions d-flex align-items-start gap-12">
-                                    @if($product->product_type === 'physical')
-                                        <a href="javascript:void(0)" style="--size: 35px;"
-                                           class="border text-warning d-inline-flex align-items-center justify-content-center" data-bs-toggle="tooltip" data-bs-title="{{ translate('Physical_Product') }}" data-bs-placement="left">
-                                            <img width="20" height="20" src="{{ theme_asset('assets/img/icons/product-type.svg') }}" class="svg" alt="">
-                                        </a>
-                                    @else
-                                        <a href="javascript:void(0)" style="--size: 35px;"
-                                           class="border text-warning d-inline-flex align-items-center justify-content-center" data-bs-toggle="tooltip" data-bs-title="{{ translate('Digital_Product') }}" data-bs-placement="left">
-                                            <img width="20" height="20" src="{{ theme_asset('assets/img/icons/digital-product.svg') }}" class="svg" alt="">
-                                        </a>
-                                    @endif
-                                    <div class="d-flex flex-column gap-12">
+                                <div class="product__actions pa-bar">
+                                    <div class="pa-bar__list">
                                         <a class="btn-wishlist add-to-wishlist cursor-pointer wishlist-{{$product['id']}} {{($wishlist_status == 1?'wishlist_icon_active':'')}}"
                                             style="--size: 35px;"
                                             title="{{ translate('add_to_wishlist') }}"
@@ -38,7 +27,7 @@
                                             <i class="bi bi-repeat"></i>
                                         </a>
 
-                                        <div class="product-share-icons">
+                                        <div class="product-share-icons pa-share">
                                             <a href="javascript:" style="--size: 35px;" title="{{translate('Share')}}">
                                                 <i class="bi bi-share-fill"></i>
                                             </a>

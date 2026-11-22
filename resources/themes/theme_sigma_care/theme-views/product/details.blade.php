@@ -16,27 +16,18 @@
                                         <div class="pd-img-wrap position-relative h-100">
                                             <div class="w-100 d-flex justify-content-center">
                                                 <div class="swiper-container quickviewSlider2 active-border border rounded aspect--1 inline-size-100 border--gray">
-                                                    <div class="product__actions d-flex align-items-start gap-12">
-                                                        @if($product->product_type == "physical")
-                                                            <a href="javascript:" style="--size: 35px;" class="border text-warning bg-white" data-bs-toggle="tooltip" title="{{ translate('Physical_Product') }}" data-placement="left">
-                                                                <img width="20" height="20" src="{{ theme_asset('assets/img/icons/product-type.svg') }}" class="svg" alt="">
-                                                            </a>
-                                                        @else
-                                                            <a href="javascript:" style="--size: 35px;" class="border text-warning bg-white" data-bs-toggle="tooltip" title="{{ translate('Digital_Product') }}" data-placement="left">
-                                                                <img width="20" height="20" src="{{ theme_asset('assets/img/icons/digital-product.svg') }}" class="svg" alt="">
-                                                            </a>
-                                                        @endif
-                                                        <div class="d-flex flex-column gap-12">
+                                                    <div class="product__actions pa-bar">
+                                                        <div class="pa-bar__list">
                                                             <a class="btn-wishlist add-to-wishlist cursor-pointer wishlist-{{$product['id']}} {{($wishlistStatus == 1?'wishlist_icon_active':'')}}"
                                                                style="--size: 35px;"
                                                                data-action="{{route('store-wishlist')}}"
                                                                data-product-id="{{$product['id']}}"
                                                                id="wishlist-{{$product['id']}}"
-                                                               title="{{translate('add_to_wishlist')}}">
+                                                               title="{{translate('add_to_wishlist')}}" aria-label="{{translate('add_to_wishlist')}}">
                                                                 <i class="bi bi-heart fs-14 mt-2px"></i>
                                                             </a>
                                                             
-                                                            <div class="product-share-icons">
+                                                            <div class="product-share-icons pa-share">
                                                                 <a href="javascript:" style="--size: 35px;" title="Share">
                                                                     <i class="bi bi-share-fill"></i>
                                                                 </a>
