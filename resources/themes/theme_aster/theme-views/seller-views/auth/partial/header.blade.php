@@ -11,7 +11,6 @@
                 <ul class="sr-perks">
                     <li><i class="bi bi-lightning-charge" aria-hidden="true"></i> سجّل في أقل من دقيقة</li>
                     <li><i class="bi bi-box-seam" aria-hidden="true"></i> أضف منتجاتك وابدأ تستقبل طلبات</li>
-                    <li><i class="bi bi-headset" aria-hidden="true"></i> فريق الدعم يساعدك في التفعيل</li>
                 </ul>
                 <div class="my-4 text-center">
                     <img width="308"

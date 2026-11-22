@@ -33,6 +33,8 @@ class CustomerRegistrationRequest extends FormRequest
             'email' => 'nullable|email|max:255|unique:users',
             'phone' => ['required', 'regex:/^01[0125][0-9]{8}$/', new \App\Rules\UniqueCustomerPhone],
             'password' => 'required|string|min:6|max:255',
+            // The sign-up form of the active storefront theme carries the terms checkbox.
+            'terms_accepted' => in_array(theme_root_path(), ['theme_aster', 'theme_sigma_care'], true) ? 'accepted' : 'nullable',
             'policy_version_ids' => 'nullable|array',
             'policy_version_ids.*' => 'integer',
         ];

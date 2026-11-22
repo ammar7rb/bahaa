@@ -52,6 +52,7 @@ class VendorAddRequest extends FormRequest
             'logo' => 'nullable|file|mimes:jpg,jpeg,png,webp,gif,bmp,tif,tiff|extensions:jpg,jpeg,png,webp,gif,bmp,tif,tiff|max:5120|dimensions:max_width=4096,max_height=4096',
             'banner' => 'nullable|file|mimes:jpg,jpeg,png,webp,gif,bmp,tif,tiff|extensions:jpg,jpeg,png,webp,gif,bmp,tif,tiff|max:5120|dimensions:max_width=4096,max_height=4096',
             'bottom_banner' => 'nullable|file|mimes:jpg,jpeg,png,webp,gif,bmp,tif,tiff|extensions:jpg,jpeg,png,webp,gif,bmp,tif,tiff|max:5120|dimensions:max_width=4096,max_height=4096',
+            'terms_accepted' => 'accepted',
             'tax_identification_number' => 'nullable|string',
             'tin_expire_date' => 'nullable|date|after_or_equal:today',
             'tin_certificate' => 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg|extensions:pdf,doc,docx,jpg,jpeg|max:5120',
@@ -61,6 +62,7 @@ class VendorAddRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'terms_accepted.accepted' => 'لازم توافق على الشروط والأحكام عشان تكمّل.',
             'f_name.required' => translate('The_first_name_field_is_required'),
             'l_name.required' => translate('The_last_name_field_is_required'),
             'phone.required' => translate('The_phone_field_is_required'),

@@ -20,12 +20,12 @@
         </div>
         <small class="cr-hint">استخدم 6 أحرف أو أرقام على الأقل.</small>
     </div>
+    <label class="cr-terms" for="registration-terms">
+        <input type="checkbox" id="registration-terms" name="terms_accepted" value="1" required>
+        <span>أوافق على <a href="{{ url('/business-page/terms-and-conditions') }}" target="_blank" rel="noopener">الشروط والأحكام</a> وسياسة الخصوصية</span>
+    </label>
     <button class="btn btn-primary btn--primary cr-submit" id="customer-sign-up-btn" type="submit">{{ translate('sign_up') }}</button>
-    <ul class="cr-perks" aria-label="مميزات الحساب">
-        <li><i class="bi bi-box-seam" aria-hidden="true"></i> تابع طلباتك خطوة بخطوة</li>
-        <li><i class="bi bi-wallet2" aria-hidden="true"></i> محفظة وباقات تقسيط</li>
-        <li><i class="bi bi-headset" aria-hidden="true"></i> دعم مباشر من فريقنا</li>
-    </ul>
+    <p class="cr-perks"><i class="bi bi-gift" aria-hidden="true"></i> سجّل الآن واستمتع بالخصومات والعروض</p>
 </div>
 <script>
     (function () {

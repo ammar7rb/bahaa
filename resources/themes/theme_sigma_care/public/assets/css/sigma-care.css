@@ -782,3 +782,13 @@ html[dir=rtl] .care-category-track{--care-marquee-dir:1}
 .sigma-care .seller-registration-page .btn-primary,.sigma-care .seller-registration-page .btn-secondary{min-height:50px;min-width:140px;border-radius:14px;font-weight:800}
 .sigma-care .seller-registration-page .proceed-to-next-btn,.sigma-care .seller-registration-page #vendor-apply-submit{box-shadow:0 14px 26px -16px rgba(26,66,138,.85)}
 @media(max-width:575px){.sigma-care .sr-steps{flex-direction:column}.sigma-care .seller-registration-page .btn-primary,.sigma-care .seller-registration-page .btn-secondary{width:100%}}
+
+/* Registration: phone field, terms checkbox, one-line perk */
+.sigma-care .seller-registration-page .input-group{direction:ltr;flex-wrap:nowrap;align-items:stretch}
+.sigma-care .seller-registration-page .input-group>.input-group-text{flex:0 0 auto;min-width:72px;justify-content:center;border:1px solid #c5d3e6!important;border-inline-end:0!important;border-radius:14px 0 0 14px!important;background:#eef3fb;color:#1a428a;font-weight:800}
+.sigma-care .seller-registration-page .input-group>.form-control{flex:1 1 auto;width:1%;min-width:0;border-radius:0 14px 14px 0!important;text-align:left}
+.sigma-care .seller-registration-page .input-group>input[type=hidden]{display:none}
+.sigma-care .cr-terms{display:flex;align-items:flex-start;gap:10px;margin:2px 0 0;padding:12px 14px;border:1px solid #dce6f4;border-radius:14px;background:#f8fbff;color:#334155;font-size:14px;line-height:1.7;cursor:pointer}
+.sigma-care .cr-terms input{flex:0 0 20px;width:20px;height:20px;margin-top:3px;accent-color:#1a428a}
+.sigma-care .cr-terms a{color:#1a428a;font-weight:800;text-decoration:underline}
+.sigma-care p.cr-perks{display:block;text-align:center;margin:6px 0 0;padding:14px 0 0;border-top:1px solid #e3eaf4;color:#1a428a;font-weight:700;font-size:14px}

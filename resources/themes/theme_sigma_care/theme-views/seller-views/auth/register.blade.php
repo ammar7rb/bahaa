@@ -91,6 +91,13 @@
                                                     <small class="text-danger confirm-password-error"></small>
                                                 </div>
                                             </div>
+                                            <div class="col-12">
+                                                <label class="cr-terms mb-4" for="vendor-terms">
+                                                    <input type="checkbox" id="vendor-terms" name="terms_accepted" value="1" required>
+                                                    <span>أوافق على <a href="{{ url('/business-page/terms-and-conditions') }}" target="_blank" rel="noopener">الشروط والأحكام</a> وسياسة الخصوصية</span>
+                                                </label>
+                                                <small class="text-danger d-none" id="vendor-terms-error">لازم توافق على الشروط والأحكام عشان تكمّل.</small>
+                                            </div>
                                             @if($requiredSellerPolicies->isNotEmpty())
                                                 <div class="col-12">
                                                     <div class="mb-4 border rounded p-3">
@@ -175,6 +182,21 @@
 @endsection
 @push('script')
     <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/vendor-dark-mode.js') }}"></script>
+    <script>
+        (function () {
+            var next = document.querySelector('.proceed-to-next-btn'), box = document.getElementById('vendor-terms'), error = document.getElementById('vendor-terms-error');
+            if (!next || !box) return;
+            // Runs before the step-change handler: the next step is blocked until the terms are accepted.
+            next.addEventListener('click', function (event) {
+                if (box.checked) { error && error.classList.add('d-none'); return; }
+                event.stopImmediatePropagation();
+                event.preventDefault();
+                error && error.classList.remove('d-none');
+                box.focus();
+            }, true);
+            box.addEventListener('change', function () { if (box.checked && error) error.classList.add('d-none'); });
+        })();
+    </script>
     <script>
         $('#vendor-apply-submit').on('click', function(e) {
             e.preventDefault();
