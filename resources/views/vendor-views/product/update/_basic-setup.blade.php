@@ -9,7 +9,8 @@
         <div class="col-12">
             @include("vendor-views.product.update._title-description")
         </div>
-        <div class="col-12">
+        {{-- The thumbnail is chosen by the admin; the vendor's current one stays unless the admin changes it. --}}
+        <div hidden>
             @include("vendor-views.product.update._product-thumbnail")
         </div>
         <div class="col-12">
