@@ -166,7 +166,8 @@ class CustomerCommunicationFeedTest extends TestCase
         $user = new \App\User(); $user->id = 12; $user->f_name = 'أحمد'; $user->l_name = 'محمد';
         $user->setRelation('storage', collect()); auth('customer')->setUser($user);
         $header = view('customer-account.profile-header')->render();
-        $this->assertStringContainsString('C000012', $header);
+        // Identity (name, C-reference, status) lives in the profile aside now; the bar holds messages and notifications.
+        $this->assertStringNotContainsString('customer-profile-identity', $header);
         $this->assertStringContainsString('data-communication-type="messages"', $header);
         $this->assertStringContainsString('data-communication-type="notifications"', $header);
         $this->assertStringContainsString('عرض الكل', $header);

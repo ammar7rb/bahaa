@@ -49,9 +49,19 @@ class VendorInboxService
                 $image = $line?->productAllStatus ? getStorageImages(path: $line->productAllStatus->thumbnail_full_url, type: 'product') : null;
             }
             $pricing = \App\Models\OrderVendorPricing::where('order_id', $order->id)->first();
-            $amount = $eligibility
-                ? (($eligibility['details_locked'] ?? false) ? $eligibility['restricted_amount'] : ($eligibility['accessible_amount'] + ($eligibility['partially_locked'] ? $eligibility['restricted_amount'] : 0)))
-                : ($pricing ? (float) $pricing->procurement_amount + (float) ($order->seller_shipping_allocation ?? 0) : null);
+            // Same figure as the vendor order card: goods due + shipping due.
+            $shipping = (float) ($order->seller_shipping_allocation ?? 0);
+            if ($eligibility && ($eligibility['details_locked'] ?? false)) {
+                $amount = (float) $eligibility['restricted_amount'];
+            } elseif ($pricing) {
+                $amount = (float) $pricing->procurement_amount + $shipping;
+            } else {
+                $amount = $eligibility ? (float) $eligibility['accessible_amount'] + (($eligibility['partially_locked'] ?? false) ? (float) $eligibility['restricted_amount'] : 0) : 0.0;
+            }
+            if ($amount <= 0) {
+                $amount = (float) \App\Models\OrderDetail::where('order_id', $order->id)->selectRaw('COALESCE(SUM(price * qty - discount), 0) as total')->value('total') + $shipping;
+            }
+            $amount = $amount > 0 ? $amount : null;
             return ['image' => $image, 'amount' => $amount, 'items_count' => (int) \App\Models\OrderDetail::where('order_id', $order->id)->sum('qty')];
         } catch (\Throwable $exception) {
             report($exception);

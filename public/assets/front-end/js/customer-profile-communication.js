@@ -62,6 +62,41 @@
         element.append(body);
         return element;
     };
+    // Unread badge per button and a toast when something new arrives while browsing.
+    const toast = header.querySelector('[data-communication-toast]');
+    let toastTimer = null;
+    const store = {
+        get: key => { try { return sessionStorage.getItem(key); } catch (_) { return null; } },
+        set: (key, value) => { try { sessionStorage.setItem(key, value); } catch (_) {} },
+    };
+    const showToast = (type, item, link) => {
+        if (!toast) return;
+        toast.querySelector('[data-toast-title]').textContent = type === 'messages' ? (ar ? 'رسالة جديدة من الإدارة' : 'New message') : (ar ? 'إشعار جديد' : 'New notification');
+        toast.querySelector('[data-toast-body]').textContent = item ? (item.title || item.description || '') : '';
+        const open = toast.querySelector('[data-toast-link]');
+        const target = item && item.url ? new URL(item.url, location.origin) : (link ? new URL(link, location.origin) : null);
+        if (target && target.origin === location.origin) open.href = target.href;
+        toast.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { toast.hidden = true; }, 9000);
+    };
+    toast?.querySelector('[data-toast-close]')?.addEventListener('click', () => { toast.hidden = true; });
+    const announce = (preview, feed) => {
+        const type = preview.dataset.communicationType;
+        const unread = Number(feed.unread || 0);
+        const badge = preview.querySelector('[data-communication-unread]');
+        if (badge) { badge.hidden = unread === 0; badge.textContent = unread > 99 ? '99+' : String(unread); }
+        const text = preview.querySelector('[data-communication-unread-text]');
+        if (text) text.textContent = unread ? (ar ? unread + ' غير مقروء' : unread + ' unread') : (ar ? 'لا يوجد جديد' : 'All caught up');
+        const newest = feed.items && feed.items[0] ? String(feed.items[0].id ?? '') + '|' + (feed.items[0].created_at || '') + '|' + (feed.items[0].title || '') : '';
+        const key = 'sigma-inbox-' + type;
+        const previous = store.get(key);
+        if (previous !== null && newest && previous !== newest && unread > 0) {
+            showToast(type, feed.items[0], preview.querySelector('.customer-view-all')?.getAttribute('href'));
+            badge?.classList.remove('is-new'); void badge?.offsetWidth; badge?.classList.add('is-new');
+        }
+        store.set(key, newest);
+    };
     const rendered = new WeakMap();
     const render = (container, items, full = false) => {
         const signature = JSON.stringify(items);
@@ -101,6 +136,7 @@
                 count.hidden = total === 0;
                 count.textContent = total > 99 ? '99+' : String(total);
                 render(preview.querySelector('[data-preview-items]'), data[preview.dataset.communicationType].items);
+                announce(preview, data[preview.dataset.communicationType]);
             });
             const list = document.querySelector('[data-communication-list]');
             if (list) {

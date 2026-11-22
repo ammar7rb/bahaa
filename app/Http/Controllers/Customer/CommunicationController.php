@@ -24,8 +24,11 @@ class CommunicationController extends Controller
         }
         return response()->json([
             'notifications' => ['total' => (clone $notifications)->count(),
+                // Support replies are counted on the messages button, not twice.
+                'unread' => $service->unreadNotifications($id)->where(fn ($q) => $q->whereNull('customer_event_key')->orWhere('customer_event_key', 'not like', 'support-reply-%'))->count(),
                 'items' => $notifications->limit(5)->get()->map(fn ($item) => $service->notificationItem($item, $id))->values()],
             'messages' => ['total' => (clone $messages)->count(),
+                'unread' => $service->unreadMessageCount($id),
                 'items' => $messages->limit(5)->get()->map(fn ($item) => $service->messageItem($item))->values()],
         ])->header('Cache-Control', 'private, no-store');
     }

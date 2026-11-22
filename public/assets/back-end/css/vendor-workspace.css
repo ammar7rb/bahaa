@@ -280,5 +280,5 @@ html[data-vendor-theme="dark"] .vendor-debts-table td.is-due{color:#ffadad}
 .vendor-inbox-popover .vendor-preview-copy strong{font-size:15px}
 .vendor-inbox-popover .vendor-preview-thumb{flex:0 0 56px;width:56px;height:56px;object-fit:contain;border-radius:12px;border:1px solid #e1e8f2;background:#fff}
 .vendor-inbox-popover .vendor-preview-meta{color:#52627a;font-size:13px}
-.vendor-inbox-popover .vendor-preview-amount{display:inline-block;align-self:flex-start;margin-top:2px;padding:3px 10px;border-radius:50px;background:#e4f6ec;color:#16653c;font-size:13px;font-weight:800}
+.vendor-inbox-popover .vendor-preview-amount{display:inline-flex;flex-direction:column;align-self:stretch;gap:2px;margin:6px 0 2px;padding:10px 14px;border-radius:14px;background:linear-gradient(135deg,#1a428a,#2563c9);color:#fff;font-weight:800;box-shadow:0 10px 22px -14px rgba(26,66,138,.8)}.vendor-inbox-popover .vendor-preview-amount small{font-size:12px;font-weight:700;color:#d6e4fb}.vendor-inbox-popover .vendor-preview-amount bdi{font-size:20px;line-height:1.3;color:#fff}
 .vendor-identity-strip .vendor-inbox-popover{width:min(440px,calc(100vw - 32px))}

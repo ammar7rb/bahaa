@@ -27,7 +27,7 @@ class VendorExtraAdController extends Controller
         $data = $request->validate([
             'subscription_id' => 'required|integer|min:1', 'quantity' => 'required|integer|min:1|max:10000',
             'expected_unit_price' => 'required|numeric|min:0.01|max:999999999.99',
-            'request_key' => 'required|uuid', 'payment_method' => 'required|in:operating_balance,offline_payment',
+            'request_key' => 'required|uuid', 'payment_method' => 'required|in:operating_balance',
             'method_id' => 'required_if:payment_method,offline_payment|nullable|integer',
             'payment_proof' => 'required_if:payment_method,offline_payment|nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
             'method_information' => 'nullable|array|max:30', 'method_informations' => 'nullable|string|max:10000',
