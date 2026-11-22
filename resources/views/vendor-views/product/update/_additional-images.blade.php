@@ -18,7 +18,7 @@
                 <div class="multi_image_picker d-flex gap-4 p-3"
                     data-ratio="1/1"
                     data-field-name="images[]"
-                    data-max-count="{{ max(0, 5 - count($product->images_full_url ?? [])) }}"
+                    data-max-count="5"
                     data-batch-selection="true"
                     data-max-filesize="{{ getFileUploadMaxSize() }}"
                      data-required-msg="{{ translate('additional_image_is_required') }}"
@@ -176,4 +176,4 @@
     </div>
 </div>
 
-<script src="{{ dynamicAsset(path: 'public/assets/back-end/js/product-bulk-image-select.js') }}?v=20261114.1"></script>
+<script src="{{ dynamicAsset(path: 'public/assets/back-end/js/product-bulk-image-select.js') }}?v={{ filemtime(public_path('assets/back-end/js/product-bulk-image-select.js')) }}"></script>

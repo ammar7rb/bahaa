@@ -47,4 +47,4 @@
     </div>
 </div>
 
-<script src="{{ dynamicAsset(path: 'public/assets/back-end/js/product-bulk-image-select.js') }}?v=20261114.1"></script>
+<script src="{{ dynamicAsset(path: 'public/assets/back-end/js/product-bulk-image-select.js') }}?v={{ filemtime(public_path('assets/back-end/js/product-bulk-image-select.js')) }}"></script>

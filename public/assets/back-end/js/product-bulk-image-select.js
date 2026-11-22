@@ -95,9 +95,11 @@
                 });
             } else if (picker && window.jQuery) {
                 var $picker = jQuery(picker);
-                var configured = Number($picker.data('max-count'));
-                var limit = Number.isFinite(configured) && configured >= 0 ? Math.min(configured, MAX_EXTRA) : MAX_EXTRA;
+                // Capacity is worked out when the images are chosen: saved images still on the page count,
+                // saved images removed in place (no reload) free their place again.
                 for (var i = 0; i < files.length; i++) {
+                    var saved = section.querySelectorAll('a[href*="delete-image"]').length;
+                    var limit = Math.max(0, MAX_EXTRA - saved);
                     var used = $picker.find('.spartan_image_input').filter(function () { return this.files && this.files.length; }).length;
                     if (used >= limit) { skipped += files.length - i; break; }
                     var target = null;
