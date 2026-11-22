@@ -69,13 +69,43 @@ html[data-vendor-theme="dark"] .sigma-balance.is-payments{background:rgba(89,201
 html[data-vendor-theme="dark"] .sigma-balance.is-payments :is(span,small){color:#cbd9ee}
 html[data-vendor-theme="dark"] .sigma-balance.is-payments .sigma-balance-add{background:#203a5b;color:#edf3ff}
 html[data-vendor-theme="dark"] .sigma-package-name.is-expired,html[data-vendor-theme="dark"] .sigma-package-warning{background:rgba(255,166,0,.12);color:#ffd28a}
-/* Wider messages / orders / notifications panels; order alerts show only number + total */
-.app-v2.vendor-shell .vendor-inbox-popover,.vendor-identity-strip .vendor-inbox-popover{width:min(560px,calc(100vw - 24px));max-height:min(80vh,680px)}
-.vendor-inbox-popover .vendor-preview-row{padding:18px 22px}
-.vendor-inbox-popover .vendor-preview-order{flex:1 1 auto;gap:10px}
-.vendor-inbox-popover .vendor-preview-order strong{font-size:17px;color:#172942}
-.vendor-inbox-popover .vendor-preview-order .vendor-preview-amount{flex-direction:row;align-items:center;justify-content:space-between;gap:12px;margin:0;padding:14px 18px}
-.vendor-inbox-popover .vendor-preview-order .vendor-preview-amount small{font-size:14px}
-.vendor-inbox-popover .vendor-preview-order .vendor-preview-amount bdi{font-size:22px}
-html[data-vendor-theme="dark"] .vendor-inbox-popover .vendor-preview-order strong{color:#edf3ff}
-@media(max-width:575px){.vendor-inbox-popover .vendor-preview-row{padding:14px 16px}.vendor-inbox-popover .vendor-preview-order .vendor-preview-amount bdi{font-size:19px}}
+/* Inbox panels: medium width; order alerts = order number + a prominent total */
+.app-v2.vendor-shell .vendor-inbox-popover,.vendor-identity-strip .vendor-inbox-popover{width:min(420px,calc(100vw - 24px));max-height:min(78vh,620px)}
+.vendor-inbox-popover .vendor-preview-row{padding:14px 18px;gap:12px}
+.vendor-inbox-popover .vendor-preview-order{flex:1 1 auto;min-width:0;gap:8px}
+.vendor-inbox-popover .vendor-preview-order strong{font-size:14px;font-weight:700;color:#52627a}
+.vendor-inbox-popover .vendor-preview-order strong bdi{color:#172942;font-weight:800}
+.vendor-inbox-popover .vendor-preview-order .vendor-preview-amount{display:flex;flex-direction:column;align-items:flex-start;gap:0;margin:0;padding:10px 14px;border-radius:12px;background:#f1f6fe;border:1px solid #d9e5f7;border-inline-start:4px solid #1a428a;box-shadow:none;color:#1a428a}
+.vendor-inbox-popover .vendor-preview-order .vendor-preview-amount small{font-size:12px;font-weight:700;color:#5a6f8e}
+.vendor-inbox-popover .vendor-preview-order .vendor-preview-amount bdi{font-size:24px;font-weight:800;line-height:1.35;color:#1a428a;letter-spacing:-.01em}
+.vendor-inbox-popover .vendor-preview-row.is-unread .vendor-preview-order .vendor-preview-amount{background:#e9f1fe;border-color:#c9daf5}
+html[data-vendor-theme="dark"] .vendor-inbox-popover .vendor-preview-order strong{color:#b7c6dc}
+html[data-vendor-theme="dark"] .vendor-inbox-popover .vendor-preview-order strong bdi{color:#edf3ff}
+html[data-vendor-theme="dark"] .vendor-inbox-popover .vendor-preview-order .vendor-preview-amount{background:rgba(141,178,232,.1);border-color:rgba(141,178,232,.25);border-inline-start-color:#8db2e8}
+html[data-vendor-theme="dark"] .vendor-inbox-popover .vendor-preview-order .vendor-preview-amount bdi{color:#cfe0fb}
+html[data-vendor-theme="dark"] .vendor-inbox-popover .vendor-preview-order .vendor-preview-amount small{color:#9fb3cf}
+@media(max-width:575px){.vendor-inbox-popover .vendor-preview-row{padding:12px 14px}.vendor-inbox-popover .vendor-preview-order .vendor-preview-amount bdi{font-size:21px}}
+/* Inbox panels: shared heading, rows for messages / notifications, unread state, footer */
+.vendor-inbox-popover .vendor-popover-heading{padding:14px 18px;font-size:16px;font-weight:800;color:#172942}
+.vendor-inbox-popover .vendor-popover-total{padding:3px 10px;border-radius:999px;background:#edf2fb;color:#1a428a;font-size:12px;font-weight:700}
+.vendor-inbox-popover .vendor-preview-row{position:relative;align-items:flex-start;transition:background-color .15s ease}
+.vendor-inbox-popover .vendor-preview-row.is-unread{background:#f6f9ff}
+.vendor-inbox-popover .vendor-preview-row.is-unread::before{content:"";position:absolute;inset-block:12px;inset-inline-start:0;width:3px;border-radius:0 3px 3px 0;background:#1a428a}
+.vendor-inbox-popover .vendor-preview-row:hover{background:#eef3fb}
+.vendor-inbox-popover .vendor-preview-row:focus-visible{outline:3px solid #8db2e8;outline-offset:-3px}
+.vendor-inbox-popover .vendor-preview-icon{width:42px;height:42px;flex:0 0 42px;border-radius:12px}
+.vendor-inbox-popover .vendor-preview-copy:not(.vendor-preview-order){gap:3px}
+.vendor-inbox-popover .vendor-preview-copy:not(.vendor-preview-order) strong{font-size:14px;font-weight:700;color:#172942;line-height:1.5}
+.vendor-inbox-popover .vendor-preview-row.is-unread .vendor-preview-copy:not(.vendor-preview-order) strong{font-weight:800}
+.vendor-inbox-popover .vendor-preview-copy:not(.vendor-preview-order)>span{font-size:13px;color:#52627a;line-height:1.7;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.vendor-inbox-popover .vendor-preview-copy time{margin-top:2px;font-size:11.5px;color:#7a8aa3}
+.vendor-inbox-popover .vendor-preview-row .vendor-count{align-self:center;flex-shrink:0;min-width:28px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:800;text-align:center}
+.vendor-inbox-popover .vendor-popover-footer{padding:12px;font-size:14px}
+.vendor-inbox-popover .vendor-popover-footer:hover{background:#f4f7fb}
+html[data-vendor-theme="dark"] .vendor-inbox-popover .vendor-popover-heading,html[data-vendor-theme="dark"] .vendor-inbox-popover .vendor-preview-copy:not(.vendor-preview-order) strong{color:#edf3ff}
+html[data-vendor-theme="dark"] .vendor-inbox-popover .vendor-popover-total{background:rgba(141,178,232,.15);color:#cfe0fb}
+html[data-vendor-theme="dark"] .vendor-inbox-popover .vendor-preview-row.is-unread{background:rgba(141,178,232,.08)}
+html[data-vendor-theme="dark"] .vendor-inbox-popover .vendor-preview-row.is-unread::before{background:#8db2e8}
+html[data-vendor-theme="dark"] .vendor-inbox-popover .vendor-preview-row:hover{background:rgba(141,178,232,.12)}
+html[data-vendor-theme="dark"] .vendor-inbox-popover .vendor-preview-copy:not(.vendor-preview-order)>span,html[data-vendor-theme="dark"] .vendor-inbox-popover .vendor-preview-copy time{color:#9fb3cf}
+@media(prefers-reduced-motion:reduce){.vendor-inbox-popover .vendor-preview-row{transition:none}}
