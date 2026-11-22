@@ -128,7 +128,8 @@ class RegisterController extends Controller
                 'templateName' => 'registration',
             ];
             try {
-                event(new VendorRegistrationEvent(email: $request['email'], data: $data));
+                // Email is optional at sign-up; only send the welcome mail when there is one.
+            if (filled($request['email'])) event(new VendorRegistrationEvent(email: (string) $request['email'], data: $data));
             } catch (\Throwable) {
                 // Registration and phone verification must not fail when email delivery is unavailable.
             }

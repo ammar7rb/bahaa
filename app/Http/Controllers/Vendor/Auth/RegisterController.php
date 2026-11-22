@@ -160,8 +160,9 @@ class RegisterController extends BaseController
             'templateName' => 'registration',
         ];
         try {
-            event(new VendorRegistrationEvent(email: $request['email'], data: $data));
-        } catch (Exception $e) {
+            // Email is optional at sign-up; only send the welcome mail when there is one.
+            if (filled($request['email'])) event(new VendorRegistrationEvent(email: (string) $request['email'], data: $data));
+        } catch (\Throwable $e) {
             return response()->json(
                 [
                     'status' => 1,
