@@ -22,7 +22,9 @@
                                 @include('theme-views.seller-views.auth.partial.header')
                                 <div class="col-lg-8">
                                     <div class="bg-white p-3 p-sm-4 rounded">
-                                        <h4 class="mb-4">{{ translate('Create_an_Account') }}</h4>
+                                        <ol class="sr-steps" aria-label="خطوات التسجيل"><li class="is-active" aria-current="step"><b>1</b><span>بيانات الدخول</span></li><li><b>2</b><span>بيانات المتجر</span></li></ol>
+                                        <h4 class="mb-1">{{ translate('Create_an_Account') }}</h4>
+                                        <p class="sr-lead">رقم الموبايل وكلمة المرور بس، وبعدها بيانات متجرك.</p>
                                         <div class="row">
                                             <div class="col-sm-6">
                                                 <div class="form-group mb-4">

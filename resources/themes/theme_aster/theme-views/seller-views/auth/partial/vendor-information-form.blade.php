@@ -4,7 +4,9 @@
              <div class="col-lg-8">
                  <div class="card">
                      <div class="card-body">
-                         <h3 class="mb-4 text-capitalize">{{ translate('create_an_account') }}</h3>
+                         <ol class="sr-steps" aria-label="خطوات التسجيل"><li class="is-done"><b><i class="bi bi-check-lg" aria-hidden="true"></i></b><span>بيانات الدخول</span></li><li class="is-active" aria-current="step"><b>2</b><span>بيانات المتجر</span></li></ol>
+                         <h3 class="mb-1 text-capitalize">{{ translate('create_an_account') }}</h3>
+                         <p class="sr-lead">آخر خطوة: عرّفنا بنفسك وبمتجرك.</p>
                          <div class="border p-3 p-xl-4 rounded">
                              <h4 class="mb-3 text-capitalize">{{ translate('vendor_information') }}</h4>
 

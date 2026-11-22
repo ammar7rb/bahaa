@@ -1,8 +1,8 @@
 @php($inlineRegistration = $inlineRegistration ?? false)
 @if($inlineRegistration)
-<div class="card mx-auto" style="max-width: 54rem">
+<div class="card mx-auto cr-card" style="max-width: 54rem">
 @else
-<div class="modal fade max-z-index-for-auth-modal" id="registerModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade max-z-index-for-auth-modal cr-modal" id="registerModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header border-0 pb-0">
@@ -14,8 +14,9 @@
                     <img width="200" alt="" class="dark-support ba-platform-logo"
                          src="{{ getStorageImages(path: $web_config['web_logo'], type: 'logo') }}">
                 </div>
-                <div class="mb-4">
-                    <h2 class="mb-2">{{ translate('sign_up') }}</h2>
+                <div class="mb-4 cr-head">
+                    <h2 class="mb-2">{{ getLanguageCode(country_code:getDefaultLanguage()) === 'ar' ? 'أنشئ حسابك في سيجما' : translate('sign_up') }}</h2>
+                    <p class="cr-lead">{{ getLanguageCode(country_code:getDefaultLanguage()) === 'ar' ? 'ثلاث بيانات فقط وتبدأ الطلب.' : 'Three details and you can start ordering.' }}</p>
                     <p class="text-muted">
                         {{ getLanguageCode(country_code:getDefaultLanguage()) === 'ar' ? 'لديك حساب بالفعل؟' : 'Already have an account?' }}
                         <span class="text-primary link-hover-base fw-bold" data-bs-toggle="modal" data-bs-target="#loginModal">
