@@ -10,17 +10,20 @@ class AdminCancellationsPageTest extends TestCase
     {
         $v2 = file_get_contents(resource_path('views/layouts/admin/partials/v2/_orders-center.blade.php'));
         $this->assertStringContainsString("route('admin.orders.cancellations')", $v2);
-        $this->assertStringContainsString("route('admin.orders.cancellations.seller-debts')", $v2);
+        $this->assertStringNotContainsString('cancellations.seller-debts', $v2);
         $legacy = file_get_contents(resource_path('views/layouts/admin/partials/_side-bar.blade.php'));
         $this->assertStringContainsString("route('admin.orders.cancellations')", $legacy);
     }
 
-    public function test_cancellations_page_has_tabs_and_summary(): void
+    public function test_vendor_fee_is_fixed_by_the_system_not_typed_by_admin(): void
     {
         $page = file_get_contents(resource_path('views/admin-views/order/center/cancellations.blade.php'));
-        $this->assertStringContainsString('oc-tabs', $page);
-        $this->assertStringContainsString("\$stats['seller_debt']", $page);
+        $this->assertStringContainsString('ألغاه التاجر بعد قبول الطلب', $page);
+        $this->assertStringContainsString('ألغاه التاجر قبل قبول الطلب', $page);
+        $this->assertStringNotContainsString('name="fee_amount" type="number" min="0" step="0.001" value="{{ $vendor', $page);
         $controller = file_get_contents(app_path('Http/Controllers/Admin/Order/OrderCancellationController.php'));
-        $this->assertStringContainsString("'stats'", $controller);
+        $this->assertStringContainsString("public function chargeSeller(OrderWorkItem \$item, OrderCancellationSettlementService \$service)", $controller);
+        $this->assertStringContainsString("'fee' => \$row->status === 'canceled' && \$row->accepted_at !== null", $controller);
+        $this->assertStringContainsString("redirect()->route('admin.vendors.accounts.index'", $controller);
     }
 }

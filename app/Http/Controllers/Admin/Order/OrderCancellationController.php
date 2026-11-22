@@ -14,15 +14,11 @@ use Illuminate\View\View;
 
 class OrderCancellationController extends Controller
 {
-    public function sellerDebts(Request $request): View
+    /** Vendor debts (cancellation fees included) live on the vendor accounts debts page. */
+    public function sellerDebts(Request $request): RedirectResponse
     {
         $data = $request->validate(['seller_id' => 'nullable|integer|min:1']);
-        $debts = DB::table('order_cancellation_settlements')
-            ->where('canceled_by', 'seller')->where('seller_debt_amount', '>', 0)
-            ->when($data['seller_id'] ?? null, fn ($query, $sellerId) => $query->where('seller_id', $sellerId))
-            ->orderByDesc('id')->paginate(25)->withQueryString();
-        $sellers = \App\Models\Seller::query()->with('shop')->whereIn('id', $debts->pluck('seller_id'))->get()->keyBy('id');
-        return view('admin-views.order.center.seller-debts', compact('debts', 'sellers'));
+        return redirect()->route('admin.vendors.accounts.index', array_filter(['page' => 'debts', 'seller_id' => $data['seller_id'] ?? null]));
     }
 
     public function index(Request $request): View
@@ -38,28 +34,8 @@ class OrderCancellationController extends Controller
         $cancellationEvents = \App\Models\OrderLogisticsEvent::query()
             ->whereIn('order_id', $items->getCollection()->pluck('order_id'))
             ->where('order_status', 'canceled')->orderByDesc('id')->get()->groupBy('order_id');
-        $vendorCancellations = collect();
-        if (\Illuminate\Support\Facades\Schema::hasTable('vendor_fulfillment_request_items')) {
-            $rows = DB::table('vendor_fulfillment_request_items as mapping')
-                ->join('vendor_fulfillment_requests as request', 'request.id', '=', 'mapping.request_id')
-                ->leftJoin('vendor_debt_charges as charge', 'charge.id', '=', 'request.penalty_charge_id')
-                ->whereIn('mapping.order_detail_id', $items->getCollection()->pluck('order_detail_id'))
-                ->where('request.status', 'canceled')
-                ->get(['mapping.order_detail_id', 'request.id as request_id', 'request.canceled_at',
-                    'charge.amount as fee_amount', 'charge.wallet_collected', 'charge.debt_assessed']);
-            $events = DB::table('vendor_fulfillment_events')->whereIn('request_id', $rows->pluck('request_id'))
-                ->where('event_type', 'canceled')->orderByDesc('id')->get()->keyBy('request_id');
-            $vendorCancellations = $rows->filter(function ($row) use ($events) {
-                $event = $events->get($row->request_id);
-                return $event && (json_decode((string) $event->metadata, true)['actor'] ?? null) === 'seller';
-            })->keyBy('order_detail_id');
-        }
-        $stats = [
-            'canceled' => OrderWorkItem::query()->where('status', 'canceled')->count(),
-            'refunded' => DB::table('order_cancellation_settlements')->where('canceled_by', 'customer')->count(),
-            'seller_debt' => (float) DB::table('order_cancellation_settlements')->where('canceled_by', 'seller')->sum('seller_debt_amount'),
-        ];
-        return view('admin-views.order.center.cancellations', compact('items', 'settlements', 'cancellationEvents', 'vendorCancellations', 'stats'));
+        $vendorCases = $this->vendorCases($items->getCollection()->pluck('order_detail_id')->all());
+        return view('admin-views.order.center.cancellations', compact('items', 'settlements', 'cancellationEvents', 'vendorCases'));
     }
 
     public function refundCustomer(Request $request, Order $order, OrderCancellationSettlementService $service): RedirectResponse
@@ -77,10 +53,43 @@ class OrderCancellationController extends Controller
         return back()->with('success', 'تم رد المبلغ وتسجيل الرسوم وتاريخ انتهاء الرصيد.');
     }
 
-    public function chargeSeller(Request $request, OrderWorkItem $item, OrderCancellationSettlementService $service): RedirectResponse
+    /** Confirms a vendor cancellation. The fee is never typed by the admin: it is the fixed
+     *  cancellation-penalty already assessed when the vendor canceled after accepting (0 before acceptance). */
+    public function chargeSeller(OrderWorkItem $item, OrderCancellationSettlementService $service): RedirectResponse
     {
-        $data = $request->validate(['fee_amount' => 'required|numeric|min:0|max:10000000', 'reason' => 'required|string|max:2000']);
-        $service->chargeSeller($item->id, (float) $data['fee_amount'], $data['reason'], (int) auth('admin')->id());
-        return back()->with('success', 'تم تسجيل رسوم إلغاء التاجر والجزء المتبقي كمديونية.');
+        $case = $this->vendorCases([$item->order_detail_id])->get($item->order_detail_id);
+        abort_unless($case && $case['status'] === 'canceled', 404);
+        $service->chargeSeller($item->id, (float) $case['fee'], $case['reason'] ?: 'إلغاء من التاجر', (int) auth('admin')->id());
+        return back()->with('success', $case['fee'] > 0 ? 'تم تأكيد الإلغاء وتسجيل رسوم الإلغاء الثابتة على التاجر.' : 'تم تأكيد الإلغاء بدون رسوم.');
+    }
+
+    /**
+     * Vendor-side cancellation per order line: canceled after acceptance (fixed fee from the
+     * cancellation-penalty settings, assessed automatically) or refused before acceptance (no fee).
+     */
+    private function vendorCases(array $orderDetailIds): \Illuminate\Support\Collection
+    {
+        if (!$orderDetailIds || !\Illuminate\Support\Facades\Schema::hasTable('vendor_fulfillment_request_items')) return collect();
+        $rows = DB::table('vendor_fulfillment_request_items as mapping')
+            ->join('vendor_fulfillment_requests as request', 'request.id', '=', 'mapping.request_id')
+            ->leftJoin('vendor_debt_charges as charge', 'charge.id', '=', 'request.penalty_charge_id')
+            ->whereIn('mapping.order_detail_id', $orderDetailIds)
+            ->whereIn('request.status', ['canceled', 'rejected'])
+            ->orderByDesc('request.id')
+            ->get(['mapping.order_detail_id', 'request.id as request_id', 'request.status', 'request.accepted_at',
+                'request.canceled_at', 'request.rejected_at', 'request.decision_reason', 'charge.amount as fee_amount']);
+        $events = DB::table('vendor_fulfillment_events')->whereIn('request_id', $rows->pluck('request_id'))
+            ->where('event_type', 'canceled')->orderByDesc('id')->get()->keyBy('request_id');
+        return $rows->unique('order_detail_id')->filter(function ($row) use ($events) {
+            if ($row->status === 'rejected') return true;
+            $event = $events->get($row->request_id);
+            return $event && (json_decode((string) $event->metadata, true)['actor'] ?? null) === 'seller';
+        })->mapWithKeys(fn ($row) => [$row->order_detail_id => [
+            'status' => $row->status,
+            'after_acceptance' => $row->status === 'canceled' && $row->accepted_at !== null,
+            'fee' => $row->status === 'canceled' && $row->accepted_at !== null ? round((float) ($row->fee_amount ?? 0), 2) : 0.0,
+            'reason' => $row->decision_reason,
+            'at' => $row->canceled_at ?? $row->rejected_at,
+        ]]);
     }
 }
