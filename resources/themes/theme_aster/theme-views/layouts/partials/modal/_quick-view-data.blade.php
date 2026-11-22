@@ -427,15 +427,13 @@
                                 @if($product->added_by == 'admin')
                                     @if(checkVendorAbility(type: 'inhouse', status: 'temporary_close') || checkVendorAbility(type: 'inhouse', status: 'vacation_status'))
                                         <div class="alert alert-danger mt-3" role="alert">
-                                            {{ translate('this_shop_is_temporary_closed_or_on_vacation.') }}
-                                            {{ translate('You_cannot_add_product_to_cart_from_this_shop_for_now') }}
+                                            هذا المنتج غير متاح للطلب حاليًا.
                                         </div>
                                     @endif
                                 @elseif($product->added_by == 'seller')
                                     @if(checkVendorAbility(type: 'vendor', status: 'temporary_close', vendor: $product->seller->shop) || checkVendorAbility(type: 'vendor', status: 'vacation_status', vendor: $product->seller->shop))
                                         <div class="alert alert-danger mt-3" role="alert">
-                                            {{ translate('this_shop_is_temporary_closed_or_on_vacation.') }}
-                                            {{ translate('You_cannot_add_product_to_cart_from_this_shop_for_now') }}
+                                            هذا المنتج غير متاح للطلب حاليًا.
                                         </div>
                                     @endif
                                 @endif

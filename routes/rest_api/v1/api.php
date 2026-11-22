@@ -47,7 +47,7 @@ use App\Http\Controllers\Customer\PaymentController;
 |
  */
 
-Route::group(['prefix' => 'v1', 'middleware' => ['api_lang']], function () {
+Route::group(['prefix' => 'v1', 'middleware' => ['api_lang', 'strip_vendor_customer_api']], function () {
     Route::controller(\App\Http\Controllers\Customer\PasswordRecoveryController::class)->prefix('customer/password-recovery')->group(function(){
         Route::post('request','request')->middleware('throttle:5,1,customer-recovery:');
         Route::get('conversation','conversation')->middleware('throttle:30,1,customer-recovery-chat:');
@@ -272,7 +272,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api_lang']], function () {
             Route::put('language-change', [CustomerController::class, 'language_change']);
         });
 
-        Route::group(['prefix' => 'seller'], function () {
+        Route::group(['prefix' => 'seller', 'middleware' => ['hide_public_seller_information']], function () {
             Route::controller(SellerController::class)->group(function () {
                 Route::get('{slug}/products', 'getVendorProducts');
                 Route::get('{slug}/seller-best-selling-products', 'get_seller_best_selling_products');
@@ -469,7 +469,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api_lang']], function () {
         });
     });
 
-    Route::group(['prefix' => 'seller'], function () {
+    Route::group(['prefix' => 'seller', 'middleware' => ['hide_public_seller_information']], function () {
         Route::controller(SellerController::class)->group(function () {
             Route::get('/', 'get_seller_info');
             Route::get('list/{type}', 'getSellerList');
@@ -487,7 +487,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api_lang']], function () {
     Route::controller(CouponController::class)->group(function () {
         Route::get('coupon/list', 'list')->middleware('auth:api');
         Route::get('coupon/applicable-list', 'applicable_list')->middleware('auth:api');
-        Route::get('coupons/{slug}/seller-wise-coupons', 'getSellerWiseCoupon');
+        Route::get('coupons/{slug}/seller-wise-coupons', 'getSellerWiseCoupon')->middleware('hide_public_seller_information');
     });
 
     //map api

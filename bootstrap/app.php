@@ -101,6 +101,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'guestCheck' => GuestMiddleware::class,
             'vendor_hidden_feature' => HideVendorLegacyFeaturesMiddleware::class,
             'hide_public_seller_information' => HidePublicSellerInformationMiddleware::class,
+            'strip_vendor_customer_api' => \App\Http\Middleware\StripVendorFromCustomerApiMiddleware::class,
             'admin_delivery_man_hidden' => HideAdminDeliveryManFeatureMiddleware::class,
             'apiGuestCheck' => APIGuestMiddleware::class,
             'logUserBrowsingNavigation' => \App\Http\Middleware\LogUserBrowsingNavigationMiddleware::class,

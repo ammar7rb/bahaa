@@ -21,11 +21,7 @@
 
     <meta name="keywords" content="@foreach(explode(' ',$productDetails['name']) as $keyword) {{$keyword.' , '}} @endforeach">
 
-    @if($productDetails->added_by == 'seller')
-        <meta name="author" content="{{ $productDetails->seller->shop?$productDetails->seller->shop->name:$productDetails->seller->f_name}}">
-    @elseif($productDetails->added_by == 'admin')
-        <meta name="author" content="{{$web_config['company_name']}}">
-    @endif
+    <meta name="author" content="{{ $web_config['company_name'] }}">
 
     <meta property="og:image" content="{{ $metaContentData?->image_full_url['path'] }}">
     <meta name="twitter:image" content="{{ $metaContentData?->image_full_url['path'] }}">
