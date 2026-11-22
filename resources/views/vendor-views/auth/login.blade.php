@@ -68,21 +68,21 @@
 
                     <form action="{{ route('vendor.auth.login') }}" method="post" id="vendor-login-form">
                         @csrf
-                        <div>
-                            <div class="mb-5">
-                                <h1 class="display-4">{{ translate('sign_in') }}</h1>
-                                <h1 class="h4 text-gray-900 mb-4">
-                                    {{ translate('welcome_back_to') }} {{ translate('Vendor_Login') }}
-                                </h1>
-                            </div>
-                        </div>
+                        @php($vlArabic = in_array(app()->getLocale(), ['ar', 'sa']))
+                        <header class="vl-head">
+                            <h1 class="vl-title">{{ $vlArabic ? 'تسجيل دخول التاجر' : translate('Vendor_Login') }}</h1>
+                            <p class="vl-sub">{{ $vlArabic ? 'أهلاً بك في سيجما. سجّل دخولك وتابع منتجاتك وطلباتك.' : translate('welcome_back_to').' '.translate('Vendor_Login') }}</p>
+                        </header>
 
                         <div class="js-form-message form-group">
                             <label class="input-label" for="signingVendorEmail">{{ translate('sigma_email_or_phone') }}</label>
 
-                            <input type="text" class="form-control form-control-lg" name="email"
-                                id="signingVendorEmail" data-strict-phone-identity tabindex="1" placeholder="{{ translate('sigma_email_or_phone') }}"
-                                aria-label="{{ translate('sigma_email_or_phone') }}" required>
+                            <div class="vl-input">
+                                <svg class="vl-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+                                <input type="text" class="form-control form-control-lg" name="email"
+                                    id="signingVendorEmail" data-strict-phone-identity tabindex="1" placeholder="{{ translate('sigma_email_or_phone') }}"
+                                    aria-label="{{ translate('sigma_email_or_phone') }}" required>
+                            </div>
                         </div>
                         <div class="js-form-message form-group">
                             <label class="input-label" for="signingVendorPassword" tabindex="0">
@@ -94,7 +94,7 @@
                                 </span>
                             </label>
 
-                            <div class="input-group input-group-merge">
+                            <div class="input-group input-group-merge vl-password">
                                 <input type="password" class="js-toggle-password form-control form-control-lg"
                                     name="password" id="signingVendorPassword"
                                     placeholder="{{ translate('8+_characters_required') }}"
@@ -132,6 +132,7 @@
                         <button type="submit" id="vendorLoginBtn" class="btn btn-lg btn-block btn--primary">
                             {{ translate('sign_in') }}
                         </button>
+                        <p class="vl-register">{{ $vlArabic ? 'لسه معندكش متجر؟' : 'No store yet?' }} <a href="{{ route('vendor.auth.registration.index') }}">{{ $vlArabic ? 'سجّل متجرك الآن' : translate('Register_New_Account') }}</a></p>
                     </form>
 
                     @if (env('APP_MODE') == 'demo')

@@ -79,3 +79,31 @@ html[data-ba-admin-theme=dark] .sigma-auth-theme .icon-sun{color:#facc55}
 .sigma-auth-version{position:absolute;inset-block-end:18px;inset-inline:0;margin:0;text-align:center;font-size:12px;letter-spacing:.02em;color:var(--ba-admin-text-muted,#6b7a90)}
 @media(max-width:991px){body:has(#admin-login-form) .auth-wrapper-right{padding-top:88px}.sigma-auth-tools{inset-block-start:14px;inset-inline-end:14px;flex-direction:row;flex-wrap:wrap;justify-content:flex-end}}
 @media(prefers-reduced-motion:reduce){#admin-login-btn,#admin-login-btn.is-loading::after,.sigma-auth-chip,.sigma-auth-language{transition:none;animation:none}}
+
+/* Vendor sign-in: same soft, rounded look as the storefront sign-up */
+body:has(#vendor-login-form) .auth-wrapper-right{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:72px clamp(20px,4vw,56px)}
+body:has(#vendor-login-form) .auth-wrapper-form{width:min(460px,100%);margin:0;padding:clamp(24px,3vw,40px);border:1px solid #dce6f4;border-radius:26px;background:#fff;box-shadow:0 30px 70px -40px rgba(23,53,86,.5)}
+.vl-head{margin-bottom:26px}
+.vl-title{margin:0 0 8px;font-size:clamp(26px,3vw,32px);font-weight:800;color:#172942;line-height:1.35}
+.vl-sub{margin:0;color:#52627a;font-size:15px;line-height:1.8}
+#vendor-login-form .form-group{margin-bottom:18px}
+#vendor-login-form .input-label{font-size:14px;font-weight:700;color:#172942;margin-bottom:8px}
+.vl-input{position:relative}
+.vl-icon{position:absolute;inset-inline-start:14px;top:50%;transform:translateY(-50%);color:#1a428a;pointer-events:none}
+#vendor-login-form .form-control-lg{min-height:54px;border:1px solid #c5d3e6;border-radius:14px;font-size:15px;transition:border-color .16s,box-shadow .16s}
+.vl-input .form-control-lg{padding-inline-start:44px}
+#vendor-login-form .form-control-lg:focus{border-color:#1a428a;box-shadow:0 0 0 4px rgba(26,66,138,.14)}
+#vendor-login-form .vl-password .form-control-lg{border-start-end-radius:0;border-end-end-radius:0}
+#vendor-login-form .vl-password .input-group-text{min-height:54px;border:1px solid #c5d3e6;border-inline-start:0;border-radius:0 14px 14px 0;background:#eef3fb;color:#1a428a}
+[dir=rtl] #vendor-login-form .vl-password .input-group-text{border-radius:14px 0 0 14px}
+#vendorLoginBtn{background:#1a428a;border-color:#1a428a;color:#fff;min-height:54px;border-radius:14px;font-size:16px;font-weight:800;box-shadow:0 14px 26px -16px rgba(26,66,138,.85);transition:box-shadow .2s,transform .2s}
+#vendorLoginBtn:hover{transform:translateY(-1px)}
+.vl-register{margin:18px 0 0;padding-top:16px;border-top:1px solid #e3eaf4;text-align:center;color:#52627a;font-size:14px}
+.vl-register a{color:#1a428a;font-weight:800}
+:is(html[data-vendor-theme="dark"]) body:has(#vendor-login-form) .auth-wrapper-form{background:#16233a;border-color:#2c3e5c}
+:is(html[data-vendor-theme="dark"]) .vl-title{color:#fff}
+:is(html[data-vendor-theme="dark"]) .vl-sub,:is(html[data-vendor-theme="dark"]) .vl-register{color:#b6c4dc}
+:is(html[data-vendor-theme="dark"]) #vendor-login-form .input-label{color:#e5ecf8}
+:is(html[data-vendor-theme="dark"]) .vl-icon{color:#8db2e8}
+@media(max-width:575px){body:has(#vendor-login-form) .auth-wrapper-form{padding:22px 18px;border-radius:20px}}
+#vendorLoginBtn:hover{background:#14356f;border-color:#14356f}
