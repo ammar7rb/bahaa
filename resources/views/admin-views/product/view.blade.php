@@ -3,8 +3,8 @@
 @section('title', translate('product_Preview'))
 
 @push('css_or_js')
-<link rel="stylesheet" href="{{ dynamicAsset(path: 'public/assets/back-end/css/admin-product-sigma.css') }}?v=20261121">
-<style>.spr-views{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;padding:14px 16px;border-radius:14px;background:rgba(37,99,235,.08);border:1px solid rgba(37,99,235,.2)}.spr-views strong{font-size:22px;font-weight:800}.spr-views .btn{border-radius:12px;font-weight:700}</style>
+<link rel="stylesheet" href="{{ dynamicAsset(path: 'public/assets/back-end/css/admin-product-sigma.css') }}?v=20261122">
+<style>.spr-views{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;padding:14px 16px;border-radius:14px;background:rgba(37,99,235,.08);border:1px solid rgba(37,99,235,.2)}.spr-views strong{font-size:22px;font-weight:800}.spr-views .btn{border-radius:12px;font-weight:700}.spr-identity{margin-top:20px;padding-top:18px;border-top:1px solid rgba(148,163,184,.25)}.spr-subtitle{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size:16px;font-weight:800}.spr-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:0 0 16px}.spr-facts>div{padding:12px 14px;border-radius:12px;border:1px solid rgba(148,163,184,.25)}.spr-facts dt{font-size:12px;font-weight:600;opacity:.7;margin:0 0 4px}.spr-facts dd{margin:0;font-weight:800}.spr-chip{display:inline-flex;align-items:center;gap:6px;margin:0;padding:8px 12px;border-radius:50px;border:1px solid rgba(148,163,184,.35);cursor:pointer;font-weight:600}.spr-chip:has(input:checked){border-color:#2563eb;background:rgba(37,99,235,.12)}</style>
 @endpush
 
 @section('content')
@@ -115,13 +115,16 @@
                             </div>
                         </div>
                     </form>
+                    @include('admin-views.product.partials._identity-placement', ['embedded' => true])
                     @if($product->reviewDecisions->isNotEmpty())
                         <details class="sigma-history mt-3"><summary><i class="fi fi-rr-time-past" aria-hidden="true"></i> سجل قرارات المراجعة ({{ $product->reviewDecisions->count() }})</summary><div class="table-responsive mt-3"><table class="table"><thead><tr><th>{{ translate('decision') }}</th><th>{{ translate('reason') }}</th><th>{{ translate('employee') }}</th><th>{{ translate('date') }}</th></tr></thead><tbody>@foreach($product->reviewDecisions as $item)<tr><td>{{ translate($item->decision) }}</td><td>{{ $item->reason ?: '—' }}</td><td>{{ $item->admin?->name ?? ('#'.$item->admin_id) }}</td><td>{{ $item->created_at }}</td></tr>@endforeach</tbody></table></div></details>
                     @endif
                 </div>
             </div>
         @endif
-        @include('admin-views.product.partials._identity-placement')
+        @if($product['added_by'] !== 'seller')
+            @include('admin-views.product.partials._identity-placement')
+        @endif
         @if($product->added_by === 'seller' && $product->product_type === 'physical')
             @include('admin-views.product.partials._sigma-detail')
     </div>

@@ -10,3 +10,20 @@
 @media(max-width:575px){.sigma-product{padding-block:16px}.sigma-product .h1{font-size:21px}.sigma-detail{grid-template-columns:minmax(0,1fr);padding:16px}.sigma-gallery{max-width:280px;width:100%;margin-inline:auto}.sigma-product .card-body,.sigma-product .card-header{padding:16px}.sigma-product #seller-product-review .row.mb-3{gap:14px}.sigma-detail-actions .btn{flex:1}.sigma-product #seller-product-review form>.col-md-2{width:100%}.sigma-product .sigma-save-bar .btn{width:100%}}
 
 .sigma-product-editor.sigma-physical .show-for-digital-product{display:none!important}
+
+/* Product editor polish (2026-11-22) */
+.sigma-product-editor .spe-head{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-bottom:18px}
+.sigma-product-editor .spe-head__icon{display:grid;place-items:center;width:52px;height:52px;border-radius:16px;background:rgba(37,99,235,.14);color:#3b82f6;font-size:24px}
+.sigma-product-editor .spe-head__text{flex:1;min-width:220px}
+.sigma-product-editor .spe-head__text p{margin-top:4px;opacity:.75;font-size:14px}
+.sigma-product-editor .spe-head__back{border-radius:12px;font-weight:700;display:inline-flex;align-items:center;gap:6px}
+.sigma-product-editor .sigma-submission{padding:18px 20px;border-radius:18px;border:1px solid rgba(59,130,246,.35);background:rgba(37,99,235,.08);margin-bottom:18px}
+.sigma-product-editor>form>.card,.sigma-product-editor>form .rest-part,.sigma-product-editor .product-image-wrapper .card{border-radius:18px;border:1px solid rgba(148,163,184,.22);box-shadow:none}
+.sigma-product-editor>form>.card+*,.sigma-product-editor>form>div>.card{margin-top:18px}
+.sigma-product-editor .card-header h2,.sigma-product-editor .card-body>div>h2{font-size:20px;font-weight:800}
+.sigma-product-editor .form-label{font-weight:700}
+.sigma-product-editor .form-control,.sigma-product-editor .form-select,.sigma-product-editor .custom-select{min-height:46px;border-radius:12px}
+.sigma-product-editor .spe-save{position:sticky;bottom:0;z-index:20;align-items:center;margin:18px 0 0!important;padding:14px 18px;border-radius:18px 18px 0 0;border:1px solid rgba(148,163,184,.25);background:var(--bs-body-bg,#fff);box-shadow:0 -12px 30px -22px rgba(15,23,42,.6)}
+.sigma-product-editor .spe-save__hint{margin-inline-end:auto;font-size:13px;opacity:.75}
+.sigma-product-editor .spe-save .btn{border-radius:12px;font-weight:800}
+@media(max-width:575px){.sigma-product-editor .spe-save__hint{flex-basis:100%}.sigma-product-editor .spe-save .btn{width:100%}}

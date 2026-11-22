@@ -164,20 +164,8 @@
                             </div>
                         </div>
 
-                        <div class="col-md-6 col-lg-4">
-                            <div class="form-group">
-                                <label class="form-label d-flex justify-content-between gap-2">
-                                    <span class="d-flex align-items-center gap-2">
-                                        {{ translate('product_SKU') }}
-                                        <span class="input-required-icon">*</span>
-                                    </span>
-                                </label>
-                                <input type="text" minlength="6" id="generate-sku-code" name="code"
-                                       class="form-control" value="{{ request('product-gallery') ? ' ' : $product->code }}"
-                                       data-required-msg="{{ translate('sku_code_is_required') }}"
-                                       placeholder="{{ translate('ex'). ': YU62TN' }}" required>
-                            </div>
-                        </div>
+                        {{-- The product code is internal; the public code is assigned at publish. --}}
+                        <input type="hidden" id="generate-sku-code" name="code" value="{{ request('product-gallery') ? strtoupper(\Illuminate\Support\Str::random(10)) : ($product->code ?: strtoupper(\Illuminate\Support\Str::random(10))) }}">
                         <div class="col-md-6 col-lg-4 show-for-physical-product">
                             <div class="form-group">
                                 <label class="form-label">
