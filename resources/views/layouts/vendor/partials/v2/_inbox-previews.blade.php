@@ -11,8 +11,14 @@
                         @else
                             <span class="vendor-preview-icon">@include('layouts.vendor.partials.v2._workspace-icon', ['icon'=>$channel === 'messages' ? 'messages' : (($preview['kind'] ?? '') === 'order_alert' ? 'orders' : 'notifications')])</span>
                         @endif
+                        @if(($preview['kind'] ?? '') === 'order_alert')
+                        {{-- Order alerts: only the order number and its total. --}}
+                        <span class="vendor-preview-copy vendor-preview-order"><strong>لديك طلب رقم <bdi>#{{ $preview['order_reference'] ?? $preview['id'] }}</bdi></strong>
+                        @if(isset($preview['amount']) && $preview['amount'] !== null)<span class="vendor-preview-amount"><small>إجمالي الطلب</small><bdi>{{ webCurrencyConverter((float) $preview['amount']) }}</bdi></span>@endif</span>
+                        @else
                         <span class="vendor-preview-copy"><strong>{{ $preview['title'] }}</strong><span>{{ \Illuminate\Support\Str::limit($preview['body'], 85) }}</span>@if(!empty($preview['order_reference']))<span class="vendor-preview-meta">طلب <bdi>#{{ $preview['order_reference'] }}</bdi>@if(!empty($preview['items_count'])) · {{ $preview['items_count'] }} {{ $preview['items_count'] === 1 ? 'قطعة' : 'قطع' }}@endif</span>@endif
                         @if(isset($preview['amount']) && $preview['amount'] !== null)<span class="vendor-preview-amount"><small>إجمالي الطلب</small><bdi>{{ webCurrencyConverter((float) $preview['amount']) }}</bdi></span>@endif<time>{{ $preview['created_at'] ? \Carbon\Carbon::parse($preview['created_at'])->diffForHumans() : '' }}</time></span>
+                        @endif
                         @if(($preview['unread_count'] ?? 0) > 0)<span class="vendor-count is-green">+{{ $preview['unread_count'] }}</span>@endif
                     </a>
                 @empty

@@ -1,53 +1,55 @@
-@once
-@push('css_or_js')
-<link rel="stylesheet" href="{{ dynamicAsset(path: 'public/assets/front-end/css/customer-transfer.css') }}?v={{ filemtime(public_path('assets/front-end/css/customer-transfer.css')) }}">
-@endpush
-@endonce
-<dialog id="package-payment-{{ $package->id }}" class="vendor-payment-dialog subscription-transfer-dialog" aria-labelledby="payment-title-{{ $package->id }}">
-    <header class="vendor-payment-dialog-header"><h2 id="payment-title-{{ $package->id }}" data-payment-title>اختر طريقة الدفع</h2><div class="vendor-payment-header-actions"><button type="button" class="vendor-payment-back" data-payment-back hidden>@include('layouts.vendor.partials.v2._workspace-icon', ['icon'=>'arrow-left'])<span>تغيير طريقة الدفع</span></button><button type="button" data-payment-close aria-label="إغلاق">&times;</button></div></header>
-    <p class="vendor-payment-amount">{{ $package->name }} <strong>{{ webCurrencyConverter(amount: $package->package_price) }}</strong></p>
-    <div class="vendor-payment-options" role="group" aria-label="طرق الدفع">
-        @foreach(['balance'=>'الدفع من خلال المحفظة','instapay'=>'إنستا باي','wallet'=>'محفظة إلكترونية'] as $channel=>$label)
-        @php($available = $channel === 'balance' || $offlinePaymentMethods->where('payment_channel',$channel)->isNotEmpty())
-        <button type="button" class="vendor-payment-option" data-payment-choice="{{ $channel }}" aria-pressed="false" @disabled(!$available)>
-            @if($channel === 'instapay')<img src="{{ dynamicAsset(path: 'public/assets/back-end/img/withdrawal/instapay.png') }}" alt="" width="48" height="32" style="object-fit:cover">@else<span aria-hidden="true">@include('layouts.vendor.partials.v2._workspace-icon',['icon'=>'wallet'])</span>@endif
-            <span>{{ $label }}@if(!$available)<small>غير متاحة حاليًا</small>@endif</span>
-        </button>
-        @endforeach
-    </div>
-    <div data-payment-panel="balance" hidden>
-        <div class="vendor-payment-hero vendor-payment-hero-balance"><span class="vendor-payment-mark" aria-hidden="true">@include('layouts.vendor.partials.v2._workspace-icon',['icon'=>'wallet'])</span><div><h3>الدفع من خلال المحفظة</h3><p>راجع المبلغ ثم أكّد الدفع. يتم تأكيد العملية تلقائيًا.</p></div></div>
-        <dl class="vendor-payment-receipt"><div><dt>رصيد المدفوعات الحالي</dt><dd>{{ webCurrencyConverter(amount: $operatingBalance) }}</dd></div><div><dt>مبلغ الاشتراك</dt><dd>{{ webCurrencyConverter(amount: $package->package_price) }}</dd></div>@if($operatingBalance >= $package->package_price)<div class="vendor-payment-receipt-total"><dt>الرصيد بعد الدفع</dt><dd>{{ webCurrencyConverter(amount: $operatingBalance - $package->package_price) }}</dd></div>@endif</dl>
-        @if($operatingBalance < $package->package_price)<p role="status">رصيد المحفظة غير كافٍ. اختر طريقة أخرى أو أضف رصيدًا إلى المحفظة.</p>@endif
-        <form method="post" action="{{ route('vendor.packages.pay') }}">@csrf<input type="hidden" name="request_key" value="{{ (string) \Illuminate\Support\Str::uuid() }}"><input type="hidden" name="package_id" value="{{ $package->id }}"><input type="hidden" name="expected_package_price" value="{{ number_format($package->package_price, 2, '.', '') }}"><input type="hidden" name="payment_method" value="operating_balance"><button class="btn btn--primary w-100" @disabled($operatingBalance < $package->package_price || $summary['pending_review'])>ادفع الآن</button></form>
-    </div>
-    @foreach(['instapay','wallet'] as $channel)
-    @php($methods = $offlinePaymentMethods->where('payment_channel',$channel)->values())
-    <div data-payment-panel="{{ $channel }}" hidden>
-        @if($methods->count()>1)<label class="d-block mb-3">حساب التحويل<select class="form-control" data-transfer-method>@foreach($methods as $method)<option value="{{ $method->id }}">{{ $method->method_name }}</option>@endforeach</select></label>@endif
-        @foreach($methods as $method)
-        <form class="transfer-experience {{ $channel === 'instapay' ? 'transfer-instapay' : 'transfer-cash' }}" data-transfer-form="{{ $method->id }}" @if(!$loop->first) hidden @endif method="post" enctype="multipart/form-data" action="{{ route('vendor.packages.offline-payment') }}">@csrf
-            <header class="transfer-hero"><span class="transfer-provider">{{ $channel === 'instapay' ? 'InstaPay' : $method->method_name }}</span><h3>بيانات التحويل</h3><strong class="transfer-amount">{{ webCurrencyConverter(amount: $package->package_price) }}</strong><small>{{ $package->name }}</small></header>
-            <input type="hidden" name="package_id" value="{{ $package->id }}"><input type="hidden" name="expected_package_price" value="{{ number_format($package->package_price, 2, '.', '') }}"><input type="hidden" name="method_id" value="{{ $method->id }}">
-            <section class="vendor-payment-destination transfer-recipient" aria-label="بيانات التحويل"><h4>{{ $channel === 'instapay' ? 'حساب إنستا باي' : 'المحفظة الإلكترونية' }}</h4>
-                @foreach(($method->method_fields ?? []) as $field)
-                @if(trim((string)($field['input_data'] ?? '')) !== '')
-                <div class="vendor-payment-recipient-row"><div><span>{{ ['wallet_number'=>'رقم المحفظة','instapay_account'=>'حساب إنستا باي','account_holder_name'=>'اسم صاحب الحساب','account_number'=>'الحساب / الرقم'][$field['input_name'] ?? ''] ?? ($field['input_name'] ?? '') }}</span><strong dir="auto" id="payment-recipient-{{ $package->id }}-{{ $method->id }}-{{ $loop->index }}">{{ $field['input_data'] }}</strong></div><button type="button" class="vendor-payment-copy" data-payment-copy="payment-recipient-{{ $package->id }}-{{ $method->id }}-{{ $loop->index }}">نسخ</button></div>
-                @endif
-                @endforeach
-                <span class="vendor-payment-copy-status" aria-live="polite"></span>
-            </section>
-            <div class="transfer-proof-form">
-            <h4 class="vendor-payment-form-title">حوّل المبلغ وأرفق صورة الإيصال</h4>
-            @foreach(($method->method_informations ?? []) as $field)
-                @if(!in_array(($field['customer_input'] ?? ''),['payment_screenshot','transfer_reference','transaction_reference','transaction_id','reference_number','reference'],true))<label class="d-block mb-3">{{ ($field['customer_input'] ?? '') === 'sender_name' ? 'اسم صاحب الحساب المُرسِل' : (($field['customer_input'] ?? '') === 'sender_wallet_or_phone' ? ($channel === 'instapay' ? 'حساب إنستا باي أو رقم الهاتف المُرسِل' : 'رقم المحفظة المُرسِلة') : ($field['customer_placeholder'] ?? $field['customer_input'] ?? '')) }}<input class="form-control" name="method_information[{{ $field['customer_input'] ?? '' }}]" maxlength="1000" @required($field['is_required'] ?? false)></label>@endif
-            @endforeach
-            <label class="vendor-payment-proof transfer-upload">صورة إيصال التحويل<small>JPG أو PNG أو WebP · حتى 5 ميجابايت</small><span class="vendor-proof-button">اختيار صورة التحويل</span><input class="sr-only" type="file" name="payment_proof" accept="image/jpeg,image/png,image/webp" required><span class="vendor-proof-file-name" data-payment-file-name aria-live="polite">لم يتم اختيار صورة</span></label>
-            <label class="d-block mb-3">ملاحظة <span class="text-muted">(اختياري)</span><textarea class="form-control" name="payment_note" maxlength="1000" rows="2"></textarea></label>
-            <button class="transfer-submit" @disabled($summary['pending_review'])>تم التحويل</button>
-            </div>
+{{-- Packages are paid from the payments balance only. Transfers only top up that balance (on the payments balance page), then the vendor pays here. --}}
+@php
+    $pkgPrice = (float) $package->package_price;
+    $pkgEnough = $operatingBalance >= $pkgPrice;
+    $pkgShortfall = max(0, $pkgPrice - $operatingBalance);
+@endphp
+<dialog id="package-payment-{{ $package->id }}" class="vendor-payment-dialog pkg-pay" aria-labelledby="payment-title-{{ $package->id }}">
+    <header class="vendor-payment-dialog-header"><h2 id="payment-title-{{ $package->id }}" data-payment-title>الاشتراك في {{ $package->name }}</h2><div class="vendor-payment-header-actions"><button type="button" class="vendor-payment-back" data-payment-back hidden></button><button type="button" data-payment-close aria-label="إغلاق">&times;</button></div></header>
+    <div class="vendor-payment-options" hidden></div>
+    <dl class="pkg-pay__receipt">
+        <div><dt>سعر الباقة</dt><dd><bdi>{{ webCurrencyConverter(amount: $pkgPrice) }}</bdi></dd></div>
+        <div><dt>رصيد المدفوعات الحالي</dt><dd><bdi>{{ webCurrencyConverter(amount: $operatingBalance) }}</bdi></dd></div>
+        @if($pkgEnough)
+            <div class="pkg-pay__total"><dt>الرصيد بعد الدفع</dt><dd><bdi>{{ webCurrencyConverter(amount: $operatingBalance - $pkgPrice) }}</bdi></dd></div>
+        @else
+            <div class="pkg-pay__total is-short"><dt>المبلغ الناقص</dt><dd><bdi>{{ webCurrencyConverter(amount: $pkgShortfall) }}</bdi></dd></div>
+        @endif
+    </dl>
+    @if($pkgEnough)
+        <form method="post" action="{{ route('vendor.packages.pay') }}">@csrf
+            <input type="hidden" name="request_key" value="{{ (string) \Illuminate\Support\Str::uuid() }}">
+            <input type="hidden" name="package_id" value="{{ $package->id }}">
+            <input type="hidden" name="expected_package_price" value="{{ number_format($pkgPrice, 2, '.', '') }}">
+            <input type="hidden" name="payment_method" value="operating_balance">
+            <button class="btn btn--primary pkg-pay__cta" @disabled($summary['pending_review'])>ادفع {{ webCurrencyConverter(amount: $pkgPrice) }} من رصيد المدفوعات</button>
         </form>
-        @endforeach
-    </div>
-    @endforeach
+        <p class="pkg-pay__note">يتم خصم المبلغ وتفعيل الباقة فورًا.</p>
+    @else
+        <ol class="pkg-pay__steps">
+            <li>اشحن رصيد المدفوعات بمبلغ <bdi>{{ webCurrencyConverter(amount: $pkgShortfall) }}</bdi> على الأقل عن طريق إنستا باي أو المحفظة الإلكترونية.</li>
+            <li>بعد تأكيد الشحن ارجع هنا وادفع الباقة من الرصيد.</li>
+        </ol>
+        <a class="btn btn--primary pkg-pay__cta" href="{{ route('vendor.balance.payments') }}">شحن رصيد المدفوعات</a>
+    @endif
 </dialog>
+@once
+<style>
+.pkg-pay{max-width:520px}
+.pkg-pay .vendor-payment-dialog-header h2{font-size:21px}
+.pkg-pay__receipt{display:grid;gap:0;margin:0 0 18px;border:1px solid #e1e8f2;border-radius:16px;overflow:hidden}
+.pkg-pay__receipt>div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid #edf1f7}
+.pkg-pay__receipt>div:last-child{border-bottom:0}
+.pkg-pay__receipt dt{margin:0;font-weight:600;color:#52627a}
+.pkg-pay__receipt dd{margin:0;font-weight:800;font-size:16px;color:#172942}
+.pkg-pay__total{background:#f1f6fd}
+.pkg-pay__total dd{font-size:19px!important;color:#1a428a!important}
+.pkg-pay__total.is-short{background:#fff5f0}
+.pkg-pay__total.is-short dd{color:#c2410c!important}
+.pkg-pay__steps{margin:0 0 18px;padding-inline-start:20px;color:#334155;line-height:1.9}
+.pkg-pay__cta{display:flex;width:100%;min-height:50px;align-items:center;justify-content:center;border-radius:14px;font-size:16px;font-weight:800}
+.pkg-pay__note{margin:10px 0 0;text-align:center;color:#64748b;font-size:13px}
+html[data-vendor-theme="dark"] .pkg-pay__receipt dd{color:#edf3ff}
+html[data-vendor-theme="dark"] .pkg-pay__total,html[data-vendor-theme="dark"] .pkg-pay__total.is-short{background:rgba(255,255,255,.05)}
+</style>
+@endonce

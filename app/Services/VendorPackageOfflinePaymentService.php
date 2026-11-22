@@ -18,6 +18,8 @@ class VendorPackageOfflinePaymentService
     public function submit(Seller $seller, Request $request): SellerPackageSubscription
     {
         abort_unless(config('vendor_advertising.enabled'), 404);
+        // Packages are paid from the payments balance only; transfers go to topping up that balance.
+        throw ValidationException::withMessages(['payment_method' => 'الاشتراك في الباقات يتم من رصيد المدفوعات فقط. اشحن رصيد المدفوعات أولًا ثم ادفع منه.']);
         $data = $request->validate([
             'expected_package_price' => (config('vendor_advertising.creation_slots_enabled') ? 'required' : 'nullable').'|numeric|min:0',
             'package_id' => 'required|integer|min:1', 'method_id' => 'required|integer|min:1',

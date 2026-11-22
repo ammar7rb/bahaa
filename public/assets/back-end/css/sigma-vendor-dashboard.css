@@ -69,3 +69,13 @@ html[data-vendor-theme="dark"] .sigma-balance.is-payments{background:rgba(89,201
 html[data-vendor-theme="dark"] .sigma-balance.is-payments :is(span,small){color:#cbd9ee}
 html[data-vendor-theme="dark"] .sigma-balance.is-payments .sigma-balance-add{background:#203a5b;color:#edf3ff}
 html[data-vendor-theme="dark"] .sigma-package-name.is-expired,html[data-vendor-theme="dark"] .sigma-package-warning{background:rgba(255,166,0,.12);color:#ffd28a}
+/* Wider messages / orders / notifications panels; order alerts show only number + total */
+.app-v2.vendor-shell .vendor-inbox-popover,.vendor-identity-strip .vendor-inbox-popover{width:min(560px,calc(100vw - 24px));max-height:min(80vh,680px)}
+.vendor-inbox-popover .vendor-preview-row{padding:18px 22px}
+.vendor-inbox-popover .vendor-preview-order{flex:1 1 auto;gap:10px}
+.vendor-inbox-popover .vendor-preview-order strong{font-size:17px;color:#172942}
+.vendor-inbox-popover .vendor-preview-order .vendor-preview-amount{flex-direction:row;align-items:center;justify-content:space-between;gap:12px;margin:0;padding:14px 18px}
+.vendor-inbox-popover .vendor-preview-order .vendor-preview-amount small{font-size:14px}
+.vendor-inbox-popover .vendor-preview-order .vendor-preview-amount bdi{font-size:22px}
+html[data-vendor-theme="dark"] .vendor-inbox-popover .vendor-preview-order strong{color:#edf3ff}
+@media(max-width:575px){.vendor-inbox-popover .vendor-preview-row{padding:14px 16px}.vendor-inbox-popover .vendor-preview-order .vendor-preview-amount bdi{font-size:19px}}

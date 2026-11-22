@@ -11,11 +11,12 @@ document.querySelectorAll('.vendor-payment-dialog').forEach(dialog => {
     const title = dialog.querySelector('[data-payment-title]');
     const back = dialog.querySelector('[data-payment-back]');
     const titles = {balance: 'تأكيد الدفع', instapay: 'الدفع عبر إنستا باي', wallet: 'الدفع بمحفظة إلكترونية'};
+    const initialTitle = title.textContent;
     const resetChoice = () => {
         dialog.classList.remove('is-transfer');
-        options.hidden = false;
+        options.hidden = !options.children.length;
         back.hidden = true;
-        title.textContent = 'اختر طريقة الدفع';
+        title.textContent = initialTitle;
         dialog.querySelectorAll('[data-payment-panel]').forEach(panel => { panel.hidden = true; });
         dialog.querySelectorAll('[data-payment-choice]').forEach(option => option.setAttribute('aria-pressed', 'false'));
     };
