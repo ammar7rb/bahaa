@@ -140,10 +140,12 @@
         @endphp
         @include('partials._welcome-dialog', [
             'welcomeTitle' => 'أهلاً بك'.($vendorWelcomeName !== '' ? ' يا '.$vendorWelcomeName : '').' في سيجما كير',
-            'welcomeSubtitle' => 'تم إنشاء حساب التاجر بنجاح',
-            'welcomeBody' => 'سعداء بانضمامك كتاجر. خطوات بسيطة وتبدأ تستقبل طلبات:',
-            'welcomeSteps' => ['أكمل تفعيل حسابك من الشريط الظاهر أعلى لوحة التحكم.', 'اشترك في باقة عشان تاخد مساحات إعلانية.', 'ضيف منتجاتك في المساحات الإعلانية عشان تظهر للعملاء.'],
-            'welcomeButton' => 'ابدأ الآن',
+            'welcomeSubtitle' => 'تم إنشاء حسابك بنجاح',
+            'welcomeBody' => 'أضف منتجك الأول الآن، وخلّيه قدام العملاء اللي بيدوّروا على المستلزمات والأجهزة الطبية، وابدأ تستقبل طلباتك.',
+            'welcomeSteps' => [],
+            'welcomeButton' => 'أضف منتجك الآن',
+            'welcomeButtonUrl' => route('vendor.products.add'),
+            'welcomeLater' => 'لاحقًا',
         ])
     @endif
 </body>
