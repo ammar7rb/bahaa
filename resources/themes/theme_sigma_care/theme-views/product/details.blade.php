@@ -463,7 +463,15 @@
 </form></div></div></div>
 @endif
 <section id="careFullDescription" class="care-detail-about care-detail-related"><h2>{{ $careArabic ? 'تفاصيل المنتج' : 'Product details' }}</h2><div class="rich-editor-html-content">{!! $product->details !!}</div></section>
-@if(count($relatedProducts)>0)<style>.care-detail-related-grid{display:flex!important;flex-wrap:nowrap!important;gap:16px;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:10px;-webkit-overflow-scrolling:touch}.care-detail-related-grid>*{flex:0 0 220px;max-width:220px;scroll-snap-align:start}@media(max-width:575px){.care-detail-related-grid>*{flex-basis:170px;max-width:170px}}</style><section class="care-detail-related"><h2>{{ translate('similar_products') }}</h2><div class="care-detail-related-grid">@foreach($relatedProducts as $relatedProduct)@include('theme-views.partials._product-large-card',['product'=>$relatedProduct])@endforeach</div></section>@endif
+@if(count($relatedProducts)>0)
+    @include('theme-views.partials._homepage-configured-products', [
+        'configuredProducts' => $relatedProducts,
+        'configuredTitle' => translate('similar_products'),
+        'configuredDescription' => $careArabic ? 'منتجات من نفس الفئة قد تناسبك.' : 'More products from the same category.',
+        'configuredRoute' => $product->category_id ? route('products', ['category_id' => $product->category_id]) : route('products'),
+        'sectionKey' => 'similar-'.$product->id,
+    ])
+@endif
 @if($product?->preview_file_full_url['path'])@include('theme-views.partials._product-preview-modal', ['previewFileInfo'=>$previewFileInfo])@endif
 </div></main>
 @endsection

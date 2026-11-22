@@ -732,3 +732,8 @@ html[dir=rtl] .care-category-track{--care-marquee-dir:1}
 .sigma-care .pa-bar .pa-share ul a:hover{background:#1a428a;color:#fff}
 @media(max-width:575px){.sigma-care .product__actions.pa-bar{inset-block-start:8px;inset-inline-start:8px}.sigma-care .pa-bar .pa-bar__list>a,.sigma-care .pa-bar .pa-share>a{width:44px!important;height:44px!important}}
 @media(prefers-reduced-motion:reduce){.sigma-care .pa-bar *{transition:none!important}}
+
+/* Similar products on the product page use the homepage product row; avoid a double container gutter */
+.sigma-care .care-detail-page .container .care-product-section{max-width:none;padding-inline:0;margin-top:32px}
+.sigma-care .care-detail-page .care-product-section .care-row-heading{margin-bottom:16px}
+@media(max-width:767px){.sigma-care .care-detail-page .care-product-section .care-row-heading{grid-template-columns:minmax(0,1fr);gap:10px;text-align:center}.sigma-care .care-detail-page .care-product-section .care-row-title,.sigma-care .care-detail-page .care-product-section .care-row-controls{grid-column:1;justify-self:center}}
