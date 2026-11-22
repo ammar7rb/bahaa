@@ -131,6 +131,8 @@ class RegisterController extends BaseController
         $policyService->accept('seller', (int) $vendor['id'], $requiredPolicyIds);
 
         session()->put(SessionKey::VENDOR_REGISTRATION_REFERENCE, $vendor['registration_reference']);
+        // One-time welcome dialog on the first vendor dashboard visit.
+        session()->put('vendor_welcome', true);
         $requiresPhoneVerification = $this->sellerRegistrationVerificationService->requiresPhoneVerification($vendor);
         $otpResult = ['status' => true, 'code' => 'seller_phone_verification_not_required'];
         if ($requiresPhoneVerification) {

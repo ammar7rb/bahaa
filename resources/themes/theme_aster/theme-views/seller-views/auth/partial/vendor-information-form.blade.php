@@ -171,7 +171,7 @@
                                      <div class="d-flex flex-column gap-1 upload-img-content text-center">
                                          <h6 class="text-uppercase mb-1">
                                              {{ translate('Shop_Secondary_Banner') }}
-                                             <span class="text-danger">*</span>
+                                             <span class="text-muted fs-12">({{ translate('optional') }})</span>
                                          </h6>
                                          <div class="text-muted text-capitalize">
                                              {{ translate('image_ratio') . ' ' . '2:1' }}

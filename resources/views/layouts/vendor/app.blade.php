@@ -134,6 +134,18 @@
             setInterval(checkDemoResetTime, 60000);
         </script>
     @endif
+    @if(auth('seller')->check() && session()->pull('vendor_welcome'))
+        @php
+            $vendorWelcomeName = trim((string) (auth('seller')->user()->f_name ?? ''));
+        @endphp
+        @include('partials._welcome-dialog', [
+            'welcomeTitle' => 'أهلاً بك'.($vendorWelcomeName !== '' ? ' يا '.$vendorWelcomeName : '').' في سيجما كير',
+            'welcomeSubtitle' => 'تم إنشاء حساب التاجر بنجاح',
+            'welcomeBody' => 'سعداء بانضمامك كتاجر. خطوات بسيطة وتبدأ تستقبل طلبات:',
+            'welcomeSteps' => ['أكمل تفعيل حسابك من الشريط الظاهر أعلى لوحة التحكم.', 'اشترك في باقة عشان تاخد مساحات إعلانية.', 'ضيف منتجاتك في المساحات الإعلانية عشان تظهر للعملاء.'],
+            'welcomeButton' => 'ابدأ الآن',
+        ])
+    @endif
 </body>
 <script src="{{ dynamicAsset(path: 'public/assets/front-end/js/egypt-phone-validation.js') }}?v=20261121" defer></script>
 
