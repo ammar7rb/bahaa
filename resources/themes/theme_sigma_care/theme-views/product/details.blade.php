@@ -193,9 +193,9 @@
                                     
 <div class="care-detail-information">
 <h1>{{ $product->name }}</h1>
-@if($product->brand)<a class="care-detail-brand" href="{{ route('products', ['brand_id'=>$product->brand_id]) }}">{{ $careArabic ? 'العلامة التجارية' : 'Brand' }}: {{ $product->brand->name }}</a>@endif
+@if($product->brand)<a class="care-detail-brand" href="{{ ($product->brand->slug ? route('brand-products', ['slug' => $product->brand->slug]) : route('products', ['brand_id'=>$product->brand_id])) }}">{{ $careArabic ? 'العلامة التجارية' : 'Brand' }}: {{ $product->brand->name }}</a>@endif
 <dl class="care-detail-facts">
-@if($product->category)<div><dt>{{ $careArabic ? 'الفئة' : 'Category' }}</dt><dd><a href="{{ route('products', ['category_id'=>$product->category_id]) }}">{{ $product->category->name }}</a></dd></div>@endif
+@if($product->category)<div><dt>{{ $careArabic ? 'الفئة' : 'Category' }}</dt><dd><a href="{{ route('category-products', ['slug' => $product->category->slug]) }}">{{ $product->category->name }}</a></dd></div>@endif
 @if($product->minimum_order_qty > 1)<div><dt>{{ $careArabic ? 'الحد الأدنى للطلب' : 'Minimum order' }}</dt><dd>{{ $product->minimum_order_qty }}</dd></div>@endif
 </dl>
 <section class="care-detail-about"><h2>{{ $careArabic ? 'عن هذا المنتج' : 'About this product' }}</h2><p>{{ \Illuminate\Support\Str::limit(html_entity_decode(strip_tags($product->details ?? ''), ENT_QUOTES, 'UTF-8'), 450) }}</p><a href="#careFullDescription">{{ $careArabic ? 'عرض تفاصيل المنتج كاملة' : 'View full product details' }}</a></section>
@@ -468,7 +468,7 @@
         'configuredProducts' => $relatedProducts,
         'configuredTitle' => translate('similar_products'),
         'configuredDescription' => $careArabic ? 'منتجات من نفس الفئة قد تناسبك.' : 'More products from the same category.',
-        'configuredRoute' => $product->category_id ? route('products', ['category_id' => $product->category_id]) : route('products'),
+        'configuredRoute' => $product->category?->slug ? route('category-products', ['slug' => $product->category->slug]) : route('products'),
         'sectionKey' => 'similar-'.$product->id,
     ])
 @endif
