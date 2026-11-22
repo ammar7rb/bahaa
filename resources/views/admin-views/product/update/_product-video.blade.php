@@ -14,7 +14,7 @@
         </div>
         <input type="text" name="video_url" value="{{ $product['video_url'] }}"
                 placeholder="{{ translate('ex').': https://www.youtube.com/embed/5R06LRdUCSE' }}"
-                class="form-control" required>
+                class="form-control">
         <p class="mt-1 mb-0">{{ translate('please_provide_embed_link_not_direct_link.') }}</p>
     </div>
 </div>

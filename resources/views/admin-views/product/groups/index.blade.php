@@ -29,7 +29,7 @@
                     @foreach($suggestion['products'] as $product)
                         <tr><td><input type="checkbox" name="product_ids[]" value="{{ $product->id }}" checked aria-label="ربط المنتج {{ $product->id }}"></td>
                             <td><a href="{{ route('admin.products.view', ['addedBy' => 'vendor', 'id' => $product->id]) }}" target="_blank" rel="noopener">#{{ $product->id }} — {{ \Illuminate\Support\Str::limit(strip_tags($product->name), 60) }}</a></td>
-                            <td>M{{ $product->user_id }}</td><td>{{ number_format((float) $product->unit_price, 2) }} ج.م</td></tr>
+                            <td>{{ \App\Services\AdministrativeReferenceService::format('seller', (int) $product->user_id) }}</td><td>{{ number_format((float) $product->unit_price, 2) }} ج.م</td></tr>
                     @endforeach
                 </tbody></table></div>
                 <div class="card-body d-flex flex-wrap gap-2 align-items-end">

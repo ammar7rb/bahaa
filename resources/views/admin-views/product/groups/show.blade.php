@@ -23,7 +23,7 @@
             @php($isLeader = (int) $group->leader_product_id === (int) $member->product_id)
             <tr class="{{ $isLeader ? 'table-success' : '' }}">
                 <td>{{ $loop->iteration }}</td>
-                <td><a href="{{ route('admin.vendors.view', $member->seller_id) }}" target="_blank" rel="noopener">{{ $member->shop_name ?: trim($member->f_name.' '.$member->l_name) }}</a><br><small class="text-muted">M{{ $member->seller_id }}</small></td>
+                <td><a href="{{ route('admin.vendors.view', $member->seller_id) }}" target="_blank" rel="noopener">{{ $member->shop_name ?: trim($member->f_name.' '.$member->l_name) }}</a><br><small class="text-muted">{{ \App\Services\AdministrativeReferenceService::format('seller', (int) $member->seller_id) }}</small></td>
                 <td>@if($member->has_package){{ $member->package_name ?: 'باقة' }} <small class="text-muted">(أولوية {{ $member->package_priority }})</small>@else<span class="text-muted">بدون باقة</span>@endif</td>
                 <td>{{ $member->joined_at ? \Carbon\Carbon::parse($member->joined_at)->format('Y/m/d') : '—' }}</td>
                 <td><a href="{{ route('admin.products.view', ['addedBy' => 'vendor', 'id' => $member->product_id]) }}" target="_blank" rel="noopener">#{{ $member->product_id }}</a></td>

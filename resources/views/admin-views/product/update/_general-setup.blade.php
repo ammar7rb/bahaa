@@ -170,16 +170,6 @@
                                     <span class="d-flex align-items-center gap-2">
                                         {{ translate('product_SKU') }}
                                         <span class="input-required-icon">*</span>
-                                        <span class="tooltip-icon cursor-pointer" data-bs-toggle="tooltip"
-                                              aria-label="{{ translate('create_a_unique_product_code_by_clicking_on_the_Generate_Code_button') }}"
-                                              data-bs-title="{{ translate('create_a_unique_product_code_by_clicking_on_the_Generate_Code_button') }}">
-                                            <i class="fi fi-sr-info"></i>
-                                        </span>
-                                    </span>
-                                    <span
-                                        class="style-one-pro cursor-pointer user-select-none text-primary action-onclick-generate-number"
-                                        data-input="#generate-sku-code">
-                                        {{ translate('generate_code') }}
                                     </span>
                                 </label>
                                 <input type="text" minlength="6" id="generate-sku-code" name="code"
@@ -206,7 +196,8 @@
                             </div>
                         </div>
                         @include('admin-views.product.partials._lifecycle-fields', ['product' => $product])
-                        <div class="col-md-8">
+                        {{-- Search tags are kept as they are but not edited here. --}}
+                        <div class="col-md-8" hidden>
                             <div class="form-group">
                                 <label class="form-label d-flex align-items-center gap-2">
                                     {{ translate('Search_Tags') }}

@@ -4,21 +4,12 @@
 
 @push('css_or_js')
 <link rel="stylesheet" href="{{ dynamicAsset(path: 'public/assets/back-end/css/admin-product-sigma.css') }}?v=20261121">
+<style>.spr-views{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;padding:14px 16px;border-radius:14px;background:rgba(37,99,235,.08);border:1px solid rgba(37,99,235,.2)}.spr-views strong{font-size:22px;font-weight:800}.spr-views .btn{border-radius:12px;font-weight:700}</style>
 @endpush
 
 @section('content')
 @if($product->category_review_required)<div class="alert alert-warning m-3" role="alert">{{ translate('other_category_review') }} · {{ translate('category_assignment_required_before_publish') }}</div>@endif
     <div class="content container-fluid text-start sigma-product">
-        @if($product->added_by === 'seller')
-            @php
-                $viewCounts = app(\App\Services\ProductViewCountService::class)->totals((int) $product->id);
-            @endphp
-            <div class="card mb-3"><div class="card-body">
-                <h3 class="fs-16">مشاهدات المنتج</h3>
-                <p>المسجلة: {{ $viewCounts['actual'] }} · المضافة: {{ $viewCounts['added'] }} · الظاهرة للتاجر: {{ $viewCounts['total'] }}</p>
-                @if(\App\Utils\Helpers::module_permission_check('product_view_adjust'))<a class="btn btn-outline-primary" href="{{ route('admin.settings.product-views.index', ['vendor_id' => $product->user_id, 'product_q' => $product->id]) }}">إدارة المشاهدات مع المعاينة والتأكيد</a>@endif
-            </div></div>
-        @endif
         <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-3">
             <div class="flex-grow-1">
                 <h2 class="h1 text-capitalize mb-1">
@@ -83,13 +74,19 @@
         </div>
         @if(session('editorial_confirmed'))<div class="alert alert-success" role="status">تم تأكيد التحرير. يمكنك الآن اعتماد ونشر المنتج.</div>@endif
         <?php $sigmaWorkspace = app(\App\Services\VendorProductWorkspaceService::class)->state($product); ?>
-        @include('admin-views.product.partials._identity-placement')
         @if($product['added_by'] === 'seller')
             <div class="card mb-4" id="seller-product-review">
-                <div class="card-header"><h3 class="mb-0"><i class="fi fi-rr-shield-check" aria-hidden="true"></i> بيانات التاجر ونشر المنتج</h3></div>
+                @php
+                    $viewCounts = app(\App\Services\ProductViewCountService::class)->totals((int) $product->id);
+                @endphp
+                <div class="card-header"><h3 class="mb-0"><i class="fi fi-rr-shield-check" aria-hidden="true"></i> مراجعة المنتج ونشره</h3></div>
                 <div class="card-body">
+                    <div class="spr-views">
+                        <div><span class="text-muted d-block">مشاهدات المنتج</span><strong>{{ number_format($viewCounts['total']) }}</strong> <small class="text-muted">مسجلة {{ number_format($viewCounts['actual']) }} · مضافة {{ number_format($viewCounts['added']) }}</small></div>
+                        @if(\App\Utils\Helpers::module_permission_check('product_view_adjust'))<a class="btn btn-outline-primary" href="{{ route('admin.settings.product-views.index', ['vendor_id' => $product->user_id, 'product_q' => $product->id]) }}"><i class="fi fi-rr-eye" aria-hidden="true"></i> إضافة مشاهدات</a>@endif
+                    </div>
                     <div class="row g-3 mb-3">
-                        <div class="col-md-3"><span class="text-muted d-block">{{ translate('seller_identifier') }}</span><a href="{{ route('admin.vendors.view', $product->user_id) }}" class="fw-bold">M{{ $product->user_id }}</a></div>
+                        <div class="col-md-3"><span class="text-muted d-block">{{ translate('seller_identifier') }}</span><a href="{{ route('admin.vendors.view', $product->user_id) }}" class="fw-bold"><bdi dir="ltr">{{ \App\Services\AdministrativeReferenceService::format('seller', (int) $product->user_id) }}</bdi></a></div>
                         <div class="col-md-3"><span class="text-muted d-block">{{ translate('shop') }}</span><strong>{{ $product->seller?->shop?->name ?? translate('shop_not_found') }}</strong></div>
                         <div class="col-md-3"><span class="text-muted d-block">{{ translate('phone') }}</span><strong>{{ $product->seller?->phone ?? '—' }}</strong></div>
                         <div class="col-md-3"><span class="text-muted d-block">{{ translate('account_status') }}</span><strong>{{ translate($product->seller?->status ?? 'unknown') }}</strong></div>
@@ -124,6 +121,7 @@
                 </div>
             </div>
         @endif
+        @include('admin-views.product.partials._identity-placement')
         @if($product->added_by === 'seller' && $product->product_type === 'physical')
             @include('admin-views.product.partials._sigma-detail')
     </div>

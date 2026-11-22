@@ -38,17 +38,18 @@
             @include('admin-views.product.update._basic-setup')
             @include("admin-views.product.update._general-setup")
             @include("admin-views.product.update._pricing-others")
-            @include("admin-views.product.update._product-variation-setup")
+            {{-- Variations, video and SEO are not edited from this page; their current values are still submitted unchanged. --}}
+            <div hidden>@include("admin-views.product.update._product-variation-setup")</div>
             <div class="row product-image-wrapper g-3 mt-0">
                 @include("admin-views.product.update._additional-images")
                 @if($product->product_type !== 'physical')
                 @include("admin-views.product.update._digital-product-file")
                 @endif
             </div>
-            <details class="sigma-advanced mt-3"><summary><i class="fi fi-rr-settings-sliders" aria-hidden="true"></i> خيارات إضافية: الفيديو وظهور محركات البحث</summary>
+            <div hidden>
             @include("admin-views.product.update._product-video")
             @include("admin-views.product.update._seo-section")
-            </details>
+            </div>
             @include("admin-views.product.partials.ai-sidebar")
 
             <div class="d-flex justify-content-end flex-wrap gap-3 mt-3 mx-1 sigma-save-bar">
