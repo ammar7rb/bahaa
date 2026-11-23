@@ -462,6 +462,7 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
         Route::post('cancellations/items/{item}/seller-fee', [\App\Http\Controllers\Admin\Order\OrderCancellationController::class, 'chargeSeller'])->whereNumber('item')->name('cancellations.seller-fee');
         Route::get('center/items/{item}/reassign', [\App\Http\Controllers\Admin\Order\OrderItemReassignmentController::class, 'show'])->whereNumber('item')->name('reassignment.show');
         Route::post('center/items/{item}/reassign', [\App\Http\Controllers\Admin\Order\OrderItemReassignmentController::class, 'store'])->whereNumber('item')->name('reassignment.store');
+        Route::get('center/items/{item}/reassign/vendors/{seller}', [\App\Http\Controllers\Admin\Order\OrderItemReassignmentController::class, 'vendorProducts'])->whereNumber('item')->whereNumber('seller')->name('reassignment.vendor-products');
         Route::get('special/guests', [\App\Http\Controllers\Admin\Order\SpecialOrderQueueController::class, 'guests'])->name('special.guests');
         Route::get('special/credit', [\App\Http\Controllers\Admin\Order\SpecialOrderQueueController::class, 'credit'])->name('special.credit');
         Route::post('special/credit/{ticket}/decision', [\App\Http\Controllers\Admin\Order\SpecialOrderQueueController::class, 'decideCredit'])->whereNumber('ticket')->name('special.credit-decision');

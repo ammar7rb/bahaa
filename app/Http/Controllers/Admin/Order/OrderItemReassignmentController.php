@@ -4,53 +4,93 @@ namespace App\Http\Controllers\Admin\Order;
 
 use App\Http\Controllers\Controller;
 use App\Models\OrderWorkItem;
+use App\Models\Product;
+use App\Models\Seller;
+use App\Services\AdministrativeReferenceService;
 use App\Services\OrderItemReassignmentService;
 use DomainException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class OrderItemReassignmentController extends Controller
 {
+    private const STATUSES = ['awaiting_admin', 'sent_to_vendor', 'accepted', 'overdue', 'rejected', 'canceled'];
+
     public function show(Request $request, int $item, OrderItemReassignmentService $service): View
     {
-        $request->validate(['q' => ['nullable','string','max:100'], 'seller_id' => ['nullable','integer','min:1'],
-            'product_q' => ['nullable','string','max:100']]);
-        $workItem = OrderWorkItem::query()->with(['order.customer','line','seller.shop'])->findOrFail($item);
-        abort_unless(in_array($workItem->status, ['awaiting_admin','sent_to_vendor','accepted','overdue','rejected','canceled'], true), 404);
-        $candidates = $service->candidates($workItem, trim((string) $request->query('q')));
-        // Browse any other vendor's catalogue to see whether they sell something similar.
-        $vendors = \App\Models\Seller::query()->where('status', 'approved')->where('id', '<>', $workItem->seller_id)
-            ->whereHas('shop')->with('shop:id,seller_id,name')->get(['id', 'f_name', 'l_name'])
-            ->sortBy(fn ($seller) => mb_strtolower((string) $seller->shop?->name))->values();
-        $browseSeller = $request->filled('seller_id') ? $vendors->firstWhere('id', (int) $request->query('seller_id')) : null;
-        $browseProducts = $browseSeller ? \App\Models\Product::query()->withoutGlobalScopes()->with('category:id,name')
-            ->where('added_by', 'seller')->where('user_id', $browseSeller->id)
-            ->when(trim((string) $request->query('product_q')), fn ($query, $term) => $query->where(fn ($search) => $search
-                ->where('name', 'like', '%'.$term.'%')->orWhere('code', 'like', '%'.$term.'%')->orWhere('public_code', 'like', '%'.$term.'%')))
-            ->orderByDesc('status')->orderBy('name')->paginate(30, ['*'], 'products_page')->withQueryString() : null;
-        $candidateIds = $candidates->pluck('id')->map(fn ($id) => (int) $id)->all();
-        return view('admin-views.order.center.reassign', compact('workItem', 'candidates', 'vendors', 'browseSeller', 'browseProducts', 'candidateIds'));
+        $request->validate(['q' => ['nullable', 'string', 'max:100']]);
+        $workItem = $this->workItem($item);
+        $term = mb_strtolower(trim((string) $request->query('q')));
+        // Vendors that can take this product right now; the search box filters them by shop name only.
+        $candidates = $service->candidates($workItem)
+            ->filter(fn ($product) => $term === '' || str_contains(mb_strtolower((string) $product->seller?->shop?->name), $term))
+            ->values();
+        $vendors = Seller::query()->where('status', 'approved')->where('id', '<>', $workItem->seller_id)
+            ->whereHas('shop')->with('shop:id,seller_id,name')->withCount(['product as products_count' => fn ($query) => $query->where('added_by', 'seller')])
+            ->get(['id'])->sortBy(fn ($seller) => mb_strtolower((string) $seller->shop?->name))->values();
+
+        return view('admin-views.order.center.reassign', compact('workItem', 'candidates', 'vendors'));
+    }
+
+    /** One vendor's catalogue for the "all vendors" window: availability, price and whether it can take this product. */
+    public function vendorProducts(int $item, int $seller, OrderItemReassignmentService $service): JsonResponse
+    {
+        $workItem = $this->workItem($item);
+        $vendor = Seller::query()->where('status', 'approved')->where('id', '<>', $workItem->seller_id)->whereHas('shop')->with('shop:id,seller_id,name')->findOrFail($seller);
+        $eligible = $service->candidates($workItem)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $qty = (int) ($workItem->line?->qty ?? 1);
+        $products = Product::query()->withoutGlobalScopes()->with('category:id,name')
+            ->where('added_by', 'seller')->where('user_id', $vendor->id)
+            ->orderByDesc('status')->orderBy('name')->limit(300)->get()
+            ->map(fn (Product $product) => [
+                'id' => (int) $product->id,
+                'name' => (string) $product->name,
+                'code' => $product->public_code ?: '#'.$product->id,
+                'category' => $product->category?->name,
+                'price' => webCurrencyConverter((float) $product->unit_price),
+                'stock' => (int) $product->current_stock,
+                'available' => (int) $product->status === 1 && (int) $product->request_status === 1 && (int) $product->current_stock >= $qty,
+                'eligible' => in_array((int) $product->id, $eligible, true),
+                'url' => route('admin.products.view', ['addedBy' => 'vendor', 'id' => $product->id]),
+            ]);
+
+        return response()->json(['vendor' => ['id' => (int) $vendor->id, 'name' => $vendor->shop?->name,
+            'reference' => AdministrativeReferenceService::format('seller', (int) $vendor->id)], 'products' => $products])
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function store(Request $request, int $item, OrderItemReassignmentService $service): RedirectResponse
     {
         $data = $request->validate([
-            'target_product_id' => ['required','integer','exists:products,id'],
-            'reason' => ['required','string','min:5','max:2000'],
+            'target_product_id' => ['required', 'integer', 'exists:products,id'],
+            'reason' => ['nullable', 'string', 'max:2000'],
             'identity_confirmed' => ['accepted'],
         ]);
+        $target = Product::query()->withoutGlobalScopes()->with('seller.shop')->find((int) $data['target_product_id']);
+        $reason = trim((string) ($data['reason'] ?? ''));
+        if (mb_strlen($reason) < 5) {
+            $reason = 'إعادة توجيه من الإدارة إلى '.($target?->seller?->shop?->name ?? 'تاجر #'.$target?->user_id);
+        }
         try {
             if (OrderWorkItem::query()->findOrFail($item)->status === 'awaiting_admin') {
-                $order = $service->saveChoice($item, (int) $data['target_product_id'], (int) auth('admin')->id(), trim($data['reason']), true);
-                return redirect()->route('admin.orders.admin-gate.show', $order->id)->with('success', 'تم حفظ اختيار التاجر للمراجعة.');
+                $order = $service->saveChoice($item, (int) $data['target_product_id'], (int) auth('admin')->id(), $reason, true);
+                return redirect()->route('admin.orders.admin-gate.show', $order->id)->with('success', 'تم حفظ اختيار التاجر. راجع سعر التاجر وسعر بيع العميل ثم أرسل الطلب.');
             }
-            $replacement = $service->transfer($item, (int) $data['target_product_id'],
-                (int) auth('admin')->id(), trim($data['reason']), true);
+            $replacement = $service->transfer($item, (int) $data['target_product_id'], (int) auth('admin')->id(), $reason, true);
             return redirect()->route('admin.orders.admin-gate.show', $replacement->id)
-                ->with('success', 'تم نقل المنتج إلى طلب التاجر البديل. راجع السعر والشحن ثم أرسله.');
+                ->with('success', 'تم نقل المنتج إلى التاجر الجديد. راجع سعر التاجر وسعر بيع العميل والشحن ثم أرسله.');
         } catch (DomainException $exception) {
             return back()->withInput()->withErrors(['reassignment' => $exception->getMessage()]);
         }
+    }
+
+    private function workItem(int $item): OrderWorkItem
+    {
+        $workItem = OrderWorkItem::query()->with(['order.customer', 'line', 'seller.shop'])->findOrFail($item);
+        abort_unless(in_array($workItem->status, self::STATUSES, true), 404);
+
+        return $workItem;
     }
 }
