@@ -57,7 +57,8 @@ class OrderItemReassignmentController extends Controller
             ]);
 
         return response()->json(['vendor' => ['id' => (int) $vendor->id, 'name' => $vendor->shop?->name,
-            'reference' => AdministrativeReferenceService::format('seller', (int) $vendor->id)], 'products' => $products])
+            'reference' => AdministrativeReferenceService::format('seller', (int) $vendor->id),
+            'url' => route('admin.vendors.view', ['id' => $vendor->id])], 'products' => $products])
             ->header('Cache-Control', 'private, no-store');
     }
 

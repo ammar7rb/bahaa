@@ -3,6 +3,42 @@
 @section('title', 'إعادة تعيين منتج لتاجر')
 
 @section('content')
+{{-- Kept inside the content: in-panel navigation swaps #content only, not <head> styles. --}}
+<style>
+.ra-page .ra-original{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;margin-bottom:14px;border:1px solid var(--bs-border-color,#e3eaf4);border-radius:14px;background:var(--bs-body-bg,#fff)}
+.ra-page .ra-original>div{display:flex;flex-direction:column;gap:2px}
+.ra-page .ra-label{font-size:12px;color:var(--bs-secondary-color,#5b6b80)}
+.ra-page .ra-hint{font-size:13px;color:#2563eb;background:rgba(37,99,235,.08);padding:6px 12px;border-radius:50px}
+.ra-page .ra-card{border-radius:14px;overflow:hidden}
+.ra-page .ra-card-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+.ra-page .ra-title{font-size:16px;font-weight:800;margin:0}
+.ra-page .ra-search{display:flex;gap:6px;flex:1 1 320px;max-width:520px}
+.ra-page td{font-size:13px}
+.ra-modal .modal-content{border-radius:18px;overflow:hidden}
+.ra-modal-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--bs-border-color,#eef2f7)}
+.ra-modal-title{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:800;margin:0}
+.ra-close{display:inline-grid;place-items:center;width:36px;height:36px;padding:0;border:1px solid var(--bs-border-color,#d9e2ee);border-radius:10px;background:transparent;color:inherit;flex-shrink:0;font-size:22px;line-height:1}
+.ra-close:hover,.ra-close:focus-visible{border-color:#dc2626;color:#dc2626}
+.ra-modal-search{padding:12px 20px}
+.ra-vendors,.ra-products{list-style:none;margin:0;padding:0}
+.ra-vendors li,.ra-products li{display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid var(--bs-border-color,#eef2f7)}
+.ra-vendors li:last-child,.ra-products li:last-child{border-bottom:0}
+.ra-vendor{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;flex:1}
+.ra-vendor-name{font-weight:800;color:#2563eb;overflow-wrap:anywhere}
+.ra-vendor-ref{font-size:12px;font-weight:700;color:#2563eb;background:rgba(37,99,235,.1);padding:1px 8px;border-radius:50px}
+.ra-modal a{text-decoration:none}
+.ra-vendor-name:hover,.ra-vendor-ref:hover,.ra-product a:hover{text-decoration:underline}
+.ra-count{font-size:12px;color:var(--bs-secondary-color,#5b6b80);white-space:nowrap}
+.ra-icon{display:inline-grid;place-items:center;width:38px;height:38px;border:1px solid var(--bs-border-color,#d9e2ee);border-radius:10px;background:transparent;color:inherit;flex-shrink:0;cursor:pointer}
+.ra-icon:hover,.ra-icon:focus-visible{border-color:#2563eb;color:#2563eb}
+.ra-products li{flex-wrap:wrap}
+.ra-product{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 220px}
+.ra-product a{font-weight:700;overflow-wrap:anywhere}
+.ra-product small{color:var(--bs-secondary-color,#5b6b80)}
+.ra-price{font-weight:800;white-space:nowrap}
+.co-tag{display:inline-flex;align-items:center;padding:2px 9px;border-radius:50px;font-size:11px;font-weight:700;background:rgba(100,116,139,.14);white-space:nowrap}
+.co-tag.is-good{background:rgba(22,163,74,.14);color:#16a34a}.co-tag.is-bad{background:rgba(220,38,38,.14);color:#dc2626}
+</style>
 @php($line = $workItem->line)
 @php($order = $workItem->order)
 @php($productName = $line ? (json_decode($line->getRawOriginal('product_details') ?? '{}', true)['name'] ?? null) : null)
@@ -65,122 +101,132 @@
     </form>
 </div>
 
-{{-- All vendors; the eye icon shows what that vendor sells, whether it is available and its price. --}}
-<div class="modal fade" id="ra-vendors" tabindex="-1" aria-labelledby="ra-vendors-title" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content" dir="rtl">
-        <div class="modal-header">
-            <h3 class="modal-title fs-5" id="ra-vendors-title" data-ra-title>كل التجار</h3>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+{{-- Window 1: all vendors. The eye icon opens window 2 with that vendor's products and prices. --}}
+<div class="modal fade ra-modal" id="ra-vendors" tabindex="-1" aria-labelledby="ra-vendors-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content" dir="rtl">
+        <div class="ra-modal-head">
+            <h3 class="ra-modal-title" id="ra-vendors-title">كل التجار <span class="co-tag">{{ $vendors->count() }}</span></h3>
+            <button type="button" class="ra-close" data-bs-dismiss="modal" aria-label="إغلاق">×</button>
+        </div>
+        <div class="ra-modal-search"><input type="search" class="form-control" placeholder="ابحث باسم التاجر أو رقم حسابه" aria-label="ابحث باسم التاجر" data-ra-filter></div>
+        <div class="modal-body pt-0">
+            <ul class="ra-vendors">
+                @foreach($vendors as $vendor)
+                    @php($vendorRef = \App\Services\AdministrativeReferenceService::format('seller', (int) $vendor->id))
+                    @php($vendorUrl = route('admin.vendors.view', ['id' => $vendor->id]))
+                    <li data-ra-name="{{ mb_strtolower((string) $vendor->shop?->name.' '.$vendorRef) }}">
+                        <div class="ra-vendor">
+                            <a class="ra-vendor-name" href="{{ $vendorUrl }}" target="_blank" rel="noopener">{{ $vendor->shop?->name }}</a>
+                            <a class="ra-vendor-ref" href="{{ $vendorUrl }}" target="_blank" rel="noopener"><bdi dir="ltr">{{ $vendorRef }}</bdi></a>
+                        </div>
+                        <span class="ra-count">{{ $vendor->products_count }} منتج</span>
+                        <button type="button" class="ra-icon" data-ra-open="{{ route('admin.orders.reassignment.vendor-products', [$workItem->id, $vendor->id]) }}" title="عرض منتجات التاجر" aria-label="عرض منتجات {{ $vendor->shop?->name }}"><i class="fi fi-rr-eye" aria-hidden="true"></i></button>
+                    </li>
+                @endforeach
+            </ul>
+            <p class="text-muted text-center my-4" data-ra-empty hidden>مفيش تاجر بالاسم ده.</p>
+        </div>
+    </div></div>
+</div>
+
+{{-- Window 2: one vendor's products. --}}
+<div class="modal fade ra-modal" id="ra-products" tabindex="-1" aria-labelledby="ra-products-title" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content" dir="rtl">
+        <div class="ra-modal-head">
+            <div class="ra-vendor">
+                <a class="ra-vendor-name" id="ra-products-title" href="#" target="_blank" rel="noopener" data-ra-vendor-name>…</a>
+                <a class="ra-vendor-ref" href="#" target="_blank" rel="noopener" data-ra-vendor-ref></a>
+            </div>
+            <div class="d-flex gap-2 align-items-center">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-ra-back>كل التجار</button>
+                <button type="button" class="ra-close" data-bs-dismiss="modal" aria-label="إغلاق">×</button>
+            </div>
         </div>
         <div class="modal-body">
-            <div data-ra-list>
-                <input type="search" class="form-control mb-2" placeholder="ابحث باسم التاجر" aria-label="ابحث باسم التاجر" data-ra-filter>
-                <ul class="ra-vendors">
-                    @foreach($vendors as $vendor)
-                        <li data-ra-name="{{ mb_strtolower((string) $vendor->shop?->name) }}">
-                            <span><span class="fw-semibold">{{ $vendor->shop?->name }}</span> <small class="text-muted"><bdi dir="ltr">{{ \App\Services\AdministrativeReferenceService::format('seller', (int) $vendor->id) }}</bdi> · {{ $vendor->products_count }} منتج</small></span>
-                            <button type="button" class="ra-icon" data-ra-open="{{ route('admin.orders.reassignment.vendor-products', [$workItem->id, $vendor->id]) }}" title="عرض منتجات التاجر" aria-label="عرض منتجات {{ $vendor->shop?->name }}"><i class="fi fi-rr-eye" aria-hidden="true"></i></button>
-                        </li>
-                    @endforeach
-                </ul>
-                <p class="text-muted text-center my-3" data-ra-empty hidden>مفيش تاجر بالاسم ده.</p>
-            </div>
-            <div data-ra-products hidden>
-                <button type="button" class="btn btn-sm btn-outline-secondary mb-2" data-ra-back><i class="fi fi-rr-arrow-small-right" aria-hidden="true"></i> كل التجار</button>
-                <p class="small text-muted mb-2">«إعادة توجيه» بيظهر للمنتج المطابق للأصلي بس. لو لقيت منتج مشابه ومش متاح، اربطه بنفس مجموعة المنتج من <a href="{{ route('admin.products.groups.index') }}" target="_blank" rel="noopener">مجموعات المنتجات</a>.</p>
-                <div class="table-responsive"><table class="table table-sm align-middle mb-0">
-                    <thead><tr><th>المنتج</th><th>السعر</th><th>المتاح</th><th>الحالة</th><th></th></tr></thead>
-                    <tbody data-ra-rows></tbody>
-                </table></div>
-            </div>
+            <p class="text-muted text-center my-4" data-ra-status>جاري التحميل…</p>
+            <ul class="ra-products" data-ra-rows></ul>
+            <p class="small text-muted mt-3 mb-0">«إعادة توجيه» بيظهر للمنتج المطابق للأصلي بس. لو لقيت منتج مشابه، اربطه بنفس مجموعة المنتج من <a href="{{ route('admin.products.groups.index') }}" target="_blank" rel="noopener">مجموعات المنتجات</a> وارجع هنا.</p>
         </div>
     </div></div>
 </div>
 @endsection
 
-@push('css_or_js')
-<style>
-.ra-page .ra-original{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;margin-bottom:14px;border:1px solid var(--bs-border-color,#e3eaf4);border-radius:14px;background:var(--bs-body-bg,#fff)}
-.ra-page .ra-original>div{display:flex;flex-direction:column;gap:2px}
-.ra-page .ra-label{font-size:12px;color:var(--bs-secondary-color,#5b6b80)}
-.ra-page .ra-hint{font-size:13px;color:#2563eb;background:rgba(37,99,235,.08);padding:6px 12px;border-radius:50px}
-.ra-page .ra-card{border-radius:14px;overflow:hidden}
-.ra-page .ra-card-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
-.ra-page .ra-title{font-size:16px;font-weight:800;margin:0}
-.ra-page .ra-search{display:flex;gap:6px;flex:1 1 320px;max-width:520px}
-.ra-page td{font-size:13px}
-.ra-vendors{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
-.ra-vendors li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 4px;border-bottom:1px solid var(--bs-border-color,#eef2f7)}
-.ra-icon{display:inline-grid;place-items:center;width:34px;height:34px;border:1px solid var(--bs-border-color,#d9e2ee);border-radius:10px;background:transparent;color:inherit;flex-shrink:0}
-.ra-icon:hover,.ra-icon:focus-visible{border-color:#2563eb;color:#2563eb}
-.co-tag{display:inline-flex;align-items:center;padding:2px 9px;border-radius:50px;font-size:11px;font-weight:700;background:rgba(100,116,139,.14);white-space:nowrap}
-.co-tag.is-good{background:rgba(22,163,74,.14);color:#16a34a}.co-tag.is-bad{background:rgba(220,38,38,.14);color:#dc2626}
-</style>
+
+{{-- Runs at the end of <body>, after the windows and Bootstrap exist. --}}
+@push('script')
 <script>
 (function () {
     var form = document.getElementById('ra-form');
-    var modal = document.getElementById('ra-vendors');
-    if (!form || !modal) return;
-    var list = modal.querySelector('[data-ra-list]'), pane = modal.querySelector('[data-ra-products]');
-    var rows = modal.querySelector('[data-ra-rows]'), title = modal.querySelector('[data-ra-title]');
+    var vendorsModal = document.getElementById('ra-vendors'), productsModal = document.getElementById('ra-products');
+    if (!form || !vendorsModal || !productsModal || !window.bootstrap) return;
+    var vendors = bootstrap.Modal.getOrCreateInstance(vendorsModal), products = bootstrap.Modal.getOrCreateInstance(productsModal);
+    var rows = productsModal.querySelector('[data-ra-rows]'), status = productsModal.querySelector('[data-ra-status]');
+    var vendorName = productsModal.querySelector('[data-ra-vendor-name]'), vendorRef = productsModal.querySelector('[data-ra-vendor-ref]');
+
+    function el(tag, className, text) { var node = document.createElement(tag); if (className) node.className = className; if (text !== undefined) node.textContent = text; return node; }
 
     function redirect(productId, vendor) {
         form.querySelector('[name="target_product_id"]').value = productId;
         form.querySelector('[name="reason"]').value = (document.getElementById('ra-reason') || {}).value || '';
         form.setAttribute('data-confirm-message', 'هيتحول المنتج إلى «' + vendor + '» وترجع لمراجعة سعر التاجر وسعر بيع العميل. متأكد إن المنتج مطابق؟');
-        // Close the vendors window first so the confirmation dialog keeps keyboard focus.
-        var open = window.bootstrap && window.bootstrap.Modal && window.bootstrap.Modal.getInstance(modal);
-        if (open) open.hide();
+        // Close any window first so the confirmation dialog keeps keyboard focus.
+        vendors.hide(); products.hide();
         form.requestSubmit ? form.requestSubmit() : form.submit();
     }
-    document.addEventListener('click', function (event) {
-        var button = event.target.closest('[data-ra-redirect]');
-        if (button) redirect(button.getAttribute('data-ra-redirect'), button.getAttribute('data-ra-vendor'));
+    [document.querySelector('.ra-page'), productsModal].forEach(function (root) {
+        if (root) root.addEventListener('click', function (event) {
+            var button = event.target.closest('[data-ra-redirect]');
+            if (button) redirect(button.getAttribute('data-ra-redirect'), button.getAttribute('data-ra-vendor'));
+        });
     });
 
-    modal.querySelector('[data-ra-filter]').addEventListener('input', function () {
+    vendorsModal.querySelector('[data-ra-filter]').addEventListener('input', function () {
         var term = this.value.trim().toLowerCase(), shown = 0;
-        modal.querySelectorAll('.ra-vendors li').forEach(function (item) {
+        vendorsModal.querySelectorAll('.ra-vendors li').forEach(function (item) {
             var match = !term || item.getAttribute('data-ra-name').indexOf(term) !== -1;
             item.hidden = !match; if (match) shown++;
         });
-        modal.querySelector('[data-ra-empty]').hidden = shown > 0;
+        vendorsModal.querySelector('[data-ra-empty]').hidden = shown > 0;
     });
 
-    function cell(text, className) { var td = document.createElement('td'); td.textContent = text; if (className) td.className = className; return td; }
-    function showList() { pane.hidden = true; list.hidden = false; title.textContent = 'كل التجار'; }
-    modal.querySelector('[data-ra-back]').addEventListener('click', showList);
-    modal.addEventListener('hidden.bs.modal', showList);
+    productsModal.querySelector('[data-ra-back]').addEventListener('click', function () {
+        productsModal.addEventListener('hidden.bs.modal', function () { vendors.show(); }, {once: true});
+        products.hide();
+    });
 
-    modal.querySelectorAll('[data-ra-open]').forEach(function (button) {
+    function render(data) {
+        vendorName.textContent = data.vendor.name || ''; vendorName.href = data.vendor.url;
+        vendorRef.textContent = data.vendor.reference; vendorRef.href = data.vendor.url;
+        status.hidden = data.products.length > 0; status.textContent = 'التاجر ده مالوش منتجات.';
+        data.products.forEach(function (product) {
+            var li = el('li'), info = el('div', 'ra-product'), link = el('a', '', product.name);
+            link.href = product.url; link.target = '_blank'; link.rel = 'noopener';
+            info.appendChild(link);
+            info.appendChild(el('small', '', product.code + (product.category ? ' · ' + product.category : '') + ' · المتاح ' + product.stock));
+            li.appendChild(info);
+            li.appendChild(el('span', 'ra-price', product.price));
+            li.appendChild(el('span', 'co-tag ' + (product.available ? 'is-good' : 'is-bad'), product.available ? 'متاح' : 'غير متاح'));
+            if (product.eligible) {
+                var go = el('button', 'btn btn-sm btn-primary', 'إعادة توجيه'); go.type = 'button';
+                go.setAttribute('data-ra-redirect', product.id); go.setAttribute('data-ra-vendor', data.vendor.name || '');
+                li.appendChild(go);
+            } else { li.appendChild(el('small', 'text-muted', 'غير مطابق')); }
+            rows.appendChild(li);
+        });
+    }
+
+    vendorsModal.querySelectorAll('[data-ra-open]').forEach(function (button) {
         button.addEventListener('click', function () {
-            list.hidden = true; pane.hidden = false; title.textContent = 'جاري التحميل…';
-            rows.innerHTML = '';
+            var item = button.closest('li'), name = item.querySelector('.ra-vendor-name');
+            vendorName.textContent = name.textContent; vendorName.href = name.href;
+            vendorRef.textContent = item.querySelector('.ra-vendor-ref').textContent; vendorRef.href = name.href;
+            rows.innerHTML = ''; status.hidden = false; status.textContent = 'جاري التحميل…';
+            vendorsModal.addEventListener('hidden.bs.modal', function () { products.show(); }, {once: true});
+            vendors.hide();
             fetch(button.getAttribute('data-ra-open'), {headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}, credentials: 'same-origin'})
                 .then(function (response) { if (!response.ok) throw new Error(); return response.json(); })
-                .then(function (data) {
-                    title.textContent = 'منتجات ' + (data.vendor.name || '') + ' · ' + data.vendor.reference;
-                    if (!data.products.length) { var empty = document.createElement('tr'); empty.appendChild(cell('التاجر ده مالوش منتجات.', 'text-center text-muted p-3')).colSpan = 5; rows.appendChild(empty); return; }
-                    data.products.forEach(function (product) {
-                        var tr = document.createElement('tr');
-                        var name = document.createElement('td'), link = document.createElement('a');
-                        link.href = product.url; link.target = '_blank'; link.rel = 'noopener'; link.textContent = product.name;
-                        var meta = document.createElement('div'); meta.className = 'small text-muted'; meta.textContent = product.code + (product.category ? ' · ' + product.category : '');
-                        name.appendChild(link); name.appendChild(meta); tr.appendChild(name);
-                        tr.appendChild(cell(product.price)); tr.appendChild(cell(String(product.stock)));
-                        var state = document.createElement('td'), tag = document.createElement('span');
-                        tag.className = 'co-tag ' + (product.available ? 'is-good' : 'is-bad'); tag.textContent = product.available ? 'متاح' : 'غير متاح';
-                        state.appendChild(tag); tr.appendChild(state);
-                        var action = document.createElement('td'); action.className = 'text-end';
-                        if (product.eligible) {
-                            var go = document.createElement('button'); go.type = 'button'; go.className = 'btn btn-sm btn-primary';
-                            go.textContent = 'إعادة توجيه'; go.setAttribute('data-ra-redirect', product.id); go.setAttribute('data-ra-vendor', data.vendor.name || '');
-                            action.appendChild(go);
-                        } else { action.appendChild(Object.assign(document.createElement('small'), {className: 'text-muted', textContent: 'غير مطابق'})); }
-                        tr.appendChild(action); rows.appendChild(tr);
-                    });
-                })
-                .catch(function () { title.textContent = 'تعذّر تحميل منتجات التاجر. حاول تاني.'; });
+                .then(render)
+                .catch(function () { status.hidden = false; status.textContent = 'تعذّر تحميل منتجات التاجر. حاول تاني.'; });
         });
     });
 })();
