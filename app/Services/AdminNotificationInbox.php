@@ -87,6 +87,7 @@ class AdminNotificationInbox
         }
         $this->pushVendorAlerts($items);
         $this->pushOrders($items);
+        $this->pushCustomerCancellations($items);
         $read = Schema::hasTable('admin_notification_reads') ? DB::table('admin_notification_reads')->where('admin_id', auth('admin')->id())->pluck('event_key')->flip() : collect();
         return $items->unique('key')->map(fn ($item) => $item + ['unread' => !$read->has($item['key'])])->sortByDesc('time')->values();
     }
@@ -183,6 +184,25 @@ class AdminNotificationInbox
             $items->push($this->item('order:payment:'.$first->id, 'order_payments', 'إثبات دفع لطلب #'.$order->id, $subject($order),
                 number_format($amount, 2).' ج.م · '.($paid ? 'تم اعتماد الدفع' : 'بانتظار مراجعة الدفع'),
                 $groupProofs->max('created_at'), route('admin.payment-reviews.index', ['record_type' => 'customer_order', 'record_id' => $order->id]), 'credit-card'));
+        }
+    }
+
+    /** Orders the customer canceled (last 14 days): the administration contacts the vendor and the customer. */
+    private function pushCustomerCancellations(\Illuminate\Support\Collection $items): void
+    {
+        if (!Helpers::module_permission_check('orders') || !Schema::hasTable('order_logistics_events') || !Schema::hasColumn('order_logistics_events', 'order_status')) return;
+        $events = DB::table('order_logistics_events')->where('order_status', 'canceled')->where('actor_type', 'customer')
+            ->where('created_at', '>=', now()->subDays(self::WINDOW_DAYS))->orderByDesc('id')->limit(200)
+            ->get(['id', 'order_id', 'actor_id', 'note', 'created_at'])->unique('order_id');
+        if ($events->isEmpty()) return;
+        $customers = DB::table('users')->whereIn('id', $events->pluck('actor_id')->filter()->unique())->get(['id', 'f_name', 'l_name'])->keyBy('id');
+        foreach ($events as $event) {
+            $customer = $customers->get($event->actor_id);
+            $name = trim(($customer->f_name ?? '').' '.($customer->l_name ?? ''));
+            $items->push($this->item('order:customer-canceled:'.$event->order_id, 'orders', 'العميل ألغى الطلب #'.$event->order_id,
+                ($name !== '' ? $name.' · ' : '').translate('customer').' #'.$event->actor_id,
+                $event->note ? 'السبب: '.$event->note : 'تواصل مع التاجر والعميل من صفحة الطلب.',
+                $event->created_at, route('admin.orders.details', $event->order_id), 'cross-circle'));
         }
     }
 

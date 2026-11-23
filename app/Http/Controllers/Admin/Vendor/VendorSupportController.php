@@ -33,6 +33,27 @@ class VendorSupportController extends Controller
         });
         return redirect()->route('admin.vendor-support.show', $thread);
     }
+    /** "Contact the vendor" from an order: reuse the open chat about that order, or start one. */
+    public function openForOrder(Request $request)
+    {
+        $data = $request->validate(['order_id' => 'required|integer|min:1']);
+        $order = \App\Models\Order::query()->where('seller_is', 'seller')->findOrFail((int) $data['order_id']);
+        $hasOrder = \Illuminate\Support\Facades\Schema::hasColumn('vendor_support_threads', 'order_id');
+        $thread = DB::transaction(function () use ($order, $hasOrder) {
+            Seller::whereKey($order->seller_id)->lockForUpdate()->firstOrFail();
+            $open = VendorSupportThread::query()->where('seller_id', $order->seller_id)->where('status', 'open')
+                ->when($hasOrder, fn ($query) => $query->where('order_id', $order->id), fn ($query) => $query->where('subject', 'بخصوص الطلب #'.$order->id))
+                ->latest('id')->first();
+            if ($open) return $open;
+            $attributes = ['seller_id' => $order->seller_id, 'created_by_admin_id' => auth('admin')->id(), 'subject' => 'بخصوص الطلب #'.$order->id];
+            if ($hasOrder) $attributes['order_id'] = $order->id;
+            $thread = VendorSupportThread::create($attributes);
+            DB::afterCommit(fn () => VendorInboxService::forget((int) $thread->seller_id));
+            return $thread;
+        });
+        return redirect()->route('admin.vendor-support.show', $thread);
+    }
+
     /** One payload for the page and the live chat poll. */
     private function payload(VendorSupportThread $thread): array
     {

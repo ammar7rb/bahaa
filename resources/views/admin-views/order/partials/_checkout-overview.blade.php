@@ -47,6 +47,10 @@
             'rate' => $vendor ? (float) ($approvedPricing?->snapshot['company_commission_rate'] ?? $coCommission->getSummary($vendor)['effective_rate']) : 0.0,
         ];
     }
+    $coStops = app(\App\Services\OrderCancellationCaseService::class)->labels($coParts->flatMap->workItems);
+    $coVendorStop = ['رفضه التاجر قبل القبول', 'ألغاه التاجر بعد القبول', 'ألغاه التاجر'];
+    $coCanContact = \App\Utils\Helpers::module_permission_check('people');
+    $coCustomerCanceled = false;
     $coEditable = collect($coRows)->filter(fn ($row) => $row['vendor'] && !$row['released'] && !$row['special']);
     $coCanComplete = $coPaid && $coEditable->isNotEmpty() && $coEditable->every(fn ($row) => $row['pricing']['complete']);
 @endphp
@@ -83,6 +87,32 @@
                     <h3>{{ $row['title'] }}</h3>
                     <small class="text-muted">طلب داخلي <a href="{{ route('admin.orders.details', ['id' => $part->id, 'full' => 1]) }}">#{{ $part->id }}</a>@if($part->details->isNotEmpty()) · <bdi class="co-code" title="كود المنتج داخل الطلب">{{ $part->details->sortBy('id')->map(fn ($detail) => $coCodes->get((int) $detail->id))->filter()->implode('، ') }}</bdi>@endif · {{ translate($part->order_status) }}</small>
                 </header>
+                @php $vendorStops = $part->workItems->filter(fn ($work) => in_array($coStops->get($work->id), $coVendorStop, true)); @endphp
+                @php $customerStop = $part->workItems->contains(fn ($work) => $coStops->get($work->id) === 'ألغاه العميل'); @endphp
+                @if($vendorStops->isNotEmpty())
+                    {{-- The customer is never told about a vendor's cancellation; the administration routes it to another vendor. --}}
+                    <div class="co-alert is-vendor" role="alert">
+                        <div><i class="fi fi-rr-exclamation" aria-hidden="true"></i> <b>{{ $coStops->get($vendorStops->first()->id) }}</b>
+                            <small class="d-block">العميل مش هيوصله أي إشعار بالإلغاء. وجّه المنتج لتاجر آخر.</small></div>
+                        <div class="co-alert-actions">
+                            @foreach($vendorStops as $work)
+                                <a class="btn btn-sm btn-warning" href="{{ route('admin.orders.reassignment.show', $work->id) }}"><i class="fi fi-rr-shuffle" aria-hidden="true"></i> توجيه لتاجر آخر@if($vendorStops->count() > 1) <bdi>{{ $coCodes->get((int) $work->order_detail_id) }}</bdi>@endif</a>
+                            @endforeach
+                        </div>
+                    </div>
+                @elseif($customerStop)
+                    @php $coCustomerCanceled = true; @endphp
+                    <div class="co-alert is-customer" role="status">
+                        <div><i class="fi fi-rr-cross-circle" aria-hidden="true"></i> <b>العميل ألغى الطلب</b>
+                            <small class="d-block">تواصل مع التاجر ومع العميل لو محتاج توضيح.</small></div>
+                        @if($coCanContact)
+                            <div class="co-alert-actions">
+                                @if($part->seller_is === 'seller')<button type="submit" class="btn btn-sm btn-outline-primary" form="co-contact-vendor-{{ $part->id }}" formnovalidate><i class="fi fi-rr-comment" aria-hidden="true"></i> تواصل مع التاجر</button>@endif
+                                @if($coLead->customer_id && !$coLead->is_guest)<button type="button" class="btn btn-sm btn-outline-primary" onclick="document.getElementById('co-contact-customer').showModal()"><i class="fi fi-rr-user" aria-hidden="true"></i> تواصل مع العميل</button>@endif
+                            </div>
+                        @endif
+                    </div>
+                @endif
                 @foreach($row['pricing']['lines'] as $line)
                     @php $detail = $row['lines']->get($line['line_id']); @endphp
                     @php $product = $detail?->productAllStatus; @endphp
@@ -149,6 +179,30 @@
         @endforeach
     </div>
 </form>
+@if($coCanContact)
+    @foreach($coParts as $part)
+        @if($part->seller_is === 'seller' && $part->workItems->contains(fn ($work) => $coStops->get($work->id) === 'ألغاه العميل'))
+            <form method="post" action="{{ route('admin.vendor-support.order') }}" id="co-contact-vendor-{{ $part->id }}" hidden>@csrf<input type="hidden" name="order_id" value="{{ $part->id }}"></form>
+        @endif
+    @endforeach
+    @if($coCustomerCanceled && $coLead->customer_id && !$coLead->is_guest)
+        <dialog id="co-contact-customer" class="co-dialog" aria-labelledby="co-contact-customer-title" dir="rtl">
+            <form method="post" action="{{ route('admin.support-ticket.start') }}">
+                @csrf
+                <input type="hidden" name="customer_id" value="{{ $coLead->customer_id }}">
+                <h3 id="co-contact-customer-title">تواصل مع العميل</h3>
+                <label class="form-label" for="co-contact-subject">الموضوع</label>
+                <input id="co-contact-subject" class="form-control" name="subject" maxlength="100" required value="بخصوص طلبك #{{ $coLead->id }}">
+                <label class="form-label mt-2" for="co-contact-message">أول رسالة</label>
+                <textarea id="co-contact-message" class="form-control" name="message" rows="3" maxlength="189" required>بخصوص إلغاء طلبك #{{ $coLead->id }}، حابين نتأكد من سبب الإلغاء ونساعدك.</textarea>
+                <div class="d-flex gap-2 justify-content-end mt-3">
+                    <button type="button" class="btn btn-outline-secondary" onclick="this.closest('dialog').close()">رجوع</button>
+                    <button class="btn btn-primary">فتح المحادثة</button>
+                </div>
+            </form>
+        </dialog>
+    @endif
+@endif
 @php
     // Parts the customer canceled after paying: the company refunds them to the customer's purchase wallet.
     $coRefunds = $coParts->filter(fn ($part) => $part->order_status === 'canceled' && $part->payment_status === 'paid' && !$part->is_guest && $part->customer_id)
@@ -171,6 +225,12 @@
                 <header class="co-part-head"><h3>طلب داخلي #{{ $refund->part->id }} · ملغي</h3><small class="text-muted">المدفوع <bdi>{{ $coMoney($refund->amount) }}</bdi></small></header>
                 @if($refund->settled)
                     <div class="co-sent"><i class="fi fi-rr-check-circle" aria-hidden="true"></i> تم رد <bdi>{{ $coMoney($refund->settled->refund_amount ?? 0) }}</bdi> للعميل.</div>
+                @elseif(!$refund->eligible && ($refundVendorStops = $refund->part->workItems->filter(fn ($work) => in_array($coStops->get($work->id), $coVendorStop, true)))->isNotEmpty())
+                    <div class="co-alert is-vendor mb-0" role="alert">
+                        <div><i class="fi fi-rr-exclamation" aria-hidden="true"></i> <b>{{ $coStops->get($refundVendorStops->first()->id) }}</b>
+                            <small class="d-block">ده إلغاء من التاجر، مش من العميل. وجّه المنتج لتاجر آخر بدل رد المبلغ.</small></div>
+                        <div class="co-alert-actions">@foreach($refundVendorStops as $work)<a class="btn btn-sm btn-warning" href="{{ route('admin.orders.reassignment.show', $work->id) }}">توجيه لتاجر آخر</a>@endforeach</div>
+                    </div>
                 @elseif(!$refund->eligible)
                     <p class="small mb-0">الإلغاء ده مش مسجّل بطلب العميل، فالرد بيتم من <a href="{{ route('admin.orders.cancellations') }}">صفحة الإلغاءات</a>.</p>
                 @else
@@ -200,6 +260,14 @@
 .co-tag.is-good{background:rgba(22,163,74,.14);color:#16a34a}.co-tag.is-warn{background:rgba(234,179,8,.16);color:#b98500}.co-tag.is-bad{background:rgba(220,38,38,.14);color:#dc2626}.co-tag.is-info{background:rgba(37,99,235,.14);color:#3b82f6}.co-tag.is-guest{background:rgba(234,179,8,.16);color:#b98500}
 .co-overview .co-part{padding:14px;margin-top:12px;border:1px solid var(--bs-border-color,#e3eaf4);border-radius:14px;transition:border-color .16s}
 .co-overview .co-part.is-confirmed{border-color:#16a34a}
+.co-alert{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;margin:0 0 10px;border-radius:12px;border:1px solid transparent}
+.co-alert small{font-weight:400;opacity:.85}
+.co-alert.is-vendor{background:rgba(234,88,12,.1);border-color:rgba(234,88,12,.35);color:#9a3412}
+.co-alert.is-customer{background:rgba(37,99,235,.08);border-color:rgba(37,99,235,.25);color:#1e3a8a}
+.co-alert-actions{display:flex;flex-wrap:wrap;gap:6px}
+.co-dialog{width:min(460px,calc(100vw - 32px));padding:20px;border:1px solid var(--bs-border-color,#d9e2ee);border-radius:16px}
+.co-dialog::backdrop{background:rgba(15,23,42,.5)}
+.co-dialog h3{font-size:17px;font-weight:800;margin:0 0 10px}
 .co-overview .co-part-head{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:baseline;margin-bottom:10px}
 .co-overview .co-part-head h3{font-size:16px;font-weight:800;margin:0}
 .co-overview .co-line{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0}

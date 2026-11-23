@@ -293,6 +293,7 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
         Route::controller(\App\Http\Controllers\Admin\Vendor\VendorSupportController::class)->group(function () {
             Route::get('/', 'index')->name('index');
             Route::post('/', 'store')->middleware('throttle:30,1')->name('store');
+            Route::post('order', 'openForOrder')->middleware('throttle:30,1')->name('order');
             Route::get('{thread}', 'show')->name('show');
             Route::post('{thread}/reply', 'reply')->middleware('throttle:30,1')->name('reply');
             Route::post('{thread}/status', 'status')->name('status');
