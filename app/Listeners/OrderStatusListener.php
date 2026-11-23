@@ -23,7 +23,10 @@ class OrderStatusListener
     public function handle(OrderStatusEvent $event): void
     {
         if ($event->type === 'customer') {
-            app(\App\Services\CustomerCommunicationService::class)->recordOrderStatus($event->order);
+            $communication = app(\App\Services\CustomerCommunicationService::class);
+            // No in-app notice and no push when the vendor canceled: the administration handles it silently.
+            if ($event->key === 'canceled' && $communication->canceledByVendor($event->order)) return;
+            $communication->recordOrderStatus($event->order);
         }
         $this->sendNotification($event);
     }

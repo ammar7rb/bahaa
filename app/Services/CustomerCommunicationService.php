@@ -124,6 +124,8 @@ class CustomerCommunicationService
         $orderId = (int) data_get($order, 'id');
         $orderStatus = (string) data_get($order, 'order_status');
         if (data_get($order, 'is_guest') || !$customerId || !$orderId) return;
+        // A vendor's cancellation is handled by the administration (redirect to another vendor); the customer is never told.
+        if ($this->canceledByVendor($order)) return;
         $labels = ['pending' => 'قيد مراجعة الإدارة', 'confirmed' => 'تم تأكيد الطلب وإرساله للتاجر', 'processing' => 'تم قبول الطلب وجارٍ تجهيزه',
             'out_for_delivery' => 'في الطريق للتسليم', 'delivered' => 'تم التسليم', 'returned' => 'تم الإرجاع',
             'failed' => 'تعذر التسليم', 'canceled' => 'ملغي'];
@@ -131,6 +133,23 @@ class CustomerCommunicationService
         $version = hash('sha256', (string) data_get($order, 'updated_at').'|'.$orderStatus);
         $this->record($customerId, 'order-status-'.$orderId.'-'.$version,
             'تحديث الطلب #'.$orderId, 'حالة طلبك: '.$status);
+    }
+
+    /**
+     * True when the order was canceled by its vendor (or by the system on the vendor's behalf), not by
+     * the customer or the administration. Such a cancellation never reaches the customer.
+     */
+    public function canceledByVendor(object|array $order): bool
+    {
+        if ((string) data_get($order, 'order_status') !== 'canceled') return false;
+        $actor = \Illuminate\Support\Facades\Schema::hasTable('order_logistics_events')
+            ? DB::table('order_logistics_events')->where('order_id', (int) data_get($order, 'id'))->where('order_status', 'canceled')
+                ->orderByDesc('id')->value('actor_type') : null;
+        if (in_array($actor, ['customer', 'admin'], true)) return false;
+        if ($actor !== null) return true;
+        // No cancellation record yet (some vendor screens notify before recording): decide by who is acting now.
+        $request = request();
+        return auth('seller')->check() || ($request && $request->seller instanceof \App\Models\Seller);
     }
 
     /**
