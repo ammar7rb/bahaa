@@ -2672,4 +2672,5 @@ return [
 	"pending_withdrawal" => "Pending withdrawal",
 	"weight" => "Weight",
 	"Vendor_not_found" => "Vendor not found",
+	"Veterinary_Services" => "Veterinary Services",
 ];
