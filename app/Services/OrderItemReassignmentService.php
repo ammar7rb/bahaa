@@ -101,10 +101,20 @@ class OrderItemReassignmentService
     {
         $line = OrderDetail::query()->lockForUpdate()->findOrFail($item->order_detail_id);
         $sellerCanceled = $item->status === 'canceled';
-        if ($sellerCanceled && (!Schema::hasTable('order_cancellation_settlements')
-            || !DB::table('order_cancellation_settlements')->where('operation_key', 'seller:'.$item->id)
-                ->where('seller_id', $item->seller_id)->where('canceled_by', 'seller')->exists())) {
-            throw new DomainException('اعتمد سجل غرامة إلغاء التاجر قبل إعادة تعيين المنتج.');
+        if ($sellerCanceled && Schema::hasTable('order_cancellation_settlements')
+            && !DB::table('order_cancellation_settlements')->where('operation_key', 'seller:'.$item->id)->exists()) {
+            // Redirecting must not wait for a separate "confirm the vendor's cancellation" step: record it here.
+            // Its fixed fee was already assessed on the vendor when it canceled (0 before acceptance).
+            $case = app(OrderCancellationCaseService::class)->vendorCases([(int) $item->order_detail_id])->get((int) $item->order_detail_id);
+            if ($case && $case['status'] === 'canceled') {
+                try {
+                    app(OrderCancellationSettlementService::class)->chargeSeller((int) $item->id, (float) $case['fee'],
+                        $case['reason'] ?: 'إلغاء من التاجر', $adminId);
+                } catch (\Illuminate\Validation\ValidationException $exception) {
+                    // A penalty shared by several products needs its own review; it never blocks the redirect.
+                    report($exception);
+                }
+            }
         }
         $allowed = $beforeRelease
             ? $item->status === 'awaiting_admin' && !$item->sent_to_vendor_at && !$sourceOrder->admin_order_reviewed_at

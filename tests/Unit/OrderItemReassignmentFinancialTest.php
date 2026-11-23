@@ -276,6 +276,30 @@ class OrderItemReassignmentFinancialTest extends TestCase
         }
     }
 
+    public function test_vendor_canceled_product_is_redirected_without_a_separate_fee_step(): void
+    {
+        // The vendor canceled product 1 before accepting (no fee): no settlement was confirmed beforehand.
+        Schema::create('vendor_fulfillment_financial_reviews', function (Blueprint $t) {
+            $t->id(); $t->unsignedBigInteger('request_id'); $t->unsignedBigInteger('order_id'); $t->string('status')->default('pending');
+            $t->json('line_ids')->nullable(); $t->text('reason')->nullable(); $t->text('admin_note')->nullable(); $t->unsignedBigInteger('reviewed_by')->nullable(); $t->timestamp('reviewed_at')->nullable(); $t->timestamps();
+        });
+        Schema::drop('order_cancellation_settlements');
+        (require base_path('database/migrations/2026_11_08_130000_create_order_cancellation_settlements.php'))->up();
+        (require base_path('database/migrations/2026_11_06_000002_create_vendor_debt_ledger.php'))->up();
+        Schema::table('vendor_fulfillment_requests', function (Blueprint $t) {
+            foreach (['accepted_at', 'canceled_at', 'rejected_at'] as $column) $t->timestamp($column)->nullable();
+            $t->unsignedBigInteger('penalty_charge_id')->nullable();
+        });
+        DB::table('order_work_items')->where('id', 1)->update(['status' => 'canceled']);
+        DB::table('vendor_fulfillment_requests')->insert(['id' => 1, 'order_id' => 1, 'seller_id' => 10, 'status' => 'canceled', 'vendor_amount' => 30, 'shipping_amount' => 5, 'canceled_at' => now()]);
+        DB::table('vendor_fulfillment_request_items')->insert(['request_id' => 1, 'order_detail_id' => 1]);
+        DB::table('vendor_fulfillment_financial_reviews')->insert(['request_id' => 1, 'order_id' => 1, 'status' => 'pending', 'line_ids' => '[1]', 'reason' => 'vendor canceled']);
+        DB::table('vendor_fulfillment_events')->insert(['request_id' => 1, 'event_type' => 'canceled', 'metadata' => json_encode(['actor' => 'seller'])]);
+        $replacement = app(OrderItemReassignmentService::class)->transfer(1, 3, 7, 'Alternative vendor', true);
+        $this->assertSame(20, (int) $replacement->seller_id);
+        $this->assertSame(1, DB::table('order_cancellation_settlements')->where('operation_key', 'seller:1')->count(), 'the vendor cancellation was recorded on the way');
+    }
+
     public function test_full_transfer_preserves_customer_payment_and_moves_only_one_seller_entitlement(): void
     {
         $replacement = app(OrderItemReassignmentService::class)->transfer(1, 3, 7, 'Alternative vendor', true);

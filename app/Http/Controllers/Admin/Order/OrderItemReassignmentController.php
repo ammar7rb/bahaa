@@ -47,6 +47,7 @@ class OrderItemReassignmentController extends Controller
             ->map(fn (Product $product) => [
                 'id' => (int) $product->id,
                 'name' => (string) $product->name,
+                'image' => getStorageImages(path: $product->thumbnail_full_url, type: 'backend-product'),
                 'code' => $product->public_code ?: '#'.$product->id,
                 'category' => $product->category?->name,
                 'price' => webCurrencyConverter((float) $product->unit_price),
@@ -83,10 +84,11 @@ class OrderItemReassignmentController extends Controller
         try {
             if ($workItem->status === 'awaiting_admin') {
                 $order = $service->saveChoice($item, (int) $data['target_product_id'], (int) auth('admin')->id(), $reason, true, $forced);
-                return redirect()->route('admin.orders.admin-gate.show', $order->id)->with('success', 'تم حفظ اختيار التاجر. راجع سعر التاجر وسعر بيع العميل ثم أرسل الطلب.');
+                return redirect()->route('admin.orders.details', $order->id)->with('success', 'تم حفظ اختيار التاجر. راجع سعر التاجر وسعر بيع العميل ثم أرسل الطلب.');
             }
             $replacement = $service->transfer($item, (int) $data['target_product_id'], (int) auth('admin')->id(), $reason, true, $forced);
-            return redirect()->route('admin.orders.admin-gate.show', $replacement->id)
+            // Back to the order review: the new vendor's part waits for its dues, then "send".
+            return redirect()->route('admin.orders.details', $replacement->id)
                 ->with('success', 'تم نقل المنتج إلى التاجر الجديد. راجع سعر التاجر وسعر بيع العميل والشحن ثم أرسله.');
         } catch (DomainException $exception) {
             return back()->withInput()->withErrors(['reassignment' => $exception->getMessage()]);

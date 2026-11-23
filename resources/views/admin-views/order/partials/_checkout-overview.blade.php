@@ -120,10 +120,12 @@
                     @php $productUrl = $product ? route('admin.products.view', ['addedBy' => $part->seller_is === 'seller' ? 'vendor' : 'in-house', 'id' => $product->id]) : null; @endphp
                     @php $paidUnit = (float) $line['selling_unit_price'] - (float) $line['product_discount'] / max(1, (int) $line['qty']); @endphp
                     <div class="co-line">
-                        <img src="{{ getStorageImages(path: $product?->thumbnail_full_url, type: 'product') }}" alt="" width="56" height="56" loading="lazy">
+                        @php $lineImage = getStorageImages(path: $product?->thumbnail_full_url, type: 'product'); @endphp
+                        <a class="co-line-img" href="{{ $lineImage }}" target="_blank" rel="noopener" title="عرض الصورة كاملة"><img src="{{ $lineImage }}" alt="{{ $line['name'] }}" width="88" height="88" loading="lazy"></a>
                         <div class="co-line-main">
+                            <span class="co-qty" title="الكمية المطلوبة">الكمية <b>{{ $line['qty'] }}</b></span>
                             @if($productUrl)<a class="co-line-name" href="{{ $productUrl }}" target="_blank" rel="noopener">{{ $line['name'] }}</a>@else<span class="co-line-name">{{ $line['name'] }}</span>@endif
-                            <small class="co-line-vendor">التاجر: @if($row['vendor'])<a href="{{ route('admin.vendors.view', ['id' => $part->seller_id]) }}">{{ $row['vendor']->shop?->name ?? $row['vendor']->f_name }}</a> <bdi>#{{ $part->seller_id }}</bdi>@else{{ translate('inhouse') }}@endif · الكمية {{ $line['qty'] }}@if($row['work']->get($line['line_id']) && in_array($row['work']->get($line['line_id'])->status, ['awaiting_admin', 'sent_to_vendor', 'accepted', 'overdue', 'rejected'], true)) · <a href="{{ route('admin.orders.reassignment.show', $row['work']->get($line['line_id'])->id) }}">تعيين لتاجر آخر</a>@endif</small>
+                            <small class="co-line-vendor">التاجر: @if($row['vendor'])<a href="{{ route('admin.vendors.view', ['id' => $part->seller_id]) }}">{{ $row['vendor']->shop?->name ?? $row['vendor']->f_name }}</a> <bdi>#{{ $part->seller_id }}</bdi>@else{{ translate('inhouse') }}@endif @if($row['work']->get($line['line_id']) && in_array($row['work']->get($line['line_id'])->status, ['awaiting_admin', 'sent_to_vendor', 'accepted', 'overdue', 'rejected'], true)) · <a href="{{ route('admin.orders.reassignment.show', $row['work']->get($line['line_id'])->id) }}">تعيين لتاجر آخر</a>@endif</small>
                             <div class="co-tags">
                                 @if($row['vendor'])
                                     @if($row['no_package'])<span class="co-tag is-bad">التاجر غير مشترك في باقة</span>@else<span class="co-tag is-good">التاجر مشترك في باقة</span>@endif
@@ -280,9 +282,12 @@
 .co-dialog h3{font-size:17px;font-weight:800;margin:0 0 10px}
 .co-overview .co-part-head{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:baseline;margin-bottom:10px}
 .co-overview .co-part-head h3{font-size:16px;font-weight:800;margin:0}
-.co-overview .co-line{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0}
+.co-overview .co-line{display:grid;grid-template-columns:88px minmax(0,1fr) auto;gap:14px;align-items:center;padding:10px 0}
 .co-overview .co-line+.co-line{border-top:1px dashed var(--bs-border-color,#e3eaf4)}
-.co-overview .co-line img{width:56px;height:56px;object-fit:contain;border-radius:10px;border:1px solid var(--bs-border-color,#e3eaf4);background:#fff}
+.co-overview .co-line img{width:88px;height:88px;object-fit:contain;border-radius:12px;border:1px solid var(--bs-border-color,#e3eaf4);background:#fff;display:block}
+.co-overview .co-line-img:hover img{border-color:#2563eb}
+.co-overview .co-qty{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;margin-bottom:4px;padding:2px 12px;border-radius:50px;background:#1e3a8a;color:#fff;font-size:12px}
+.co-overview .co-qty b{font-size:15px}
 .co-overview .co-line-main{min-width:0;display:flex;flex-direction:column;gap:3px}
 .co-overview .co-line-name{font-weight:700;overflow-wrap:anywhere}
 .co-overview .co-code{display:inline-block;font-family:ui-monospace,Consolas,monospace;font-size:12px;font-weight:700;color:#2563eb;direction:ltr;unicode-bidi:isolate}
@@ -305,7 +310,7 @@
 .co-overview .co-edit:hover{border-color:#2563eb;color:#2563eb}
 .co-overview .co-done{color:#16a34a;font-weight:700;font-size:13px}
 .co-overview .co-sent{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;color:#16a34a;font-weight:700;font-size:13px}
-@media(max-width:767px){.co-overview .co-line{grid-template-columns:48px minmax(0,1fr)}.co-overview .co-prices{grid-column:1/-1;justify-content:flex-start;text-align:start}}
+@media(max-width:767px){.co-overview .co-line{grid-template-columns:72px minmax(0,1fr)}.co-overview .co-line img{width:72px;height:72px}.co-overview .co-prices{grid-column:1/-1;justify-content:flex-start;text-align:start}}
 </style>
 @endpush
 @push('script')

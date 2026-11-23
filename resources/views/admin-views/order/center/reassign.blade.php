@@ -34,6 +34,7 @@
 .ra-products li{flex-wrap:wrap}
 .ra-note{flex-basis:100%;font-size:12px;color:#b98500;background:rgba(234,179,8,.14);border-radius:8px;padding:3px 10px}
 .ra-product{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 220px}
+.ra-thumb{width:56px;height:56px;object-fit:contain;border-radius:10px;border:1px solid var(--bs-border-color,#e3eaf4);background:#fff;flex-shrink:0}
 .ra-product a{font-weight:700;overflow-wrap:anywhere}
 .ra-product small{color:var(--bs-secondary-color,#5b6b80)}
 .ra-price{font-weight:800;white-space:nowrap}
@@ -202,6 +203,8 @@
         status.hidden = data.products.length > 0; status.textContent = 'التاجر ده مالوش منتجات.';
         data.products.forEach(function (product) {
             var li = el('li'), info = el('div', 'ra-product'), link = el('a', '', product.name);
+            var thumb = el('img', 'ra-thumb'); thumb.src = product.image; thumb.alt = ''; thumb.loading = 'lazy'; thumb.width = 56; thumb.height = 56;
+            li.appendChild(thumb);
             link.href = product.url; link.target = '_blank'; link.rel = 'noopener';
             info.appendChild(link);
             info.appendChild(el('small', '', product.code + (product.category ? ' · ' + product.category : '') + ' · المتاح ' + product.stock));
