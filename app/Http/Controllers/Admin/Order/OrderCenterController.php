@@ -14,8 +14,6 @@ use Illuminate\View\View;
 
 class OrderCenterController extends Controller
 {
-    private const QUEUES = ['all', 'awaiting_admin', 'sent_to_vendor', 'accepted', 'processing', 'out_for_delivery', 'returned', 'failed', 'rejected', 'overdue', 'canceled', 'completed', 'guests', 'history'];
-
     /**
      * One row per customer order (checkout). A checkout split between vendors appears once;
      * it is listed in a queue when any of its product parts belongs to that queue.
@@ -39,7 +37,7 @@ class OrderCenterController extends Controller
 
         $keys = collect($page->items())->pluck('group_key')->map(fn ($k) => (string) $k);
         $orders = $keys->isEmpty() ? collect() : Order::query()
-            ->with(['customer', 'seller.shop', 'details.productAllStatus', 'workItems'])
+            ->with(['customer', 'seller.shop', 'details.productAllStatus', 'workItems.order'])
             ->where(fn ($q) => $q->whereIn('order_group_id', $keys->reject(fn ($k) => str_starts_with($k, 'single-'))->values()->all() ?: ['__none__'])
                 ->orWhereIn('id', $keys->filter(fn ($k) => str_starts_with($k, 'single-'))->map(fn ($k) => (int) substr($k, 7))->values()->all() ?: [0]))
             ->orderBy('id')->get();
@@ -50,6 +48,14 @@ class OrderCenterController extends Controller
                 ->groupBy('customer_id')->sortByDesc(fn ($g) => $g->max('id'))->first() ?? collect();
             return $parts->isEmpty() ? null : $this->presentGroup($parts->values(), $groups);
         })->filter()->values());
+        // Stopped products say who stopped them (customer, admin, vendor before/after accepting, delivery).
+        $stopLabels = app(\App\Services\OrderCancellationCaseService::class)->labels($page->getCollection()->flatMap(fn ($row) => $row->items));
+        $page->getCollection()->each(function ($row) use ($stopLabels): void {
+            $row->decisions = $row->decisions->map(function ($decision) use ($stopLabels) {
+                if ($stopLabels->has($decision->id)) $decision->label = $stopLabels->get($decision->id);
+                return $decision;
+            });
+        });
 
         $counts = [];
         foreach (array_keys(\App\Support\OrderCenterFilters::OPTIONS) as $option) {
@@ -67,7 +73,7 @@ class OrderCenterController extends Controller
         if ($request->filled('q')) {
             $term = trim((string) $request->query('q'));
             $query->where(function (Builder $search) use ($term): void {
-                $id = preg_replace('/\D+/', '', $term);
+                $id = preg_replace('/\D+/', '', \App\Support\OrderItemCode::stripFromSearch($term));
                 if ($id !== '') $search->orWhere('order_work_items.order_id', (int) $id)->orWhere('order_detail_id', (int) $id);
                 $search->orWhereHas('order', fn (Builder $order) => $order
                     ->where('transaction_ref', 'like', "%{$term}%")
@@ -104,12 +110,35 @@ class OrderCenterController extends Controller
         $due = $items->filter(fn ($i) => $i->status === 'sent_to_vendor' && $i->vendor_response_due_at)->min('vendor_response_due_at');
         $vendors = $parts->filter(fn ($p) => $p->seller_is === 'seller')->map(fn ($p) => $p->seller)->filter()->unique('id')->values();
         $customer = $lead->customer;
+        $lineById = $parts->flatMap->details->keyBy('id');
+        $decisionLabels = ['awaiting_admin' => 'بانتظار مراجعة الإدارة', 'sent_to_vendor' => 'بانتظار رد التاجر', 'overdue' => 'معلق: لم يرد التاجر خلال 24 ساعة',
+            'accepted' => 'قبله التاجر', 'rejected' => 'رفضه التاجر', 'canceled' => 'ملغي', 'completed' => 'مكتمل'];
+        // Each product with its vendor and that vendor's decision, so a partly accepted / suspended / canceled order is visible.
+        $stateList = $statuses->values();
+        $codes = \App\Support\OrderItemCode::forParts($parts);
+        $decisions = $items->values()->map(function (OrderWorkItem $item, int $index) use ($stateList, $lineById, $parts, $decisionLabels, $codes) {
+            $line = $lineById->get($item->order_detail_id);
+            $part = $parts->firstWhere('id', $item->order_id);
+            $state = $stateList[$index];
+            if (in_array($part?->order_status, ['canceled', 'returned', 'failed'], true) && $state !== 'completed') $state = 'canceled';
+            return (object) [
+                'id' => $item->id, 'code' => $codes->get((int) $item->order_detail_id), 'state' => $state, 'label' => $decisionLabels[$state] ?? $state,
+                'name' => $line?->productAllStatus?->name ?? (json_decode($line?->getRawOriginal('product_details') ?? '{}', true)['name'] ?? 'منتج'),
+                'vendor' => $part?->seller_is === 'seller' ? ($part->seller?->shop?->name ?? 'تاجر #'.$part->seller_id) : translate('inhouse'),
+                'vendor_id' => $part?->seller_is === 'seller' ? (int) $part->seller_id : null,
+                'part_id' => (int) $item->order_id, 'part_lines' => $part?->details->count() ?? 1,
+                'can_cancel' => $part && !in_array($part->order_status, ['canceled', 'returned', 'failed', 'delivered'], true)
+                    && in_array($item->status, ['awaiting_admin', 'sent_to_vendor', 'accepted', 'overdue', 'rejected'], true),
+                'can_reassign' => $part?->seller_is === 'seller' && in_array($item->status, ['sent_to_vendor', 'accepted', 'overdue', 'rejected'], true)
+                    && !in_array($part->order_status, ['canceled', 'returned', 'failed', 'delivered', 'out_for_delivery'], true),
+            ];
+        });
         $guest = (bool) $lead->is_guest || ($customer && $customer->onboarding_journey === 'checkout_first'
             && (string) $customer->first_checkout_operation_id !== '' && (string) $customer->first_checkout_operation_id === (string) $lead->customer_checkout_operation_id);
 
         return (object) [
             'lead' => $lead, 'parts' => $parts, 'items' => $items, 'stage' => $stage, 'order_status' => $orderStatus,
-            'stop_reason' => $stopReason, 'due' => $due, 'vendors' => $vendors, 'guest' => $guest,
+            'stop_reason' => $stopReason, 'due' => $due, 'decisions' => $decisions, 'codes' => $codes, 'vendors' => $vendors, 'guest' => $guest,
             'lines' => $parts->flatMap->details, 'total' => (float) $parts->sum('order_amount'),
             'shipping' => (float) $parts->sum('shipping_cost'),
             'paid' => $parts->every(fn ($p) => $p->payment_status === 'paid'),
@@ -121,24 +150,23 @@ class OrderCenterController extends Controller
     private function applyQueue(Builder $query, string $queue): void
     {
         match ($queue) {
-            'waiting_vendor' => $query->whereIn('status', ['sent_to_vendor', 'overdue']),
-            'active' => $query->where('status', 'accepted')->whereHas('order', fn (Builder $order) => $order->whereNotIn('order_status', ['returned','failed','canceled','delivered'])),
-            'stopped' => $query->where(fn (Builder $q) => $q->whereIn('status', ['rejected','canceled'])->orWhereHas('order', fn (Builder $order) => $order->whereIn('order_status', ['returned','failed']))),
-            'processing', 'out_for_delivery', 'returned', 'failed' => $query->whereHas('order', fn (Builder $order) => $order->where('order_status', $queue)),
-            'awaiting_admin' => $query->where('status', 'awaiting_admin'),
-            'sent_to_vendor' => $query->where('status', 'sent_to_vendor')->where(fn (Builder $q) => $q->whereNull('vendor_response_due_at')->orWhere('vendor_response_due_at', '>=', now())),
-            'accepted' => $query->where('status', 'accepted'),
-            'rejected' => $query->where('status', 'rejected'),
-            'overdue' => $query->where(fn (Builder $q) => $q->where('status', 'overdue')->orWhere(fn (Builder $sent) => $sent->where('status', 'sent_to_vendor')->whereNotNull('vendor_response_due_at')->where('vendor_response_due_at', '<', now()))),
-            'canceled' => $query->where('status', 'canceled'),
+            // Active = waiting for the admin review: registered customers and guests (old guest checkouts and accounts created at checkout).
+            'awaiting_admin' => $query->where('status', 'awaiting_admin')
+                ->whereHas('order', fn (Builder $order) => $order->whereNotIn('order_status', ['canceled', 'returned', 'failed'])),
+            // Sent: the vendor has the order and still has time (24h) to accept or refuse.
+            'sent_to_vendor' => $query->where('status', 'sent_to_vendor')
+                ->where(fn (Builder $q) => $q->whereNull('vendor_response_due_at')->orWhere('vendor_response_due_at', '>=', now()))
+                ->whereHas('order', fn (Builder $order) => $order->whereNotIn('order_status', ['canceled', 'returned', 'failed'])),
+            'accepted' => $query->where('status', 'accepted')
+                ->whereHas('order', fn (Builder $order) => $order->whereNotIn('order_status', ['returned', 'failed', 'canceled', 'delivered'])),
+            // Suspended: 24 hours passed with no decision from the vendor.
+            'overdue' => $query->where(fn (Builder $q) => $q->where('status', 'overdue')->orWhere(fn (Builder $sent) => $sent->where('status', 'sent_to_vendor')
+                    ->whereNotNull('vendor_response_due_at')->where('vendor_response_due_at', '<', now())))
+                ->whereHas('order', fn (Builder $order) => $order->whereNotIn('order_status', ['canceled', 'returned', 'failed'])),
+            // Canceled by the customer, the admin or the vendor (before or after accepting), or returned / failed delivery.
+            'canceled' => $query->where(fn (Builder $q) => $q->whereIn('status', ['rejected', 'canceled'])
+                ->orWhereHas('order', fn (Builder $order) => $order->whereIn('order_status', ['canceled', 'returned', 'failed']))),
             'completed' => $query->where('status', 'completed'),
-            // Guest orders: old guest checkouts and the first order of an account created at checkout.
-            'guests' => $query->whereHas('order', fn (Builder $order) => $order->where(fn (Builder $guest) => $guest
-                ->where('is_guest', true)
-                ->orWhereHas('customer', fn (Builder $customer) => $customer->where('onboarding_journey', 'checkout_first')
-                    ->whereNotNull('first_checkout_operation_id')
-                    ->whereColumn('users.first_checkout_operation_id', 'orders.customer_checkout_operation_id')))),
-            'history' => $query->where('status', 'completed')->where('order_work_items.updated_at', '<', now()->subDays(90)),
             default => null,
         };
     }

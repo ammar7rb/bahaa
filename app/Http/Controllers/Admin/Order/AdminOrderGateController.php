@@ -115,10 +115,11 @@ class AdminOrderGateController extends Controller
             'vendor_order_amount' => ['required', 'numeric', 'min:0', 'max:999999999999'],
             'shipping_seller_entitlement' => ['required', 'numeric', 'min:0', 'max:999999999999'],
             'delivery_date' => ['nullable', 'date', 'after_or_equal:today'],
+            'payout_date' => ['nullable', 'date', 'after_or_equal:today'],
         ]);
         try {
             $order = Order::findOrFail($id);
-            $this->releasePart($order, (float) $input['vendor_order_amount'], (float) $input['shipping_seller_entitlement'], $input['delivery_date'] ?? null);
+            $this->releasePart($order, (float) $input['vendor_order_amount'], (float) $input['shipping_seller_entitlement'], $input['delivery_date'] ?? null, $input['payout_date'] ?? null);
             ToastMagic::success('تم إرسال طلب #'.$order->id.' إلى التاجر.');
         } catch (\DomainException $exception) {
             return back()->withErrors(['quick_release_'.$id => translate($exception->getMessage())]);
@@ -134,6 +135,7 @@ class AdminOrderGateController extends Controller
             'parts.*.vendor_order_amount' => ['required', 'numeric', 'min:0', 'max:999999999999'],
             'parts.*.shipping_seller_entitlement' => ['required', 'numeric', 'min:0', 'max:999999999999'],
             'parts.*.delivery_date' => ['required', 'date', 'after_or_equal:today'],
+            'parts.*.payout_date' => ['nullable', 'date', 'after_or_equal:today'],
         ]);
         $order = Order::findOrFail($id);
         $parts = app(\App\Services\CustomerOrderGroupService::class)->siblings($order)->keyBy('id');
@@ -143,7 +145,7 @@ class AdminOrderGateController extends Controller
             $part = $parts->get((int) $partId);
             if (!$part || $part->admin_order_review_status === 'approved') continue;
             try {
-                $this->releasePart($part, (float) $values['vendor_order_amount'], (float) $values['shipping_seller_entitlement'], $values['delivery_date']);
+                $this->releasePart($part, (float) $values['vendor_order_amount'], (float) $values['shipping_seller_entitlement'], $values['delivery_date'], $values['payout_date'] ?? null);
                 $sent++;
             } catch (\DomainException $exception) {
                 $errors['quick_release_'.$part->id] = translate($exception->getMessage());
@@ -153,7 +155,7 @@ class AdminOrderGateController extends Controller
         return $errors ? back()->withInput()->withErrors($errors) : back();
     }
 
-    private function releasePart(Order $order, float $vendorAmount, float $shippingDue, ?string $deliveryDate): void
+    private function releasePart(Order $order, float $vendorAmount, float $shippingDue, ?string $deliveryDate, ?string $payoutDate = null): void
     {
         if ($order->payment_status !== 'paid') throw new \DomainException('اعتمد دفع الطلب أولًا ثم أرسله للتاجر.');
         $pricing = app(\App\Services\OrderVendorPricingService::class)->summary($order, null, true);
@@ -165,6 +167,11 @@ class AdminOrderGateController extends Controller
         $delivery = $date($deliveryDate ?: ($order->expected_delivery_date ?: $order->shipping_eta_to));
         $settlement = $date($order->sales_settlement_due_at ?: $order->shipping_settlement_due_at ?: $delivery);
         if ($settlement < $delivery) $settlement = $delivery;
+        // Vendor payout date: typed by the admin, or delivery + the settlement hold (working days, max 15).
+        $payout = $payoutDate
+            ? \Carbon\Carbon::parse($payoutDate)->format('Y-m-d')
+            : app(\App\Services\SellerSettlementService::class)->calculateDueAt(\Carbon\Carbon::parse($delivery))->format('Y-m-d');
+        if ($payout < $delivery) throw new \DomainException('تاريخ سداد المستحقات لازم يكون بعد موعد التسليم أو في نفس اليوم.');
         $items = [];
         foreach (array_values($pricing['lines']) as $index => $line) {
             $items[$line['line_id']] = [
@@ -172,7 +179,7 @@ class AdminOrderGateController extends Controller
                 'shipping_customer_cost' => $index === 0 ? (float) $order->shipping_cost : 0,
                 'shipping_vendor_cost' => $index === 0 ? $shippingDue : 0,
                 'expected_delivery_at' => $delivery,
-                'vendor_payment_due_at' => $settlement,
+                'vendor_payment_due_at' => $payout,
             ];
         }
         $this->service->approveAndRelease($order, [
@@ -182,6 +189,7 @@ class AdminOrderGateController extends Controller
             'shipping_seller_entitlement' => $shippingDue,
             'shipping_expected_delivery_date' => $delivery,
             'shipping_settlement_due_at' => $settlement,
+            'sales_settlement_due_at' => $payout,
             'items' => $items,
         ], (int) auth('admin')->id());
     }

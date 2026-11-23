@@ -10,14 +10,20 @@ class OrderCenterFiltersTest extends TestCase
     public function test_grouped_queues_include_the_underlying_states(): void
     {
         \Illuminate\Support\Facades\Schema::create('orders', function ($table) { $table->id(); $table->string('order_status'); });
-        \Illuminate\Support\Facades\Schema::create('order_work_items', function ($table) { $table->id(); $table->integer('order_id'); $table->string('status'); });
-        \Illuminate\Support\Facades\DB::table('orders')->insert([['id'=>1,'order_status'=>'processing'],['id'=>2,'order_status'=>'failed']]);
-        foreach (['sent_to_vendor','overdue','accepted','rejected','canceled','completed'] as $i=>$status) {
-            \Illuminate\Support\Facades\DB::table('order_work_items')->insert(['id'=>$i+1,'order_id'=>1,'status'=>$status]);
+        \Illuminate\Support\Facades\Schema::create('order_work_items', function ($table) { $table->id(); $table->integer('order_id'); $table->string('status'); $table->timestamp('vendor_response_due_at')->nullable(); });
+        \Illuminate\Support\Facades\DB::table('orders')->insert([['id'=>1,'order_status'=>'processing'],['id'=>2,'order_status'=>'failed'],['id'=>3,'order_status'=>'canceled']]);
+        foreach (['sent_to_vendor','overdue','accepted','rejected','canceled','completed','awaiting_admin'] as $i=>$status) {
+            \Illuminate\Support\Facades\DB::table('order_work_items')->insert(['id'=>$i+1,'order_id'=>1,'status'=>$status,'vendor_response_due_at'=>null]);
         }
-        \Illuminate\Support\Facades\DB::table('order_work_items')->insert(['id'=>7,'order_id'=>2,'status'=>'accepted']);
+        \Illuminate\Support\Facades\DB::table('order_work_items')->insert([
+            ['id'=>8,'order_id'=>2,'status'=>'accepted','vendor_response_due_at'=>null],
+            // Sent more than 24h ago without an answer: suspended, not sent.
+            ['id'=>9,'order_id'=>1,'status'=>'sent_to_vendor','vendor_response_due_at'=>now()->subHour()],
+            // The customer canceled before the admin review: canceled, not active.
+            ['id'=>10,'order_id'=>3,'status'=>'awaiting_admin','vendor_response_due_at'=>null],
+        ]);
         $method = new \ReflectionMethod(\App\Http\Controllers\Admin\Order\OrderCenterController::class, 'applyQueue');
-        foreach (['waiting_vendor'=>[1,2],'active'=>[3],'stopped'=>[4,5,7],'completed'=>[6]] as $queue=>$expected) {
+        foreach (['awaiting_admin'=>[7],'sent_to_vendor'=>[1],'overdue'=>[2,9],'accepted'=>[3],'canceled'=>[4,5,8,10],'completed'=>[6]] as $queue=>$expected) {
             $query = \App\Models\OrderWorkItem::query();
             $method->invoke(app(\App\Http\Controllers\Admin\Order\OrderCenterController::class), $query, $queue);
             $this->assertSame($expected, $query->orderBy('id')->pluck('id')->all());
@@ -26,15 +32,15 @@ class OrderCenterFiltersTest extends TestCase
 
     public function test_old_filters_resolve_to_the_seven_visible_groups(): void
     {
-        $this->assertCount(7, OrderCenterFilters::OPTIONS);
-        $this->assertSame('guests', OrderCenterFilters::normalize('guests'));
-        foreach (['sent_to_vendor'=>'waiting_vendor','overdue'=>'waiting_vendor','accepted'=>'active','processing'=>'active','out_for_delivery'=>'active','canceled'=>'stopped','failed'=>'stopped','returned'=>'stopped','rejected'=>'stopped','history'=>'completed'] as $old=>$group) {
+        $this->assertSame(['all','awaiting_admin','sent_to_vendor','accepted','overdue','canceled','completed'], array_keys(OrderCenterFilters::OPTIONS));
+        $this->assertSame('طلبات نشطة', OrderCenterFilters::OPTIONS['awaiting_admin'][0]);
+        foreach (['guests'=>'awaiting_admin','waiting_vendor'=>'sent_to_vendor','active'=>'accepted','processing'=>'accepted','out_for_delivery'=>'accepted','stopped'=>'canceled','failed'=>'canceled','returned'=>'canceled','rejected'=>'canceled','history'=>'completed'] as $old=>$group) {
             $this->assertSame($group, OrderCenterFilters::normalize($old));
         }
         $this->assertSame('all', OrderCenterFilters::normalize('invalid'));
     }
 
-    public function test_guest_queue_includes_the_first_order_of_an_account_created_at_checkout(): void
+    public function test_active_queue_includes_guest_and_registered_orders_awaiting_review(): void
     {
         \Illuminate\Support\Facades\Schema::create('users', function ($table) { $table->id(); $table->string('onboarding_journey')->nullable(); $table->string('first_checkout_operation_id')->nullable(); });
         \Illuminate\Support\Facades\Schema::create('orders', function ($table) { $table->id(); $table->integer('customer_id')->nullable(); $table->boolean('is_guest')->default(false); $table->string('customer_checkout_operation_id')->nullable(); $table->string('order_status')->default('pending'); });
@@ -49,7 +55,7 @@ class OrderCenterFiltersTest extends TestCase
         foreach ([10, 11, 12, 13] as $i => $orderId) \Illuminate\Support\Facades\DB::table('order_work_items')->insert(['id' => $i + 1, 'order_id' => $orderId, 'status' => 'awaiting_admin']);
         $method = new \ReflectionMethod(\App\Http\Controllers\Admin\Order\OrderCenterController::class, 'applyQueue');
         $query = \App\Models\OrderWorkItem::query();
-        $method->invoke(app(\App\Http\Controllers\Admin\Order\OrderCenterController::class), $query, 'guests');
-        $this->assertSame([10, 13], $query->orderBy('order_id')->pluck('order_id')->map(fn ($id) => (int) $id)->all());
+        $method->invoke(app(\App\Http\Controllers\Admin\Order\OrderCenterController::class), $query, 'awaiting_admin');
+        $this->assertSame([10, 11, 12, 13], $query->orderBy('order_id')->pluck('order_id')->map(fn ($id) => (int) $id)->all());
     }
 }

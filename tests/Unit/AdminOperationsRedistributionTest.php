@@ -45,10 +45,10 @@ class AdminOperationsRedistributionTest extends TestCase
         }
     }
 
-    public function test_guest_orders_are_an_order_center_filter(): void
+    public function test_guest_orders_are_part_of_the_active_review_filter(): void
     {
-        $this->assertArrayHasKey('guests', \App\Support\OrderCenterFilters::OPTIONS);
-        $this->assertSame('guests', \App\Support\OrderCenterFilters::normalize('guests'));
+        $this->assertArrayNotHasKey('guests', \App\Support\OrderCenterFilters::OPTIONS);
+        $this->assertSame('awaiting_admin', \App\Support\OrderCenterFilters::normalize('guests'));
     }
 
     public function test_settings_items_live_inside_the_settings_page_not_as_separate_sidebar_entries(): void

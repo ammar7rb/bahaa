@@ -481,6 +481,7 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
             Route::get('generate-invoice/{id}', 'generateInvoice')->name('generate-invoice')->withoutMiddleware(['module:orders']);
             Route::post('{id}/reject-cancellation', 'rejectCancellation')->name('reject-cancellation');
             Route::post('{id}/approve-cancellation', 'approveCancellation')->name('approve-cancellation');
+            Route::post('center/parts/{id}/cancel', 'cancelPart')->whereNumber('id')->name('cancel-part');
             Route::get('details/{id}', 'getView')->name('details');
             Route::post('address-update', 'updateAddress')->name('address-update'); // update address from order details
             Route::post('{id}/shipping-decision', 'saveShippingDecision')->name('shipping-decision');

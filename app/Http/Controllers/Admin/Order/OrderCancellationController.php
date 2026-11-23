@@ -63,33 +63,8 @@ class OrderCancellationController extends Controller
         return back()->with('success', $case['fee'] > 0 ? 'تم تأكيد الإلغاء وتسجيل رسوم الإلغاء الثابتة على التاجر.' : 'تم تأكيد الإلغاء بدون رسوم.');
     }
 
-    /**
-     * Vendor-side cancellation per order line: canceled after acceptance (fixed fee from the
-     * cancellation-penalty settings, assessed automatically) or refused before acceptance (no fee).
-     */
     private function vendorCases(array $orderDetailIds): \Illuminate\Support\Collection
     {
-        if (!$orderDetailIds || !\Illuminate\Support\Facades\Schema::hasTable('vendor_fulfillment_request_items')) return collect();
-        $rows = DB::table('vendor_fulfillment_request_items as mapping')
-            ->join('vendor_fulfillment_requests as request', 'request.id', '=', 'mapping.request_id')
-            ->leftJoin('vendor_debt_charges as charge', 'charge.id', '=', 'request.penalty_charge_id')
-            ->whereIn('mapping.order_detail_id', $orderDetailIds)
-            ->whereIn('request.status', ['canceled', 'rejected'])
-            ->orderByDesc('request.id')
-            ->get(['mapping.order_detail_id', 'request.id as request_id', 'request.status', 'request.accepted_at',
-                'request.canceled_at', 'request.rejected_at', 'request.decision_reason', 'charge.amount as fee_amount']);
-        $events = DB::table('vendor_fulfillment_events')->whereIn('request_id', $rows->pluck('request_id'))
-            ->where('event_type', 'canceled')->orderByDesc('id')->get()->keyBy('request_id');
-        return $rows->unique('order_detail_id')->filter(function ($row) use ($events) {
-            if ($row->status === 'rejected') return true;
-            $event = $events->get($row->request_id);
-            return $event && (json_decode((string) $event->metadata, true)['actor'] ?? null) === 'seller';
-        })->mapWithKeys(fn ($row) => [$row->order_detail_id => [
-            'status' => $row->status,
-            'after_acceptance' => $row->status === 'canceled' && $row->accepted_at !== null,
-            'fee' => $row->status === 'canceled' && $row->accepted_at !== null ? round((float) ($row->fee_amount ?? 0), 2) : 0.0,
-            'reason' => $row->decision_reason,
-            'at' => $row->canceled_at ?? $row->rejected_at,
-        ]]);
+        return app(\App\Services\OrderCancellationCaseService::class)->vendorCases($orderDetailIds);
     }
 }

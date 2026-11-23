@@ -708,6 +708,35 @@ class OrderController extends BaseController
         return back()->with('success', 'تم إلغاء الطلب بالكامل.');
     }
 
+    /** Order center "إلغاء": the admin cancels one vendor part of a checkout through the normal admin cancel path. */
+    public function cancelPart(
+        int $id,
+        DeliveryManTransactionService $deliveryManTransactionService,
+        DeliveryManWalletService $deliveryManWalletService,
+        OrderStatusHistoryService $orderStatusHistoryService,
+    ): RedirectResponse
+    {
+        $part = Order::findOrFail($id);
+        if (in_array($part->order_status, ['canceled', 'returned', 'failed', 'delivered'], true)) {
+            return back()->withErrors(['order' => 'الجزء ده متقفل بالفعل ومينفعش يتلغي.']);
+        }
+        $lead = app(\App\Services\CustomerOrderGroupService::class)->siblings($part)->first() ?? $part;
+        $reason = 'إلغاء من الإدارة لجزء التاجر #'.$part->seller_id.' في الطلب #'.$lead->id;
+        try {
+            DB::transaction(function () use ($part, $reason, $deliveryManTransactionService, $deliveryManWalletService, $orderStatusHistoryService) {
+                $response = $this->updateStatus(Request::create('/', 'POST', ['id' => $part->id, 'order_status' => 'canceled', 'workflow_reason' => $reason]),
+                    $deliveryManTransactionService, $deliveryManWalletService, $orderStatusHistoryService);
+                $result = $response->getData(true);
+                if ((int) ($result['status'] ?? 0) !== 1) {
+                    throw new \DomainException((string) ($result['message'] ?? 'تعذر إلغاء الطلب.'));
+                }
+            });
+        } catch (\DomainException $exception) {
+            return back()->withErrors(['order' => 'تعذر الإلغاء: '.$exception->getMessage()]);
+        }
+        return back()->with('success', 'تم إلغاء المنتج من الطلب #'.$lead->id.'.');
+    }
+
     public function rejectCancellation(Request $request, int $id): RedirectResponse
     {
         $input = $request->validate(['reason' => 'required|string|max:1000']);

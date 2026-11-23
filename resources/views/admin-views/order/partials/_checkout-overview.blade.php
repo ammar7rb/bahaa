@@ -18,6 +18,11 @@
         $parsed = $value ? \Carbon\Carbon::parse($value)->startOfDay() : null;
         return ($parsed && $parsed->gte($coToday) ? $parsed : $coToday->copy()->addDays(7))->format('Y-m-d');
     };
+    // Vendor payout date: delivery date + the settlement hold (working days, max 15). The admin can change it.
+    $coSettlement = app(\App\Services\SellerSettlementService::class);
+    $coPayoutDate = fn (string $delivery) => $coSettlement->calculateDueAt(\Carbon\Carbon::parse($delivery))->format('Y-m-d');
+    $coCommission = app(\App\Services\SellerCommissionService::class);
+    $coCodes = \App\Support\OrderItemCode::forParts($coParts);
     $coRows = [];
     $coCounter = 0;
     foreach ($coParts as $part) {
@@ -37,6 +42,7 @@
             'approved' => \App\Models\OrderVendorPricing::where('order_id', $part->id)->first(),
             'lines' => $part->details->keyBy('id'),
             'work' => $part->workItems->keyBy('order_detail_id'),
+            'rate' => $vendor ? (float) $coCommission->getSummary($vendor)['effective_rate'] : 0.0,
         ];
     }
     $coEditable = collect($coRows)->filter(fn ($row) => $row['vendor'] && !$row['released'] && !$row['special']);
@@ -83,6 +89,7 @@
                     <div class="co-line">
                         <img src="{{ getStorageImages(path: $product?->thumbnail_full_url, type: 'product') }}" alt="" width="56" height="56" loading="lazy">
                         <div class="co-line-main">
+                            @if($coCodes->get((int) $line['line_id']))<bdi class="co-code" title="كود المنتج داخل الطلب">{{ $coLead->id }} · {{ $coCodes->get((int) $line['line_id']) }}</bdi>@endif
                             @if($productUrl)<a class="co-line-name" href="{{ $productUrl }}" target="_blank" rel="noopener">{{ $line['name'] }}</a>@else<span class="co-line-name">{{ $line['name'] }}</span>@endif
                             <small class="co-line-vendor">التاجر: @if($row['vendor'])<a href="{{ route('admin.vendors.view', ['id' => $part->seller_id]) }}">{{ $row['vendor']->shop?->name ?? $row['vendor']->f_name }}</a> <bdi>#{{ $part->seller_id }}</bdi>@else{{ translate('inhouse') }}@endif · الكمية {{ $line['qty'] }}@if($row['work']->get($line['line_id']) && in_array($row['work']->get($line['line_id'])->status, ['awaiting_admin', 'sent_to_vendor', 'accepted', 'overdue', 'rejected'], true)) · <a href="{{ route('admin.orders.reassignment.show', $row['work']->get($line['line_id'])->id) }}">تعيين لتاجر آخر</a>@endif</small>
                             <div class="co-tags">
@@ -100,21 +107,34 @@
                 @endforeach
 
                 @if($row['released'])
-                    <div class="co-sent"><i class="fi fi-rr-check-circle" aria-hidden="true"></i> أُرسل للتاجر@if($row['approved']) · مستحق التاجر <bdi>{{ $coMoney($row['approved']->procurement_amount) }}</bdi>@endif · مستحق الشحن <bdi>{{ $coMoney($part->seller_shipping_allocation ?? 0) }}</bdi>@if($part->expected_delivery_date) · التسليم <bdi>{{ \Carbon\Carbon::parse($part->expected_delivery_date)->format('Y/m/d') }}</bdi>@endif</div>
+                    @php
+                        $sentVendor = (float) ($row['approved']?->procurement_amount ?? 0);
+                        $sentShipping = (float) ($part->seller_shipping_allocation ?? 0);
+                        $sentNet = $sentVendor + $sentShipping - round($sentVendor * $row['rate'] / 100, 2);
+                    @endphp
+                    <div class="co-sent"><i class="fi fi-rr-check-circle" aria-hidden="true"></i> أُرسل للتاجر@if($row['approved']) · مستحق التاجر <bdi>{{ $coMoney($sentVendor) }}</bdi>@endif · مستحق الشحن <bdi>{{ $coMoney($sentShipping) }}</bdi>@if($row['approved']) · الإجمالي بعد خصم نسبة الشركة <bdi>{{ $coMoney($sentNet) }}</bdi>@endif @if($part->expected_delivery_date) · أقصى موعد للتسليم <bdi>{{ \Carbon\Carbon::parse($part->expected_delivery_date)->format('Y/m/d') }}</bdi>@endif @if($part->sales_settlement_due_at) · سداد المستحقات <bdi>{{ $part->sales_settlement_due_at->format('Y/m/d') }}</bdi>@endif</div>
                 @elseif(!$row['vendor'])
                     <p class="small text-muted mb-0">منتج من متجر الشركة؛ لا يلزم إرساله لتاجر.</p>
                 @elseif($row['special'])
                     <p class="small mb-0">هذا الجزء يحتاج توزيعًا مفصلًا. <a href="{{ route('admin.orders.admin-gate.show', $part->id) }}">افتح نموذج الاعتماد الكامل</a>.</p>
                 @else
-                    <div class="co-fields">
+                    @php $deliveryDefault = old('parts.'.$part->id.'.delivery_date', $coDefaultDate($part)); @endphp
+                    <div class="co-fields" data-co-rate="{{ $row['rate'] }}">
                         <label>مستحق التاجر
                             <span class="co-money"><input class="form-control" type="number" name="parts[{{ $part->id }}][vendor_order_amount]" min="0" step="any" required value="{{ old('parts.'.$part->id.'.vendor_order_amount', $row['approved']?->procurement_amount ?? $row['pricing']['procurement_amount']) }}"><span>ج.م</span></span>
                         </label>
                         <label>مستحق الشحن للتاجر
                             <span class="co-money"><input class="form-control" type="number" name="parts[{{ $part->id }}][shipping_seller_entitlement]" min="0" max="{{ (float) $part->shipping_cost }}" step="0.01" required value="{{ old('parts.'.$part->id.'.shipping_seller_entitlement', $part->shipping_seller_entitlement ?? $part->seller_shipping_allocation ?? 0) }}"><span>ج.م</span></span>
                         </label>
-                        <label>موعد التسليم
-                            <input class="form-control" type="date" name="parts[{{ $part->id }}][delivery_date]" min="{{ $coToday->format('Y-m-d') }}" required value="{{ old('parts.'.$part->id.'.delivery_date', $coDefaultDate($part)) }}">
+                        <div class="co-net">
+                            <span>الإجمالي بعد خصم نسبة الشركة@if($row['rate'] > 0) <small>({{ rtrim(rtrim(number_format($row['rate'], 2), '0'), '.') }}%)</small>@endif</span>
+                            <output data-co-net>—</output>
+                        </div>
+                        <label>أقصى موعد للتسليم
+                            <input class="form-control" type="date" name="parts[{{ $part->id }}][delivery_date]" min="{{ $coToday->format('Y-m-d') }}" required value="{{ $deliveryDefault }}" data-co-delivery>
+                        </label>
+                        <label>تاريخ سداد المستحقات
+                            <input class="form-control" type="date" name="parts[{{ $part->id }}][payout_date]" min="{{ $coToday->format('Y-m-d') }}" required value="{{ old('parts.'.$part->id.'.payout_date', $coPayoutDate($deliveryDefault)) }}" data-co-payout title="محسوب تلقائيًا من موعد التسليم + مدة تعليق المبيعات، وتقدر تعدّله">
                         </label>
                         <div class="co-confirm">
                             <button type="button" class="btn btn-outline-primary" data-co-confirm>تم</button>
@@ -186,6 +206,7 @@
 .co-overview .co-line img{width:56px;height:56px;object-fit:contain;border-radius:10px;border:1px solid var(--bs-border-color,#e3eaf4);background:#fff}
 .co-overview .co-line-main{min-width:0;display:flex;flex-direction:column;gap:3px}
 .co-overview .co-line-name{font-weight:700;overflow-wrap:anywhere}
+.co-overview .co-code{display:inline-block;font-family:ui-monospace,Consolas,monospace;font-size:12px;font-weight:700;color:#2563eb;direction:ltr;unicode-bidi:isolate}
 .co-overview .co-line-vendor{color:var(--bs-secondary-color,#5b6b80);font-size:12px}
 .co-overview .co-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
 .co-overview .co-prices{display:flex;gap:16px;margin:0;text-align:center}
@@ -196,6 +217,9 @@
 .co-overview .co-money{display:flex;align-items:center;gap:6px}
 .co-overview .co-money input{min-width:0}
 .co-overview .co-fields input[readonly]{background:var(--bs-tertiary-bg,#f1f5f9);opacity:.85}
+.co-overview .co-net{display:flex;flex-direction:column;gap:4px;min-width:160px;flex:1;font-size:12px;font-weight:700}
+.co-overview .co-net output{display:flex;align-items:center;min-height:38px;padding:0 12px;border-radius:10px;background:rgba(37,99,235,.08);border-inline-start:3px solid #2563eb;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
+.co-overview .co-net small{font-weight:600;color:var(--bs-secondary-color,#5b6b80)}
 .co-overview .co-confirm{display:flex;align-items:center;gap:8px;min-height:38px}
 .co-overview .co-confirm .btn{min-width:80px}
 .co-overview .co-edit{display:inline-grid;place-items:center;width:38px;height:38px;border:1px solid var(--bs-border-color,#d9e2ee);border-radius:10px;background:transparent;color:inherit;cursor:pointer}
@@ -225,7 +249,36 @@
         part.querySelector('[data-co-done]').hidden = !locked;
         refresh();
     }
+    function money(value) { return (Math.round(value * 100) / 100).toLocaleString('ar-EG', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' ج.م'; }
     parts.forEach(function (part) {
+        var fields = part.querySelector('[data-co-rate]');
+        var net = part.querySelector('[data-co-net]');
+        var vendorInput = part.querySelector('input[name$="[vendor_order_amount]"]');
+        var shippingInput = part.querySelector('input[name$="[shipping_seller_entitlement]"]');
+        var delivery = part.querySelector('[data-co-delivery]');
+        var payout = part.querySelector('[data-co-payout]');
+        function updateNet() {
+            if (!net) return;
+            var rate = parseFloat(fields.dataset.coRate) || 0;
+            var vendor = parseFloat(vendorInput.value) || 0;
+            var shipping = parseFloat(shippingInput.value) || 0;
+            net.textContent = money(vendor + shipping - Math.round(vendor * rate) / 100);
+        }
+        [vendorInput, shippingInput].forEach(function (input) { input && input.addEventListener('input', updateNet); });
+        updateNet();
+        if (delivery && payout) {
+            var lastDelivery = delivery.value;
+            payout.addEventListener('input', function () { payout.dataset.coManual = '1'; });
+            delivery.addEventListener('change', function () {
+                // Keep the same gap between delivery and payout unless the admin set the payout date by hand.
+                if (payout.dataset.coManual !== '1' && lastDelivery && delivery.value && payout.value) {
+                    var gap = (new Date(payout.value) - new Date(lastDelivery));
+                    payout.value = new Date(new Date(delivery.value).getTime() + gap).toISOString().slice(0, 10);
+                }
+                lastDelivery = delivery.value;
+                payout.min = delivery.value || payout.min;
+            });
+        }
         part.querySelector('[data-co-confirm]').addEventListener('click', function () {
             var invalid = Array.prototype.find.call(part.querySelectorAll('input'), function (input) { return !input.checkValidity(); });
             if (invalid) { invalid.reportValidity(); return; }

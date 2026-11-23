@@ -153,10 +153,11 @@ class CustomerOrderGroupTest extends TestCase
             return new \App\Models\OrderAdminGateDecision();
         });
         $date = now()->addDays(3)->format('Y-m-d');
+        $payout = now()->addDays(20)->format('Y-m-d');
         $request = Request::create('/', 'POST', ['parts' => [
-            100025 => ['vendor_order_amount' => 50, 'shipping_seller_entitlement' => 40, 'delivery_date' => $date],
-            100026 => ['vendor_order_amount' => 8, 'shipping_seller_entitlement' => 20, 'delivery_date' => $date],
-            100030 => ['vendor_order_amount' => 1, 'shipping_seller_entitlement' => 1, 'delivery_date' => $date],
+            100025 => ['vendor_order_amount' => 50, 'shipping_seller_entitlement' => 40, 'delivery_date' => $date, 'payout_date' => $payout],
+            100026 => ['vendor_order_amount' => 8, 'shipping_seller_entitlement' => 20, 'delivery_date' => $date, 'payout_date' => $payout],
+            100030 => ['vendor_order_amount' => 1, 'shipping_seller_entitlement' => 1, 'delivery_date' => $date, 'payout_date' => $payout],
         ]]);
         app(\App\Http\Controllers\Admin\Order\AdminOrderGateController::class)->completeCheckout($request, 100026);
 
@@ -166,5 +167,8 @@ class CustomerOrderGroupTest extends TestCase
         $this->assertSame($date, $sent[100025]['shipping_expected_delivery_date']);
         $this->assertSame($date, $sent[100025]['items'][1]['expected_delivery_at']);
         $this->assertSame(40.0, $sent[100025]['items'][1]['shipping_vendor_cost']);
+        // The payout date the admin confirmed reaches the vendor's sales settlement.
+        $this->assertSame($payout, $sent[100025]['sales_settlement_due_at']);
+        $this->assertSame($payout, $sent[100025]['items'][1]['vendor_payment_due_at']);
     }
 }

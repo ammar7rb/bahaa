@@ -23,7 +23,7 @@ class AdminCancellationsPageTest extends TestCase
         $this->assertStringNotContainsString('name="fee_amount" type="number" min="0" step="0.001" value="{{ $vendor', $page);
         $controller = file_get_contents(app_path('Http/Controllers/Admin/Order/OrderCancellationController.php'));
         $this->assertStringContainsString("public function chargeSeller(OrderWorkItem \$item, OrderCancellationSettlementService \$service)", $controller);
-        $this->assertStringContainsString("'fee' => \$row->status === 'canceled' && \$row->accepted_at !== null", $controller);
+        $this->assertStringContainsString("'fee' => \$row->status === 'canceled' && \$row->accepted_at !== null", file_get_contents(app_path('Services/OrderCancellationCaseService.php')));
         $this->assertStringContainsString("redirect()->route('admin.vendors.accounts.index'", $controller);
     }
 }
