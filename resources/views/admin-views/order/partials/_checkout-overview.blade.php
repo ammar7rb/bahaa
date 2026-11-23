@@ -93,7 +93,8 @@
                 @if($vendorStops->isNotEmpty())
                     {{-- The customer is never told about a vendor's cancellation; the administration routes it to another vendor. --}}
                     <div class="co-flag" role="alert">
-                        <span class="co-flag-mark" title="{{ $coStops->get($vendorStops->first()->id) }} — العميل مش هيوصله إشعار" aria-label="{{ $coStops->get($vendorStops->first()->id) }}">!</span>
+                        @php $flagLabel = ['رفضه التاجر قبل القبول' => 'إلغاء من التاجر قبل قبول الطلب', 'ألغاه التاجر بعد القبول' => 'إلغاء من التاجر بعد قبول الطلب'][$coStops->get($vendorStops->first()->id)] ?? 'إلغاء من التاجر'; @endphp
+                        <span class="co-flag-mark" title="{{ $flagLabel }} — العميل مش هيوصله إشعار" aria-label="{{ $flagLabel }}">!</span>
                         <div class="co-alert-actions">
                             @foreach($vendorStops as $work)
                                 <a class="btn btn-sm btn-warning" href="{{ route('admin.orders.reassignment.show', $work->id) }}"><i class="fi fi-rr-shuffle" aria-hidden="true"></i> توجيه لتاجر آخر@if($vendorStops->count() > 1) <bdi>{{ $coCodes->get((int) $work->order_detail_id) }}</bdi>@endif</a>
@@ -227,7 +228,7 @@
                     <div class="co-sent"><i class="fi fi-rr-check-circle" aria-hidden="true"></i> تم رد <bdi>{{ $coMoney($refund->settled->refund_amount ?? 0) }}</bdi> للعميل.</div>
                 @elseif(!$refund->eligible && ($refundVendorStops = $refund->part->workItems->filter(fn ($work) => in_array($coStops->get($work->id), $coVendorStop, true)))->isNotEmpty())
                     <div class="co-decision">
-                        <span class="co-tag is-warn"><i class="fi fi-rr-exclamation" aria-hidden="true"></i> إلغاء من التاجر</span>
+                        <span class="co-tag is-warn"><i class="fi fi-rr-exclamation" aria-hidden="true"></i> {{ ['رفضه التاجر قبل القبول' => 'إلغاء من التاجر قبل قبول الطلب', 'ألغاه التاجر بعد القبول' => 'إلغاء من التاجر بعد قبول الطلب'][$coStops->get($refundVendorStops->first()->id)] ?? 'إلغاء من التاجر' }}</span>
                         <div class="co-alert-actions">
                             @foreach($refundVendorStops as $work)<a class="btn btn-sm btn-warning" href="{{ route('admin.orders.reassignment.show', $work->id) }}"><i class="fi fi-rr-shuffle" aria-hidden="true"></i> توجيه لتاجر آخر</a>@endforeach
                             <form method="post" action="{{ route('admin.orders.cancellations.refund-vendor', $refund->part->id) }}" class="d-inline" data-confirm-title="رد المبلغ للعميل" data-confirm-message="هيترد {{ $coMoney($refund->amount) }} كامل لرصيد مشتريات العميل بدون رسوم، ومش هتقدر توجّه المنتج لتاجر آخر بعدها. متأكد؟" data-confirm-ok="رد المبلغ">
