@@ -3,7 +3,6 @@
 @section('title', translate('product_Preview'))
 
 @section('content')
-    @include('vendor-views.product.partials._delete-image-form')
     @php($workspaceService = app(\App\Services\VendorProductWorkspaceService::class))
     @php($privateWorkspace = $workspaceService->state($product))
     @php($advertisingInactive = $privateWorkspace ? !$workspaceService->vendorDisplayActive($privateWorkspace) : !app(\App\Services\VendorAdvertisingAccessService::class)->visible($product))
@@ -42,7 +41,6 @@
         .vp-thumbs button{padding:0;border:2px solid transparent;border-radius:8px;background:none;line-height:0}
         .vp-thumbs button.is-on{border-color:#2563eb}
         .vp-thumbs img{width:52px;height:52px;object-fit:cover;border-radius:6px}
-        .vp-img-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
         .vp-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
         .vp-stat{border:1px solid var(--vp-border);border-radius:14px;padding:12px 14px;background:var(--bs-body-bg,#fff)}
         .vp-stat span{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--vp-muted)}
@@ -142,9 +140,6 @@
                 @else
                     <img class="vp-main-img" src="{{ getStorageImages(path: $product->thumbnail_full_url, type: 'backend-product') }}" alt="{{ $productName }}">
                 @endif
-                <div class="vp-img-actions">
-                    <button type="button" class="btn btn-sm btn-outline-primary" data-toggle="offcanvas" data-target="#offcanvasEditImages"><i class="fi fi-rr-pencil" aria-hidden="true"></i> تعديل الصور</button>
-                </div>
             </div>
 
             <div>
@@ -214,13 +209,9 @@
         @endif
     </div>
 
-    @include('vendor-views.product.partials.offcanvas._edit-images-offcanvas', ['product' => $product])
 @endsection
 
 @push('script')
-    <script src="{{ dynamicAsset(path: 'public/assets/new/back-end/libs/spartan-multi-image-picker/spartan-multi-image-picker-min.js') }}"></script>
-    <script src="{{ dynamicAsset(path: 'public/assets/new/back-end/js/multiple-image-upload.js') }}"></script>
-    <script src="{{ dynamicAsset(path: 'public/assets/new/back-end/js/single-image-upload.js') }}"></script>
     <script>
         (function () {
             var page = document.querySelector('.vp-page');
