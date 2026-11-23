@@ -51,6 +51,7 @@
     $coVendorStop = ['رفضه التاجر قبل القبول', 'ألغاه التاجر بعد القبول', 'ألغاه التاجر'];
     $coCanContact = \App\Utils\Helpers::module_permission_check('people');
     $coCustomerCanceled = false;
+    $coStoppedParts = $coParts->filter(fn ($part) => $part->workItems->contains(fn ($work) => in_array($coStops->get($work->id), array_merge($coVendorStop, ['ألغاه العميل']), true)));
     $coEditable = collect($coRows)->filter(fn ($row) => $row['vendor'] && !$row['released'] && !$row['special']);
     $coCanComplete = $coPaid && $coEditable->isNotEmpty() && $coEditable->every(fn ($row) => $row['pricing']['complete']);
 @endphp
@@ -91,9 +92,8 @@
                 @php $customerStop = $part->workItems->contains(fn ($work) => $coStops->get($work->id) === 'ألغاه العميل'); @endphp
                 @if($vendorStops->isNotEmpty())
                     {{-- The customer is never told about a vendor's cancellation; the administration routes it to another vendor. --}}
-                    <div class="co-alert is-vendor" role="alert">
-                        <div><i class="fi fi-rr-exclamation" aria-hidden="true"></i> <b>{{ $coStops->get($vendorStops->first()->id) }}</b>
-                            <small class="d-block">العميل مش هيوصله أي إشعار بالإلغاء. وجّه المنتج لتاجر آخر.</small></div>
+                    <div class="co-flag" role="alert">
+                        <span class="co-flag-mark" title="{{ $coStops->get($vendorStops->first()->id) }} — العميل مش هيوصله إشعار" aria-label="{{ $coStops->get($vendorStops->first()->id) }}">!</span>
                         <div class="co-alert-actions">
                             @foreach($vendorStops as $work)
                                 <a class="btn btn-sm btn-warning" href="{{ route('admin.orders.reassignment.show', $work->id) }}"><i class="fi fi-rr-shuffle" aria-hidden="true"></i> توجيه لتاجر آخر@if($vendorStops->count() > 1) <bdi>{{ $coCodes->get((int) $work->order_detail_id) }}</bdi>@endif</a>
@@ -181,11 +181,11 @@
 </form>
 @if($coCanContact)
     @foreach($coParts as $part)
-        @if($part->seller_is === 'seller' && $part->workItems->contains(fn ($work) => $coStops->get($work->id) === 'ألغاه العميل'))
+        @if($part->seller_is === 'seller' && $coStoppedParts->contains('id', $part->id))
             <form method="post" action="{{ route('admin.vendor-support.order') }}" id="co-contact-vendor-{{ $part->id }}" hidden>@csrf<input type="hidden" name="order_id" value="{{ $part->id }}"></form>
         @endif
     @endforeach
-    @if($coCustomerCanceled && $coLead->customer_id && !$coLead->is_guest)
+    @if($coStoppedParts->isNotEmpty() && $coLead->customer_id && !$coLead->is_guest)
         <dialog id="co-contact-customer" class="co-dialog" aria-labelledby="co-contact-customer-title" dir="rtl">
             <form method="post" action="{{ route('admin.support-ticket.start') }}">
                 @csrf
@@ -194,7 +194,7 @@
                 <label class="form-label" for="co-contact-subject">الموضوع</label>
                 <input id="co-contact-subject" class="form-control" name="subject" maxlength="100" required value="بخصوص طلبك #{{ $coLead->id }}">
                 <label class="form-label mt-2" for="co-contact-message">أول رسالة</label>
-                <textarea id="co-contact-message" class="form-control" name="message" rows="3" maxlength="189" required>بخصوص إلغاء طلبك #{{ $coLead->id }}، حابين نتأكد من سبب الإلغاء ونساعدك.</textarea>
+                <textarea id="co-contact-message" class="form-control" name="message" rows="3" maxlength="189" required>بخصوص طلبك #{{ $coLead->id }}، حابين نتواصل معاك بخصوص أحد منتجاته.</textarea>
                 <div class="d-flex gap-2 justify-content-end mt-3">
                     <button type="button" class="btn btn-outline-secondary" onclick="this.closest('dialog').close()">رجوع</button>
                     <button class="btn btn-primary">فتح المحادثة</button>
@@ -217,8 +217,8 @@
 @if($coRefunds->isNotEmpty())
 <section class="card mb-3 co-overview co-refunds" aria-labelledby="co-refunds-title">
     <div class="card-body">
-        <h2 class="co-title" id="co-refunds-title">رد مبالغ الإلغاء للعميل</h2>
-        <p class="co-sub mb-2">المبلغ بيتضاف لرصيد مشتريات العميل، وبيتسجل في ماليات الشركة تلقائيًا (رد + رسوم + خصم).</p>
+        <h2 class="co-title" id="co-refunds-title">قرارات الأجزاء الملغاة</h2>
+        <p class="co-sub mb-2">اختار لكل جزء ملغي: توجيهه لتاجر آخر، أو رد المبلغ لرصيد مشتريات العميل (بيتسجل في الماليات تلقائيًا).</p>
         @if($errors->has('cancellation'))<div class="alert alert-danger py-2" role="alert">{{ $errors->first('cancellation') }}</div>@endif
         @foreach($coRefunds as $refund)
             <article class="co-part">
@@ -226,10 +226,16 @@
                 @if($refund->settled)
                     <div class="co-sent"><i class="fi fi-rr-check-circle" aria-hidden="true"></i> تم رد <bdi>{{ $coMoney($refund->settled->refund_amount ?? 0) }}</bdi> للعميل.</div>
                 @elseif(!$refund->eligible && ($refundVendorStops = $refund->part->workItems->filter(fn ($work) => in_array($coStops->get($work->id), $coVendorStop, true)))->isNotEmpty())
-                    <div class="co-alert is-vendor mb-0" role="alert">
-                        <div><i class="fi fi-rr-exclamation" aria-hidden="true"></i> <b>{{ $coStops->get($refundVendorStops->first()->id) }}</b>
-                            <small class="d-block">ده إلغاء من التاجر، مش من العميل. وجّه المنتج لتاجر آخر بدل رد المبلغ.</small></div>
-                        <div class="co-alert-actions">@foreach($refundVendorStops as $work)<a class="btn btn-sm btn-warning" href="{{ route('admin.orders.reassignment.show', $work->id) }}">توجيه لتاجر آخر</a>@endforeach</div>
+                    <div class="co-decision">
+                        <span class="co-tag is-warn"><i class="fi fi-rr-exclamation" aria-hidden="true"></i> إلغاء من التاجر</span>
+                        <div class="co-alert-actions">
+                            @foreach($refundVendorStops as $work)<a class="btn btn-sm btn-warning" href="{{ route('admin.orders.reassignment.show', $work->id) }}"><i class="fi fi-rr-shuffle" aria-hidden="true"></i> توجيه لتاجر آخر</a>@endforeach
+                            <form method="post" action="{{ route('admin.orders.cancellations.refund-vendor', $refund->part->id) }}" class="d-inline" data-confirm-title="رد المبلغ للعميل" data-confirm-message="هيترد {{ $coMoney($refund->amount) }} كامل لرصيد مشتريات العميل بدون رسوم، ومش هتقدر توجّه المنتج لتاجر آخر بعدها. متأكد؟" data-confirm-ok="رد المبلغ">
+                                @csrf<button class="btn btn-sm btn-outline-success"><i class="fi fi-rr-undo" aria-hidden="true"></i> رد المبلغ</button>
+                            </form>
+                            @if($coCanContact && $coLead->customer_id && !$coLead->is_guest)<button type="button" class="btn btn-sm btn-outline-primary" onclick="document.getElementById('co-contact-customer').showModal()"><i class="fi fi-rr-user" aria-hidden="true"></i> تواصل مع العميل</button>@endif
+                            @if($coCanContact)<button type="submit" class="btn btn-sm btn-outline-primary" form="co-contact-vendor-{{ $refund->part->id }}"><i class="fi fi-rr-comment" aria-hidden="true"></i> تواصل مع التاجر</button>@endif
+                        </div>
                     </div>
                 @elseif(!$refund->eligible)
                     <p class="small mb-0">الإلغاء ده مش مسجّل بطلب العميل، فالرد بيتم من <a href="{{ route('admin.orders.cancellations') }}">صفحة الإلغاءات</a>.</p>
@@ -264,7 +270,10 @@
 .co-alert small{font-weight:400;opacity:.85}
 .co-alert.is-vendor{background:rgba(234,88,12,.1);border-color:rgba(234,88,12,.35);color:#9a3412}
 .co-alert.is-customer{background:rgba(37,99,235,.08);border-color:rgba(37,99,235,.25);color:#1e3a8a}
-.co-alert-actions{display:flex;flex-wrap:wrap;gap:6px}
+.co-alert-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.co-flag{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;padding:6px 10px;border-radius:12px;background:rgba(234,88,12,.08)}
+.co-flag-mark{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#f97316;color:#fff;font-weight:900;cursor:help}
+.co-decision{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
 .co-dialog{width:min(460px,calc(100vw - 32px));padding:20px;border:1px solid var(--bs-border-color,#d9e2ee);border-radius:16px}
 .co-dialog::backdrop{background:rgba(15,23,42,.5)}
 .co-dialog h3{font-size:17px;font-weight:800;margin:0 0 10px}

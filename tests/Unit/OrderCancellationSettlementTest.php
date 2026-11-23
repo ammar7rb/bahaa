@@ -79,6 +79,29 @@ class OrderCancellationSettlementTest extends TestCase
         $this->assertSame(1, DB::table('wallet_transactions')->count());
     }
 
+    public function test_vendor_rejection_can_be_refunded_once_and_only_when_the_vendor_stopped_it(): void
+    {
+        Schema::table('order_work_items', function (Blueprint $table) {
+            foreach (['vendor_responded_at', 'sent_to_vendor_at', 'vendor_response_due_at'] as $column) $table->timestamp($column)->nullable();
+            $table->text('vendor_response')->nullable();
+        });
+        $service = app(OrderCancellationSettlementService::class);
+        // Order 10 was canceled by the customer: the vendor path refuses it.
+        try { $service->refundCustomer(10, 100, 0, 0, now()->addDay(), 'إلغاء من التاجر', 7, true); $this->fail('Customer cancellation treated as vendor one'); }
+        catch (ValidationException $exception) { $this->assertArrayHasKey('cancellation', $exception->errors()); }
+
+        DB::table('orders')->insert(['id' => 11, 'customer_id' => 1, 'is_guest' => 0, 'payment_status' => 'paid',
+            'order_status' => 'canceled', 'order_amount' => 120, 'init_order_amount' => 120, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('order_logistics_events')->insert(['order_id' => 11, 'order_status' => 'canceled', 'actor_type' => 'system', 'actor_id' => 0, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('order_work_items')->insert(['id' => 9, 'order_id' => 11, 'order_detail_id' => 8, 'seller_id' => 7, 'status' => 'rejected', 'created_at' => now(), 'updated_at' => now()]);
+        $row = $service->refundCustomer(11, 120, 0, 0, now()->addDay(), 'إلغاء من التاجر', 7, true);
+        $this->assertSame('seller', $row->canceled_by);
+        $this->assertEquals(120, DB::table('users')->where('id', 1)->value('wallet_balance'));
+        $this->assertSame(1, DB::table('order_work_item_events')->where('event_key', 'vendor_cancellation_refunded')->count());
+        try { $service->refundCustomer(11, 120, 0, 0, now()->addDay(), 'تكرار', 7, true); $this->fail('Duplicate vendor refund accepted'); }
+        catch (ValidationException $exception) { $this->assertEquals(120, DB::table('users')->where('id', 1)->value('wallet_balance')); }
+    }
+
     public function test_existing_refund_route_blocks_a_second_credit(): void
     {
         DB::table('order_refund_ledgers')->insert(['order_id' => 10]);

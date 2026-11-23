@@ -53,6 +53,21 @@ class OrderCancellationController extends Controller
         return back()->with('success', 'تم رد المبلغ وتسجيل الرسوم وتاريخ انتهاء الرصيد.');
     }
 
+    /** The vendor canceled: give the customer the full paid amount back (no fee), after the admin confirms. */
+    public function refundVendorCancellation(Order $order, OrderCancellationSettlementService $service): RedirectResponse
+    {
+        $amount = (float) ($order->init_order_amount ?: $order->order_amount);
+        if ((float) $order->paid_amount > 0) $amount = min($amount, (float) $order->paid_amount);
+        try {
+            $service->refundCustomer($order->id, round($amount, 2), 0, 0, now()->addDay()->endOfDay(),
+                'إلغاء من التاجر — رد المبلغ للعميل بقرار الإدارة', (int) auth('admin')->id(), true);
+        } catch (\Illuminate\Validation\ValidationException|\DomainException $exception) {
+            return back()->withErrors(['cancellation' => $exception instanceof \Illuminate\Validation\ValidationException
+                ? collect($exception->errors())->flatten()->first() : $exception->getMessage()]);
+        }
+        return back()->with('success', 'تم رد المبلغ لرصيد مشتريات العميل.');
+    }
+
     /** Confirms a vendor cancellation. The fee is never typed by the admin: it is the fixed
      *  cancellation-penalty already assessed when the vendor canceled after accepting (0 before acceptance). */
     public function chargeSeller(OrderWorkItem $item, OrderCancellationSettlementService $service): RedirectResponse

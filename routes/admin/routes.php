@@ -460,6 +460,7 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
         Route::get('cancellations', [\App\Http\Controllers\Admin\Order\OrderCancellationController::class, 'index'])->name('cancellations');
         Route::get('cancellations/seller-debts', [\App\Http\Controllers\Admin\Order\OrderCancellationController::class, 'sellerDebts'])->name('cancellations.seller-debts');
         Route::post('cancellations/orders/{order}/refund', [\App\Http\Controllers\Admin\Order\OrderCancellationController::class, 'refundCustomer'])->whereNumber('order')->name('cancellations.refund');
+        Route::post('cancellations/orders/{order}/refund-vendor-cancel', [\App\Http\Controllers\Admin\Order\OrderCancellationController::class, 'refundVendorCancellation'])->whereNumber('order')->name('cancellations.refund-vendor');
         Route::post('cancellations/items/{item}/seller-fee', [\App\Http\Controllers\Admin\Order\OrderCancellationController::class, 'chargeSeller'])->whereNumber('item')->name('cancellations.seller-fee');
         Route::get('center/items/{item}/reassign', [\App\Http\Controllers\Admin\Order\OrderItemReassignmentController::class, 'show'])->whereNumber('item')->name('reassignment.show');
         Route::post('center/items/{item}/reassign', [\App\Http\Controllers\Admin\Order\OrderItemReassignmentController::class, 'store'])->whereNumber('item')->name('reassignment.store');
