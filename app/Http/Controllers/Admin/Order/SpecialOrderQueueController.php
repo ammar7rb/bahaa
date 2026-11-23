@@ -43,7 +43,7 @@ class SpecialOrderQueueController extends Controller
         abort_unless(\App\Utils\Helpers::module_permission_check('people'), 403);
         $data = $request->validate(['q' => 'nullable|string|max:100']);
         $tickets = SupportTicket::query()->where('purpose', 'credit_limit_request')
-            ->with(['customer', 'latestConversation'])
+            ->with(['customer', 'latestConversation', 'conversations' => fn ($query) => $query->latest('id')->limit(200)])
             ->when($data['q'] ?? null, fn ($query, $term) => $query->whereHas('customer',
                 fn ($customer) => $customer->where('f_name', 'like', '%'.$term.'%')
                     ->orWhere('l_name', 'like', '%'.$term.'%')->orWhere('phone', 'like', '%'.$term.'%')))

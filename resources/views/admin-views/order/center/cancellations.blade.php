@@ -1,10 +1,10 @@
 @extends('layouts.admin.app')
-@section('title', 'الإلغاءات')
+@section('title', 'تسوية الإلغاءات')
 @section('content')
 <div class="content container-fluid oc-page" dir="rtl">
     <header class="oc-head">
         <div>
-            <h1 class="page-header-title mb-1">الإلغاءات</h1>
+            <h1 class="page-header-title mb-1">تسوية الإلغاءات</h1>
             <p class="oc-sub">رسوم إلغاء التاجر بعد قبول الطلب ثابتة من الإعدادات، والإلغاء قبل القبول بدون رسوم.</p>
         </div>
         <div class="oc-links">

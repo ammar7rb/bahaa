@@ -9,6 +9,13 @@
     @foreach($orderQueues as $key=>[$label,$icon])
     <a class="v2-nav-child {{ Request::routeIs('admin.orders.center') && \App\Support\OrderCenterFilters::normalize(request('queue')) === $key ? 'v2-is-on' : '' }}" href="{{ route('admin.orders.center',['queue'=>$key]) }}"><i class="fi {{ $icon }}" aria-hidden="true"></i><span class="v2-nav-child-label">{{ $label }}</span></a>
     @endforeach
-    <a class="v2-nav-child {{ Request::routeIs('admin.orders.cancellations') ? 'v2-is-on' : '' }}" href="{{ route('admin.orders.cancellations') }}"><i class="fi fi-rr-cross-circle" aria-hidden="true"></i><span class="v2-nav-child-label">الإلغاءات</span></a>
+    <a class="v2-nav-child {{ Request::routeIs('admin.orders.cancellations') ? 'v2-is-on' : '' }}" href="{{ route('admin.orders.cancellations') }}"><i class="fi fi-rr-cross-circle" aria-hidden="true"></i><span class="v2-nav-child-label">تسوية الإلغاءات</span></a>
+    @if(\App\Utils\Helpers::module_permission_check('people'))
+    <a class="v2-nav-child {{ Request::routeIs('admin.orders.special.credit') ? 'v2-is-on' : '' }}" href="{{ route('admin.orders.special.credit') }}"><i class="fi fi-rr-credit-card" aria-hidden="true"></i><span class="v2-nav-child-label">طلبات الائتمان</span></a>
+    @endif
+    @if(\App\Utils\Helpers::module_permission_check('catalog') && \App\Utils\Helpers::module_permission_check('people'))
+    <a class="v2-nav-child {{ Request::routeIs('admin.orders.special.inspections') ? 'v2-is-on' : '' }}" href="{{ route('admin.orders.special.inspections') }}"><i class="fi fi-rr-stethoscope" aria-hidden="true"></i><span class="v2-nav-child-label">فحص الأجهزة المتخصصة</span></a>
+    <a class="v2-nav-child {{ Request::routeIs('admin.orders.special.device-purchases') ? 'v2-is-on' : '' }}" href="{{ route('admin.orders.special.device-purchases') }}"><i class="fi fi-rr-shopping-bag" aria-hidden="true"></i><span class="v2-nav-child-label">شراء الأجهزة المتخصصة</span></a>
+    @endif
     <a class="v2-nav-child" href="{{ route('admin.orders.center') }}#order-services"><i class="fi fi-rr-apps" aria-hidden="true"></i><span class="v2-nav-child-label">خدمات الطلبات</span></a>
 </div>
