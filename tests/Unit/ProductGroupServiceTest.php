@@ -46,6 +46,31 @@ class ProductGroupServiceTest extends TestCase
             'payment_status' => 'paid', 'status' => 'active', 'starts_at' => now()->subDay(), 'expires_at' => now()->addMonth()]);
     }
 
+    public function test_review_context_suggests_groups_and_same_product_at_other_vendors(): void
+    {
+        Schema::table('products', fn (Blueprint $t) => $t->string('public_code')->nullable());
+        $groups = app(ProductGroupService::class);
+        // Not grouped yet: product 12 (same name, other vendor) is offered; product 13 (other name) is not.
+        $context = $groups->reviewContext(11, 1, 'جهاز قياس الضغط');
+        $this->assertNull($context['group']);
+        $this->assertSame([12], $context['similar']->pluck('id')->all());
+
+        // Once 12 and 13 form a group named like the product, it is suggested for product 11.
+        $groupId = $groups->create('جهاز قياس الضغط', [12, 13], 1);
+        DB::table('products')->insert(['id' => 15, 'name' => 'جهاز قياس الضغط', 'user_id' => 4, 'added_by' => 'seller']);
+        $context = $groups->reviewContext(15, 4, 'جهاز قياس الضغط');
+        $this->assertSame([$groupId], $context['suggested']->pluck('id')->all());
+        $this->assertSame([11], $context['similar']->pluck('id')->all(), 'grouped products are not offered again');
+
+        // A vendor that already has a product in the group cannot join it with another one.
+        DB::table('products')->insert(['id' => 16, 'name' => 'جهاز قياس الضغط', 'user_id' => 2, 'added_by' => 'seller']);
+        $this->assertTrue($groups->reviewContext(16, 2, 'جهاز قياس الضغط')['suggested']->isEmpty());
+
+        // A grouped product shows its group.
+        $this->assertSame($groupId, $groups->reviewContext(12, 2, 'x')['group']->id);
+        $this->assertSame(2, $groups->reviewContext(12, 2, 'x')['group']->members);
+    }
+
     public function test_suggestions_match_by_normalized_name_and_by_code_across_vendors(): void
     {
         DB::table('products')->insert(['id' => 14, 'name' => 'Unrelated product', 'user_id' => 3, 'added_by' => 'seller']);

@@ -38,9 +38,14 @@ class ProductGroupController extends Controller
 
     public function store(Request $request, ProductGroupService $groups): RedirectResponse
     {
+        // The review screen sends an optional free product-number box; drop it when left empty.
+        $request->merge(['product_ids' => array_values(array_filter((array) $request->input('product_ids', []), fn ($id) => $id !== null && $id !== ''))]);
         $data = $request->validate(['name' => 'required|string|max:255', 'product_ids' => 'required|array|min:2', 'product_ids.*' => 'integer|min:1']);
-        return $this->run(fn () => redirect()->route('admin.products.groups.show', $groups->create($data['name'], $data['product_ids'], (int) auth('admin')->id())),
-            'تم ربط المنتجات في مجموعة واحدة. سيظهر للعملاء إعلان واحد فقط.');
+        return $this->run(function () use ($groups, $data, $request) {
+            $groupId = $groups->create($data['name'], $data['product_ids'], (int) auth('admin')->id());
+            // From the product review screen the admin stays there to finish approving.
+            return $request->input('return') === 'back' ? back() : redirect()->route('admin.products.groups.show', $groupId);
+        }, 'تم ربط المنتجات في مجموعة واحدة. سيظهر للعملاء إعلان واحد فقط.');
     }
 
     public function add(Request $request, int $group, ProductGroupService $groups): RedirectResponse
@@ -55,7 +60,7 @@ class ProductGroupController extends Controller
         $data = $request->validate(['product_id' => 'required|integer|min:1']);
         return $this->run(function () use ($groups, $group, $data) {
             $groups->removeProduct($group, (int) $data['product_id']);
-            return DB::table('product_groups')->where('id', $group)->exists() ? back() : redirect()->route('admin.products.groups.index');
+            return DB::table('product_groups')->where('id', $group)->exists() || $request->input('return') === 'back' ? back() : redirect()->route('admin.products.groups.index');
         }, 'تم إخراج المنتج من المجموعة، وسيظهر بشكل مستقل.');
     }
 

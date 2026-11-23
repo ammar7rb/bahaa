@@ -116,6 +116,7 @@
                         </div>
                     </form>
                     @include('admin-views.product.partials._identity-placement', ['embedded' => true])
+                    @include('admin-views.product.partials._group-link')
                     @if($product->reviewDecisions->isNotEmpty())
                         <details class="sigma-history mt-3"><summary><i class="fi fi-rr-time-past" aria-hidden="true"></i> سجل قرارات المراجعة ({{ $product->reviewDecisions->count() }})</summary><div class="table-responsive mt-3"><table class="table"><thead><tr><th>{{ translate('decision') }}</th><th>{{ translate('reason') }}</th><th>{{ translate('employee') }}</th><th>{{ translate('date') }}</th></tr></thead><tbody>@foreach($product->reviewDecisions as $item)<tr><td>{{ translate($item->decision) }}</td><td>{{ $item->reason ?: '—' }}</td><td>{{ $item->admin?->name ?? ('#'.$item->admin_id) }}</td><td>{{ $item->created_at }}</td></tr>@endforeach</tbody></table></div></details>
                     @endif

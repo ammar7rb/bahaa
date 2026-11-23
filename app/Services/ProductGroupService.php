@@ -165,6 +165,44 @@ class ProductGroupService
         })->values();
     }
 
+    /**
+     * What the product review screen needs to link a vendor product to a group:
+     * its current group, groups that already hold the same product (same normalized name),
+     * every other group it could join, and the same product at other vendors that is not grouped yet.
+     */
+    public function reviewContext(int $productId, int $sellerId, ?string $name): array
+    {
+        $empty = ['ready' => false, 'group' => null, 'suggested' => collect(), 'groups' => collect(), 'similar' => collect()];
+        if (!$this->available()) return $empty;
+        $membership = DB::table('product_group_items as i')->join('product_groups as g', 'g.id', '=', 'i.product_group_id')
+            ->where('i.product_id', $productId)->first(['g.id', 'g.name']);
+        if ($membership) {
+            $membership->members = (int) DB::table('product_group_items')->where('product_group_id', $membership->id)->count();
+            return ['ready' => true, 'group' => $membership] + array_slice($empty, 2, null, true);
+        }
+        $key = self::normalize($name);
+        // A vendor can have only one product in a group.
+        $groups = DB::table('product_groups as g')
+            ->whereNotExists(fn ($q) => $q->from('product_group_items')->whereColumn('product_group_id', 'g.id')->where('seller_id', $sellerId))
+            ->select('g.id', 'g.name', DB::raw('(SELECT COUNT(*) FROM product_group_items i WHERE i.product_group_id = g.id) as members'))
+            ->orderBy('g.name')->limit(300)->get();
+        $memberNames = $groups->isEmpty() ? collect() : DB::table('product_group_items as i')->join('products as p', 'p.id', '=', 'i.product_id')
+            ->whereIn('i.product_group_id', $groups->pluck('id'))->get(['i.product_group_id', 'p.name'])->groupBy('product_group_id');
+        $suggested = $key === '' ? collect() : $groups->filter(fn ($group) => self::normalize($group->name) === $key
+            || $memberNames->get($group->id, collect())->contains(fn ($member) => self::normalize($member->name) === $key))->values();
+        $firstWord = $key === '' ? null : explode(' ', $key)[0];
+        $similar = $firstWord === null ? collect() : DB::table('products as p')->leftJoin('shops as sh', 'sh.seller_id', '=', 'p.user_id')
+            ->where('p.added_by', 'seller')->where('p.user_id', '<>', $sellerId)->where('p.id', '<>', $productId)
+            ->whereNotIn('p.id', DB::table('product_group_items')->select('product_id'))
+            ->where('p.name', 'like', '%'.mb_substr($firstWord, 0, 40).'%')
+            ->orderBy('p.id')->limit(500)->get(['p.id', 'p.name', 'p.user_id', 'p.unit_price', 'p.current_stock', 'p.public_code', 'sh.name as shop_name'])
+            ->filter(fn ($product) => ($other = self::normalize($product->name)) !== '' && ($other === $key || str_contains($other, $key) || str_contains($key, $other)))
+            ->unique('user_id')->take(30)->values();
+
+        return ['ready' => true, 'group' => null, 'suggested' => $suggested,
+            'groups' => $groups->reject(fn ($group) => $suggested->contains('id', $group->id))->values(), 'similar' => $similar];
+    }
+
     /** Recomputes the public leader of one group (or all groups). */
     public function refresh(?int $groupId = null): int
     {
