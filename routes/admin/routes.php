@@ -485,6 +485,7 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
             Route::post('{id}/reject-cancellation', 'rejectCancellation')->name('reject-cancellation');
             Route::post('{id}/approve-cancellation', 'approveCancellation')->name('approve-cancellation');
             Route::post('center/parts/{id}/cancel', 'cancelPart')->whereNumber('id')->name('cancel-part');
+            Route::post('{id}/refund-checkout', 'refundCheckout')->whereNumber('id')->name('refund-checkout');
             Route::get('details/{id}', 'getView')->name('details');
             Route::post('address-update', 'updateAddress')->name('address-update'); // update address from order details
             Route::post('{id}/shipping-decision', 'saveShippingDecision')->name('shipping-decision');

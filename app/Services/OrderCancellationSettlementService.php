@@ -25,11 +25,11 @@ class OrderCancellationSettlementService
         return 0;
     }
 
-    public function refundCustomer(int $orderId, float $refund, float $fee, float $discount, CarbonInterface $expiresAt, string $reason, int $adminId, bool $vendorCanceled = false): object
+    public function refundCustomer(int $orderId, float $refund, float $fee, float $discount, CarbonInterface $expiresAt, string $reason, int $adminId, bool $vendorCanceled = false, bool $adminDecision = false): object
     {
         $this->assertMoney($refund, $fee, $discount, $adminId, $reason);
         if ($refund <= 0 || $expiresAt->isPast()) $this->deny('حدد مبلغ رد موجبًا وتاريخ صلاحية لاحقًا.');
-        return DB::transaction(function () use ($orderId, $refund, $fee, $discount, $expiresAt, $reason, $adminId, $vendorCanceled) {
+        return DB::transaction(function () use ($orderId, $refund, $fee, $discount, $expiresAt, $reason, $adminId, $vendorCanceled, $adminDecision) {
             $order = Order::query()->lockForUpdate()->findOrFail($orderId);
             $key = 'customer:'.$orderId;
             $prior = DB::table('order_cancellation_settlements')->where('operation_key', $key)->first();
@@ -39,7 +39,14 @@ class OrderCancellationSettlementService
             }
             $cancellationEvent = OrderLogisticsEvent::query()->where('order_id', $orderId)
                 ->where('order_status', 'canceled')->latest('id')->first();
-            if ($vendorCanceled) {
+            if ($adminDecision) {
+                // The administration refunds the whole checkout: any canceled part, whoever canceled it,
+                // except a part whose product already moved to another vendor (the payment went with it).
+                if (Schema::hasTable('order_reassignment_transfers') && DB::table('order_reassignment_transfers')->where('source_order_id', $orderId)->exists()
+                    && $order->details()->doesntExist()) {
+                    $this->deny('منتجات هذا الجزء اتنقلت لتاجر آخر؛ المبلغ بيترد من الجزء الجديد.');
+                }
+            } elseif ($vendorCanceled) {
                 // The vendor rejected / canceled: the customer may get the money back instead of a redirect,
                 // but never both — a product already moved to another vendor keeps the customer's payment.
                 $items = OrderWorkItem::query()->where('order_id', $orderId)->get();
@@ -73,16 +80,17 @@ class OrderCancellationSettlementService
             }
             DB::table('order_cancellation_settlements')->insert([
                 'operation_key' => $key, 'order_id' => $orderId, 'customer_id' => $order->customer_id,
-                'canceled_by' => $vendorCanceled ? 'seller' : 'customer', 'actor_id' => $vendorCanceled ? $order->seller_id : $order->customer_id,
+                'canceled_by' => $adminDecision ? 'admin' : ($vendorCanceled ? 'seller' : 'customer'),
+                'actor_id' => $adminDecision ? $adminId : ($vendorCanceled ? $order->seller_id : $order->customer_id),
                 'reason' => trim($reason), 'canceled_at' => $cancellationEvent?->created_at ?? now(),
                 'gross_amount' => $gross, 'fee_amount' => $fee, 'discount_amount' => $discount,
                 'refund_amount' => $refund, 'financial_reference' => $reference,
                 'credit_expires_at' => $expiresAt, 'reviewed_by_admin_id' => $adminId,
                 'created_at' => now(), 'updated_at' => now(),
             ]);
-            $order->forceFill(($vendorCanceled ? [] : ['customer_cancel_request_status' => 'approved'])
+            $order->forceFill(($vendorCanceled || $adminDecision ? [] : ['customer_cancel_request_status' => 'approved'])
                 + ['commerce_flow_status' => 'cancelled', 'commerce_flow_status_updated_at' => now()])->save();
-            $this->eventForOrder($orderId, $adminId, $vendorCanceled ? 'vendor_cancellation_refunded' : 'customer_cancellation_refunded', [
+            $this->eventForOrder($orderId, $adminId, $adminDecision ? 'admin_full_refund' : ($vendorCanceled ? 'vendor_cancellation_refunded' : 'customer_cancellation_refunded'), [
                 'reason' => trim($reason), 'gross' => $gross, 'fees' => $fee,
                 'discounts' => $discount, 'refunded' => $refund,
                 'credit_expires_at' => $expiresAt->toIso8601String(), 'wallet_transaction_id' => $receipt->id,

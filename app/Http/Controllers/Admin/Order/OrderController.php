@@ -737,6 +737,56 @@ class OrderController extends BaseController
         return back()->with('success', 'تم إلغاء المنتج من الطلب #'.$lead->id.'.');
     }
 
+    /**
+     * "رد المبلغ بالكامل": the administration cancels every part of the customer's checkout that is not
+     * shipped yet and returns everything the customer paid to the purchase wallet, without any fee.
+     * All or nothing: if one part cannot be canceled or refunded, nothing changes.
+     */
+    public function refundCheckout(
+        int $id,
+        DeliveryManTransactionService $deliveryManTransactionService,
+        DeliveryManWalletService $deliveryManWalletService,
+        OrderStatusHistoryService $orderStatusHistoryService,
+    ): RedirectResponse
+    {
+        $groups = app(\App\Services\CustomerOrderGroupService::class);
+        $all = $groups->siblings(Order::findOrFail($id), ['details']);
+        $lead = $all->first();
+        if (!$lead || $lead->is_guest || !$lead->customer_id) return back()->withErrors(['cancellation' => 'رد المبلغ متاح لطلبات حسابات العملاء فقط.']);
+        $parts = $all->reject(fn (Order $part) => $groups->movedAway($part))->values();
+        if ($parts->contains(fn (Order $part) => in_array($part->order_status, ['out_for_delivery', 'delivered', 'returned'], true))) {
+            return back()->withErrors(['cancellation' => 'فيه منتج في الطلب اتشحن أو اتسلّم؛ رد المبلغ بالكامل مش متاح.']);
+        }
+        $reason = 'رد مبلغ الطلب #'.$lead->id.' بالكامل للعميل بقرار الإدارة';
+        $settlements = app(\App\Services\OrderCancellationSettlementService::class);
+        $total = 0.0;
+        try {
+            DB::transaction(function () use ($parts, $reason, $settlements, &$total, $deliveryManTransactionService, $deliveryManWalletService, $orderStatusHistoryService) {
+                foreach ($parts as $part) {
+                    if ($part->payment_status !== 'paid'
+                        || DB::table('order_cancellation_settlements')->where('operation_key', 'customer:'.$part->id)->exists()) continue;
+                    if ($part->order_status !== 'canceled') {
+                        $result = $this->updateStatus(Request::create('/', 'POST', ['id' => $part->id, 'order_status' => 'canceled', 'workflow_reason' => $reason]),
+                            $deliveryManTransactionService, $deliveryManWalletService, $orderStatusHistoryService)->getData(true);
+                        if ((int) ($result['status'] ?? 0) !== 1) throw new \DomainException('طلب داخلي #'.$part->id.': '.($result['message'] ?? 'تعذر الإلغاء.'));
+                    }
+                    $fresh = Order::findOrFail($part->id);
+                    $amount = (float) ($fresh->init_order_amount ?: $fresh->order_amount);
+                    if ((float) $fresh->paid_amount > 0) $amount = min($amount, (float) $fresh->paid_amount);
+                    if (round($amount, 2) <= 0) continue;
+                    $settlements->refundCustomer($fresh->id, round($amount, 2), 0, 0, now()->addDay()->endOfDay(), $reason, (int) auth('admin')->id(), false, true);
+                    $total += round($amount, 2);
+                }
+            });
+        } catch (\Illuminate\Validation\ValidationException $exception) {
+            return back()->withErrors(['cancellation' => collect($exception->errors())->flatten()->first()]);
+        } catch (\DomainException $exception) {
+            return back()->withErrors(['cancellation' => $exception->getMessage()]);
+        }
+        if ($total <= 0) return back()->withErrors(['cancellation' => 'مفيش مبلغ مدفوع لسه ما اتردش في الطلب ده.']);
+        return back()->with('success', 'تم إلغاء الطلب ورد '.webCurrencyConverter($total).' لرصيد مشتريات العميل.');
+    }
+
     public function rejectCancellation(Request $request, int $id): RedirectResponse
     {
         $input = $request->validate(['reason' => 'required|string|max:1000']);

@@ -116,6 +116,18 @@ class OrderCancellationSettlementTest extends TestCase
         app(OrderCancellationSettlementService::class)->refundCustomer(10, 80, 15, 5, now()->addMonth(), 'طلب العميل الإلغاء', 7);
     }
 
+    public function test_admin_full_refund_returns_an_admin_canceled_part_once(): void
+    {
+        // "رد مبلغ العميل بالكامل": the administration canceled the part itself and refunds it in full.
+        DB::table('order_logistics_events')->where('order_id', 10)->update(['actor_type' => 'admin', 'actor_id' => 7]);
+        $service = app(OrderCancellationSettlementService::class);
+        $row = $service->refundCustomer(10, 100, 0, 0, now()->addDay(), 'رد مبلغ الطلب بالكامل', 7, false, true);
+        $this->assertSame('admin', $row->canceled_by);
+        $this->assertEquals(100, DB::table('users')->where('id', 1)->value('wallet_balance'));
+        $this->expectException(ValidationException::class);
+        $service->refundCustomer(10, 100, 0, 0, now()->addDay(), 'تكرار', 7, false, true);
+    }
+
     public function test_unpaid_penalty_reduction_preserves_wallet_and_is_not_repeated(): void
     {
         DB::table('sellers')->insert(['id' => 7]);

@@ -61,7 +61,21 @@
     $coCanContact = \App\Utils\Helpers::module_permission_check('people');
     $coCustomerCanceled = false;
     $coStoppedParts = $coParts->filter(fn ($part) => $part->workItems->contains(fn ($work) => in_array($coStops->get($work->id), array_merge($coVendorStop, ['ألغاه العميل']), true)));
-    $coEditable = collect($coRows)->filter(fn ($row) => $row['vendor'] && !$row['released'] && !$row['special']);
+    // Per part: what the customer paid, whether it was refunded, and whether the customer canceled it.
+    $coRefunds = $coParts->filter(fn ($part) => $part->payment_status === 'paid' && !$part->is_guest && $part->customer_id)
+        ->mapWithKeys(function ($part) {
+            $settled = \Illuminate\Support\Facades\DB::table('order_cancellation_settlements')->where('operation_key', 'customer:'.$part->id)->first();
+            $byCustomer = \App\Models\OrderLogisticsEvent::where('order_id', $part->id)->where('order_status', 'canceled')->latest('id')->first();
+            $amount = (float) ($part->init_order_amount ?: $part->order_amount);
+            if ((float) $part->paid_amount > 0) $amount = min($amount, (float) $part->paid_amount);
+            return [$part->id => (object) ['part' => $part, 'settled' => $settled, 'amount' => round($amount, 2),
+                'eligible' => $part->order_status === 'canceled' && $byCustomer?->actor_type === 'customer' && (int) $byCustomer->actor_id === (int) $part->customer_id]];
+        });
+    // "رد المبلغ بالكامل": everything not refunded yet, while nothing has shipped.
+    $coFullRefund = $coRefunds->reject(fn ($refund) => $refund->settled)->sum('amount');
+    $coShipped = $coParts->contains(fn ($part) => in_array($part->order_status, ['out_for_delivery', 'delivered', 'returned'], true));
+    $coHasCustomer = $coLead->customer_id && !$coLead->is_guest;
+    $coEditable = collect($coRows)->filter(fn ($row) => $row['vendor'] && !$row['released'] && !$row['special'] && $row['part']->order_status !== 'canceled');
     // Each part is sent on its own: one confirmed part is enough, the others keep waiting (e.g. for a redirect).
     $coCanComplete = $coPaid && $coEditable->contains(fn ($row) => $row['pricing']['complete']);
 @endphp
@@ -93,22 +107,26 @@
 
         @foreach($coRows as $row)
             @php $part = $row['part']; @endphp
-            <article class="co-part {{ $row['released'] ? 'is-sent' : '' }}" data-co-part="{{ $part->id }}" @if($row['vendor'] && !$row['released'] && !$row['special']) data-co-editable @endif>
+            <article class="co-part {{ $row['released'] ? 'is-sent' : '' }}" data-co-part="{{ $part->id }}" @if($coEditable->contains(fn ($editable) => $editable['part']->id === $part->id)) data-co-editable @endif>
                 <header class="co-part-head">
                     <h3>{{ $row['title'] }}</h3>
                     <small class="text-muted">طلب داخلي <a href="{{ route('admin.orders.details', ['id' => $part->id, 'full' => 1]) }}">#{{ $part->id }}</a>@if($part->details->isNotEmpty()) · <bdi class="co-code" title="كود المنتج داخل الطلب">{{ $part->details->sortBy('id')->map(fn ($detail) => $coCodes->get((int) $detail->id))->filter()->implode('، ') }}</bdi>@endif · {{ translate($part->order_status) }}</small>
                 </header>
                 @php $vendorStops = $part->workItems->filter(fn ($work) => in_array($coStops->get($work->id), $coVendorStop, true)); @endphp
                 @php $customerStop = $part->workItems->contains(fn ($work) => $coStops->get($work->id) === 'ألغاه العميل'); @endphp
-                @if($vendorStops->isNotEmpty())
+                @php $partRefund = $coRefunds->get($part->id); @endphp
+                @if($partRefund?->settled)
+                    <div class="co-sent"><i class="fi fi-rr-check-circle" aria-hidden="true"></i> تم رد <bdi>{{ $coMoney($partRefund->settled->refund_amount ?? 0) }}</bdi> لرصيد مشتريات العميل.</div>
+                @elseif($vendorStops->isNotEmpty())
                     {{-- The customer is never told about a vendor's cancellation; the administration routes it to another vendor. --}}
                     <div class="co-flag" role="alert">
                         @php $flagLabel = ['رفضه التاجر قبل القبول' => 'إلغاء من التاجر قبل قبول الطلب', 'ألغاه التاجر بعد القبول' => 'إلغاء من التاجر بعد قبول الطلب'][$coStops->get($vendorStops->first()->id)] ?? 'إلغاء من التاجر'; @endphp
-                        <span class="co-flag-mark" title="{{ $flagLabel }} — العميل مش هيوصله إشعار" aria-label="{{ $flagLabel }}">!</span>
+                        <span class="co-flag-text"><span class="co-flag-mark" title="العميل مش هيوصله إشعار" aria-hidden="true">!</span> {{ $flagLabel }}</span>
                         <div class="co-alert-actions">
                             @foreach($vendorStops as $work)
                                 <a class="btn btn-sm btn-warning" href="{{ route('admin.orders.reassignment.show', $work->id) }}"><i class="fi fi-rr-shuffle" aria-hidden="true"></i> توجيه لتاجر آخر@if($vendorStops->count() > 1) <bdi>{{ $coCodes->get((int) $work->order_detail_id) }}</bdi>@endif</a>
                             @endforeach
+                            @if($coCanContact && $part->seller_is === 'seller')<button type="submit" class="btn btn-sm btn-outline-primary" form="co-contact-vendor-{{ $part->id }}" formnovalidate><i class="fi fi-rr-comment" aria-hidden="true"></i> تواصل مع التاجر</button>@endif
                         </div>
                     </div>
                 @elseif($customerStop)
@@ -119,10 +137,18 @@
                         @if($coCanContact)
                             <div class="co-alert-actions">
                                 @if($part->seller_is === 'seller')<button type="submit" class="btn btn-sm btn-outline-primary" form="co-contact-vendor-{{ $part->id }}" formnovalidate><i class="fi fi-rr-comment" aria-hidden="true"></i> تواصل مع التاجر</button>@endif
-                                @if($coLead->customer_id && !$coLead->is_guest)<button type="button" class="btn btn-sm btn-outline-primary" onclick="document.getElementById('co-contact-customer').showModal()"><i class="fi fi-rr-user" aria-hidden="true"></i> تواصل مع العميل</button>@endif
+                                @if($coHasCustomer)<button type="button" class="btn btn-sm btn-outline-primary" onclick="document.getElementById('co-contact-customer').showModal()"><i class="fi fi-rr-user" aria-hidden="true"></i> تواصل مع العميل</button>@endif
                             </div>
                         @endif
                     </div>
+                    @if($partRefund?->eligible)
+                        <div class="co-fields co-refund-fields">
+                            <label>مبلغ الرد<span class="co-money"><input class="form-control" form="co-refund-{{ $part->id }}" type="number" name="refund_amount" min="0.01" max="{{ $partRefund->amount }}" step="0.01" required value="{{ $partRefund->amount }}"><span>ج.م</span></span></label>
+                            <label>رسوم إلغاء<span class="co-money"><input class="form-control" form="co-refund-{{ $part->id }}" type="number" name="fee_amount" min="0" step="0.01" required value="0"><span>ج.م</span></span></label>
+                            <label>الرصيد متاح للسحب من<input class="form-control" form="co-refund-{{ $part->id }}" type="date" name="credit_expires_on" min="{{ now()->addDay()->toDateString() }}" required value="{{ now()->addDay()->toDateString() }}"></label>
+                            <div class="co-confirm"><button class="btn btn-primary" type="submit" form="co-refund-{{ $part->id }}">رد مبلغ الجزء ده</button></div>
+                        </div>
+                    @endif
                 @endif
                 @foreach($row['pricing']['lines'] as $line)
                     @php $detail = $row['lines']->get($line['line_id']); @endphp
@@ -195,15 +221,35 @@
                 @endif
             </article>
         @endforeach
+        @if($coHasCustomer && ($coFullRefund > 0 || $coCanContact))
+            <footer class="co-footer">
+                @if($errors->has('cancellation'))<div class="alert alert-danger py-2 mb-2 w-100" role="alert">{{ $errors->first('cancellation') }}</div>@endif
+                <div class="co-alert-actions">
+                    @if($coFullRefund > 0 && !$coShipped)
+                        <button type="submit" class="btn btn-outline-danger" form="co-refund-all" formnovalidate><i class="fi fi-rr-undo" aria-hidden="true"></i> رد مبلغ العميل بالكامل (<bdi>{{ $coMoney($coFullRefund) }}</bdi>)</button>
+                    @endif
+                    @if($coCanContact)<button type="button" class="btn btn-outline-primary" onclick="document.getElementById('co-contact-customer').showModal()"><i class="fi fi-rr-user" aria-hidden="true"></i> تواصل مع العميل</button>@endif
+                </div>
+                @if($coFullRefund > 0 && $coShipped)<small class="text-muted">رد المبلغ بالكامل مش متاح لأن فيه منتج اتشحن أو اتسلّم.</small>@endif
+            </footer>
+        @endif
     </div>
 </form>
+@if($coHasCustomer && $coFullRefund > 0 && !$coShipped)
+    <form method="post" action="{{ route('admin.orders.refund-checkout', $coLead->id) }}" id="co-refund-all" hidden data-confirm-title="رد مبلغ العميل بالكامل" data-confirm-message="هيتلغي كل منتج في الطلب لسه ما اتلغاش، ويترد {{ $coMoney($coFullRefund) }} كامل لرصيد مشتريات العميل بدون رسوم، والإدارة بتتحمل أي تكلفة. العملية دي مش هتترجع. متأكد؟" data-confirm-ok="رد المبلغ بالكامل">@csrf</form>
+@endif
+@foreach($coRefunds->filter(fn ($refund) => $refund->eligible && !$refund->settled) as $refund)
+    <form method="post" action="{{ route('admin.orders.cancellations.refund', $refund->part->id) }}" id="co-refund-{{ $refund->part->id }}" hidden data-confirm-title="رد المبلغ للعميل" data-confirm-message="هيتضاف المبلغ لرصيد مشتريات العميل ويتسجل في الماليات. متأكد؟" data-confirm-ok="رد المبلغ">
+        @csrf<input type="hidden" name="discount_amount" value="0"><input type="hidden" name="reason" value="إلغاء بطلب العميل — طلب #{{ $coLead->id }}">
+    </form>
+@endforeach
 @if($coCanContact)
     @foreach($coParts as $part)
         @if($part->seller_is === 'seller' && $coStoppedParts->contains('id', $part->id))
             <form method="post" action="{{ route('admin.vendor-support.order') }}" id="co-contact-vendor-{{ $part->id }}" hidden>@csrf<input type="hidden" name="order_id" value="{{ $part->id }}"></form>
         @endif
     @endforeach
-    @if($coStoppedParts->isNotEmpty() && $coLead->customer_id && !$coLead->is_guest)
+    @if($coHasCustomer)
         <dialog id="co-contact-customer" class="co-dialog" aria-labelledby="co-contact-customer-title" dir="rtl">
             <form method="post" action="{{ route('admin.support-ticket.start') }}">
                 @csrf
@@ -220,58 +266,6 @@
             </form>
         </dialog>
     @endif
-@endif
-@php
-    // Parts the customer canceled after paying: the company refunds them to the customer's purchase wallet.
-    $coRefunds = $coParts->filter(fn ($part) => $part->order_status === 'canceled' && $part->payment_status === 'paid' && !$part->is_guest && $part->customer_id)
-        ->map(function ($part) {
-            $settled = \Illuminate\Support\Facades\DB::table('order_cancellation_settlements')->where('operation_key', 'customer:'.$part->id)->first();
-            $byCustomer = \App\Models\OrderLogisticsEvent::where('order_id', $part->id)->where('order_status', 'canceled')->latest('id')->first();
-            $amount = (float) ($part->init_order_amount ?: $part->order_amount);
-            if ((float) $part->paid_amount > 0) $amount = min($amount, (float) $part->paid_amount);
-            return (object) ['part' => $part, 'settled' => $settled, 'eligible' => $byCustomer?->actor_type === 'customer' && (int) $byCustomer->actor_id === (int) $part->customer_id, 'amount' => round($amount, 2)];
-        });
-@endphp
-@if($coRefunds->isNotEmpty())
-<section class="card mb-3 co-overview co-refunds" aria-labelledby="co-refunds-title">
-    <div class="card-body">
-        <h2 class="co-title" id="co-refunds-title">قرارات الأجزاء الملغاة</h2>
-        <p class="co-sub mb-2">اختار لكل جزء ملغي: توجيهه لتاجر آخر، أو رد المبلغ لرصيد مشتريات العميل (بيتسجل في الماليات تلقائيًا).</p>
-        @if($errors->has('cancellation'))<div class="alert alert-danger py-2" role="alert">{{ $errors->first('cancellation') }}</div>@endif
-        @foreach($coRefunds as $refund)
-            <article class="co-part">
-                <header class="co-part-head"><h3>طلب داخلي #{{ $refund->part->id }} · ملغي</h3><small class="text-muted">المدفوع <bdi>{{ $coMoney($refund->amount) }}</bdi></small></header>
-                @if($refund->settled)
-                    <div class="co-sent"><i class="fi fi-rr-check-circle" aria-hidden="true"></i> تم رد <bdi>{{ $coMoney($refund->settled->refund_amount ?? 0) }}</bdi> للعميل.</div>
-                @elseif(!$refund->eligible && ($refundVendorStops = $refund->part->workItems->filter(fn ($work) => in_array($coStops->get($work->id), $coVendorStop, true)))->isNotEmpty())
-                    <div class="co-decision">
-                        <span class="co-tag is-warn"><i class="fi fi-rr-exclamation" aria-hidden="true"></i> {{ ['رفضه التاجر قبل القبول' => 'إلغاء من التاجر قبل قبول الطلب', 'ألغاه التاجر بعد القبول' => 'إلغاء من التاجر بعد قبول الطلب'][$coStops->get($refundVendorStops->first()->id)] ?? 'إلغاء من التاجر' }}</span>
-                        <div class="co-alert-actions">
-                            @foreach($refundVendorStops as $work)<a class="btn btn-sm btn-warning" href="{{ route('admin.orders.reassignment.show', $work->id) }}"><i class="fi fi-rr-shuffle" aria-hidden="true"></i> توجيه لتاجر آخر</a>@endforeach
-                            <form method="post" action="{{ route('admin.orders.cancellations.refund-vendor', $refund->part->id) }}" class="d-inline" data-confirm-title="رد المبلغ للعميل" data-confirm-message="هيترد {{ $coMoney($refund->amount) }} كامل لرصيد مشتريات العميل بدون رسوم، ومش هتقدر توجّه المنتج لتاجر آخر بعدها. متأكد؟" data-confirm-ok="رد المبلغ">
-                                @csrf<button class="btn btn-sm btn-outline-success"><i class="fi fi-rr-undo" aria-hidden="true"></i> رد المبلغ</button>
-                            </form>
-                            @if($coCanContact && $coLead->customer_id && !$coLead->is_guest)<button type="button" class="btn btn-sm btn-outline-primary" onclick="document.getElementById('co-contact-customer').showModal()"><i class="fi fi-rr-user" aria-hidden="true"></i> تواصل مع العميل</button>@endif
-                            @if($coCanContact)<button type="submit" class="btn btn-sm btn-outline-primary" form="co-contact-vendor-{{ $refund->part->id }}"><i class="fi fi-rr-comment" aria-hidden="true"></i> تواصل مع التاجر</button>@endif
-                        </div>
-                    </div>
-                @elseif(!$refund->eligible)
-                    <p class="small mb-0">الإلغاء ده مش مسجّل بطلب العميل، فالرد بيتم من <a href="{{ route('admin.orders.cancellations') }}">صفحة الإلغاءات</a>.</p>
-                @else
-                    <form method="post" action="{{ route('admin.orders.cancellations.refund', $refund->part->id) }}" class="co-fields" data-confirm-title="رد المبلغ للعميل" data-confirm-message="هيتضاف المبلغ لرصيد مشتريات العميل ويتسجل في الماليات. متأكد؟" data-confirm-ok="رد المبلغ">
-                        @csrf
-                        <label>مبلغ الرد<span class="co-money"><input class="form-control" type="number" name="refund_amount" min="0.01" max="{{ $refund->amount }}" step="0.01" required value="{{ $refund->amount }}"><span>ج.م</span></span></label>
-                        <label>رسوم إلغاء<span class="co-money"><input class="form-control" type="number" name="fee_amount" min="0" step="0.01" required value="0"><span>ج.م</span></span></label>
-                        <input type="hidden" name="discount_amount" value="0">
-                        <label>الرصيد متاح للسحب من<input class="form-control" type="date" name="credit_expires_on" min="{{ now()->addDay()->toDateString() }}" required value="{{ now()->addDay()->toDateString() }}"></label>
-                        <input type="hidden" name="reason" value="إلغاء بطلب العميل — طلب #{{ $coLead->id }}">
-                        <div class="co-confirm"><button class="btn btn-primary" type="submit">رد المبلغ للعميل</button></div>
-                    </form>
-                @endif
-            </article>
-        @endforeach
-    </div>
-</section>
 @endif
 @once
 @push('css_or_js')
@@ -290,6 +284,9 @@
 .co-alert.is-customer{background:rgba(37,99,235,.08);border-color:rgba(37,99,235,.25);color:#1e3a8a}
 .co-alert-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .co-flag{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;padding:6px 10px;border-radius:12px;background:rgba(234,88,12,.08)}
+.co-flag-text{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:13px;color:#9a3412}
+.co-overview .co-footer{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--bs-border-color,#e3eaf4)}
+.co-overview .co-refund-fields{margin-top:0;padding-top:0;border-top:0;margin-bottom:10px}
 .co-flag-mark{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#f97316;color:#fff;font-weight:900;cursor:help}
 .co-decision{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
 .co-dialog{width:min(460px,calc(100vw - 32px));padding:20px;border:1px solid var(--bs-border-color,#d9e2ee);border-radius:16px}
