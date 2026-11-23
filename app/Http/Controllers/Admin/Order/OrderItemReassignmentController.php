@@ -51,7 +51,8 @@ class OrderItemReassignmentController extends Controller
                 'category' => $product->category?->name,
                 'price' => webCurrencyConverter((float) $product->unit_price),
                 'stock' => (int) $product->current_stock,
-                'available' => (int) $product->status === 1 && (int) $product->request_status === 1 && (int) $product->current_stock >= $qty,
+                'available' => $this->unavailableReason($product, $qty) === null,
+                'reason' => $this->unavailableReason($product, $qty),
                 'eligible' => in_array((int) $product->id, $eligible, true),
                 'url' => route('admin.products.view', ['addedBy' => 'vendor', 'id' => $product->id]),
             ]);
@@ -74,17 +75,32 @@ class OrderItemReassignmentController extends Controller
         if (mb_strlen($reason) < 5) {
             $reason = 'إعادة توجيه من الإدارة إلى '.($target?->seller?->shop?->name ?? 'تاجر #'.$target?->user_id);
         }
+        // The admin may pick any vendor product. If it is not one of the matching, available candidates,
+        // the move is recorded as a manual override decision.
+        $workItem = OrderWorkItem::query()->with('line')->findOrFail($item);
+        $forced = !$service->candidates($workItem)->contains('id', (int) $data['target_product_id']);
+        if ($forced) $reason .= ' (استبدال يدوي بقرار الإدارة)';
         try {
-            if (OrderWorkItem::query()->findOrFail($item)->status === 'awaiting_admin') {
-                $order = $service->saveChoice($item, (int) $data['target_product_id'], (int) auth('admin')->id(), $reason, true);
+            if ($workItem->status === 'awaiting_admin') {
+                $order = $service->saveChoice($item, (int) $data['target_product_id'], (int) auth('admin')->id(), $reason, true, $forced);
                 return redirect()->route('admin.orders.admin-gate.show', $order->id)->with('success', 'تم حفظ اختيار التاجر. راجع سعر التاجر وسعر بيع العميل ثم أرسل الطلب.');
             }
-            $replacement = $service->transfer($item, (int) $data['target_product_id'], (int) auth('admin')->id(), $reason, true);
+            $replacement = $service->transfer($item, (int) $data['target_product_id'], (int) auth('admin')->id(), $reason, true, $forced);
             return redirect()->route('admin.orders.admin-gate.show', $replacement->id)
                 ->with('success', 'تم نقل المنتج إلى التاجر الجديد. راجع سعر التاجر وسعر بيع العميل والشحن ثم أرسله.');
         } catch (DomainException $exception) {
             return back()->withInput()->withErrors(['reassignment' => $exception->getMessage()]);
         }
+    }
+
+    /** Why a product cannot be sold right now, or null when it is available. */
+    private function unavailableReason(Product $product, int $qty): ?string
+    {
+        if ((int) $product->request_status !== 1) return 'لم يُعتمد للنشر بعد';
+        if ((int) $product->status !== 1) return 'مخفي أو موقوف';
+        if ((int) $product->current_stock < $qty) return 'الكمية أقل من المطلوب ('.$qty.')';
+
+        return null;
     }
 
     private function workItem(int $item): OrderWorkItem

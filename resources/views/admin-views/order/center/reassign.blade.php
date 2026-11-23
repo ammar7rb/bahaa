@@ -32,6 +32,7 @@
 .ra-icon{display:inline-grid;place-items:center;width:38px;height:38px;border:1px solid var(--bs-border-color,#d9e2ee);border-radius:10px;background:transparent;color:inherit;flex-shrink:0;cursor:pointer}
 .ra-icon:hover,.ra-icon:focus-visible{border-color:#2563eb;color:#2563eb}
 .ra-products li{flex-wrap:wrap}
+.ra-note{flex-basis:100%;font-size:12px;color:#b98500;background:rgba(234,179,8,.14);border-radius:8px;padding:3px 10px}
 .ra-product{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 220px}
 .ra-product a{font-weight:700;overflow-wrap:anywhere}
 .ra-product small{color:var(--bs-secondary-color,#5b6b80)}
@@ -145,7 +146,7 @@
         <div class="modal-body">
             <p class="text-muted text-center my-4" data-ra-status>جاري التحميل…</p>
             <ul class="ra-products" data-ra-rows></ul>
-            <p class="small text-muted mt-3 mb-0">«إعادة توجيه» بيظهر للمنتج المطابق للأصلي بس. لو لقيت منتج مشابه، اربطه بنفس مجموعة المنتج من <a href="{{ route('admin.products.groups.index') }}" target="_blank" rel="noopener">مجموعات المنتجات</a> وارجع هنا.</p>
+            <p class="small text-muted mt-3 mb-0">تقدر تعيد التوجيه لأي منتج حتى لو غير مطابق أو غير متاح، والنظام هيحذّرك قبل التأكيد. <b>غير متاح</b> يعني المنتج لسه ما اتعتمدش للنشر، أو مخفي أو موقوف، أو الكمية أقل من المطلوب، والسبب مكتوب تحت المنتج.</p>
         </div>
     </div></div>
 </div>
@@ -165,10 +166,11 @@
 
     function el(tag, className, text) { var node = document.createElement(tag); if (className) node.className = className; if (text !== undefined) node.textContent = text; return node; }
 
-    function redirect(productId, vendor) {
+    function redirect(productId, vendor, warning) {
         form.querySelector('[name="target_product_id"]').value = productId;
         form.querySelector('[name="reason"]').value = (document.getElementById('ra-reason') || {}).value || '';
-        form.setAttribute('data-confirm-message', 'هيتحول المنتج إلى «' + vendor + '» وترجع لمراجعة سعر التاجر وسعر بيع العميل. متأكد إن المنتج مطابق؟');
+        form.setAttribute('data-confirm-message', 'هيتحول المنتج إلى «' + vendor + '» وترجع لمراجعة سعر التاجر وسعر بيع العميل.'
+            + (warning ? ' تنبيه: ' + warning + '. القرار قرارك كإدارة، متأكد؟' : ' متأكد إن المنتج مطابق؟'));
         // Close any window first so the confirmation dialog keeps keyboard focus.
         vendors.hide(); products.hide();
         form.requestSubmit ? form.requestSubmit() : form.submit();
@@ -176,7 +178,7 @@
     [document.querySelector('.ra-page'), productsModal].forEach(function (root) {
         if (root) root.addEventListener('click', function (event) {
             var button = event.target.closest('[data-ra-redirect]');
-            if (button) redirect(button.getAttribute('data-ra-redirect'), button.getAttribute('data-ra-vendor'));
+            if (button) redirect(button.getAttribute('data-ra-redirect'), button.getAttribute('data-ra-vendor'), button.getAttribute('data-ra-warn'));
         });
     });
 
@@ -205,12 +207,18 @@
             info.appendChild(el('small', '', product.code + (product.category ? ' · ' + product.category : '') + ' · المتاح ' + product.stock));
             li.appendChild(info);
             li.appendChild(el('span', 'ra-price', product.price));
-            li.appendChild(el('span', 'co-tag ' + (product.available ? 'is-good' : 'is-bad'), product.available ? 'متاح' : 'غير متاح'));
-            if (product.eligible) {
-                var go = el('button', 'btn btn-sm btn-primary', 'إعادة توجيه'); go.type = 'button';
-                go.setAttribute('data-ra-redirect', product.id); go.setAttribute('data-ra-vendor', data.vendor.name || '');
-                li.appendChild(go);
-            } else { li.appendChild(el('small', 'text-muted', 'غير مطابق')); }
+            var tag = el('span', 'co-tag ' + (product.available ? 'is-good' : 'is-bad'), product.available ? 'متاح' : 'غير متاح');
+            if (product.reason) tag.title = product.reason;
+            li.appendChild(tag);
+            // The admin can redirect to any product; a mismatch or unavailability only adds a warning to the confirmation.
+            var warnings = [];
+            if (!product.eligible) warnings.push('المنتج غير مطابق للأصلي');
+            if (product.reason) warnings.push('المنتج غير متاح (' + product.reason + ')');
+            var go = el('button', 'btn btn-sm ' + (warnings.length ? 'btn-outline-warning' : 'btn-primary'), 'إعادة توجيه'); go.type = 'button';
+            go.setAttribute('data-ra-redirect', product.id); go.setAttribute('data-ra-vendor', data.vendor.name || '');
+            if (warnings.length) go.setAttribute('data-ra-warn', warnings.join(' و'));
+            li.appendChild(go);
+            if (warnings.length) li.appendChild(el('div', 'ra-note', warnings.join(' · ')));
             rows.appendChild(li);
         });
     }

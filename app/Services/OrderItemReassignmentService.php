@@ -27,25 +27,28 @@ class OrderItemReassignmentService
             ->latest('id')->get()->unique('order_detail_id')->keyBy('order_detail_id');
     }
 
-    public function saveChoice(int $workItemId, int $targetProductId, int $adminId, string $reason, bool $identityConfirmed): Order
+    public function saveChoice(int $workItemId, int $targetProductId, int $adminId, string $reason, bool $identityConfirmed, bool $forced = false): Order
     {
         if (!$identityConfirmed) throw new DomainException('يجب تأكيد تطابق المنتج المختار مع المنتج الأصلي.');
         $orderId = OrderWorkItem::query()->findOrFail($workItemId)->order_id;
-        return DB::transaction(function () use ($orderId, $workItemId, $targetProductId, $adminId, $reason) {
+        return DB::transaction(function () use ($orderId, $workItemId, $targetProductId, $adminId, $reason, $forced) {
             $order = Order::query()->lockForUpdate()->findOrFail($orderId);
             $item = OrderWorkItem::query()->lockForUpdate()->findOrFail($workItemId);
             if ((int) $item->order_id !== (int) $order->id || $item->status !== 'awaiting_admin' || $item->sent_to_vendor_at
                 || $order->admin_order_review_status === 'approved' || !in_array($order->commerce_flow_status, ['pending_admin_review', 'admin_assignment_in_progress'], true)) {
                 throw new DomainException('يمكن حفظ اختيار التاجر فقط قبل إرسال الطلب للمرة الأولى.');
             }
-            $target = $this->candidates($item)->firstWhere('id', $targetProductId);
-            if (!$target || !$target->seller?->shop || $target->seller->status !== 'approved' || (int) $target->request_status !== 1) {
+            // Forced = the admin knowingly picked a product that is not a match / not published / short on stock.
+            $target = $forced
+                ? Product::query()->withoutGlobalScopes()->with('seller.shop')->where('added_by', 'seller')->where('user_id', '<>', $item->seller_id)->find($targetProductId)
+                : $this->candidates($item)->firstWhere('id', $targetProductId);
+            if (!$target || !$target->seller?->shop || $target->seller->status !== 'approved' || (!$forced && (int) $target->request_status !== 1)) {
                 throw new DomainException('المنتج البديل غير متاح من تاجر معتمد.');
             }
             OrderWorkItemEvent::create(['work_item_id' => $item->id, 'order_id' => $order->id, 'order_detail_id' => $item->order_detail_id,
                 'actor_id' => $adminId, 'actor_type' => 'admin', 'event_key' => self::CHOICE_EVENT, 'status_before' => $item->status,
                 'status_after' => $item->status, 'snapshot' => ['target_product_id' => $target->id, 'target_seller_id' => $target->user_id,
-                    'seller_name' => $target->seller->shop->name, 'reason' => $reason], 'created_at' => now()]);
+                    'seller_name' => $target->seller->shop->name, 'reason' => $reason, 'forced' => $forced], 'created_at' => now()]);
             return $order;
         }, 3);
     }
@@ -69,14 +72,14 @@ class OrderItemReassignmentService
         return $grouped->concat($similar->whereNotIn('id', $grouped->pluck('id')))->values();
     }
 
-    public function transfer(int $workItemId, int $targetProductId, int $adminId, string $reason, bool $identityConfirmed = false): Order
+    public function transfer(int $workItemId, int $targetProductId, int $adminId, string $reason, bool $identityConfirmed = false, bool $forced = false): Order
     {
         if (!$identityConfirmed) throw new DomainException('يجب تأكيد الإدارة أن المنتج المختار مطابق للمنتج الأصلي.');
         $orderId = OrderWorkItem::query()->findOrFail($workItemId)->order_id;
-        return DB::transaction(function () use ($orderId, $workItemId, $targetProductId, $adminId, $reason): Order {
+        return DB::transaction(function () use ($orderId, $workItemId, $targetProductId, $adminId, $reason, $forced): Order {
             $order = Order::query()->lockForUpdate()->findOrFail($orderId);
             $item = OrderWorkItem::query()->lockForUpdate()->findOrFail($workItemId);
-            return $this->moveLine($order, $item, $targetProductId, $adminId, $reason, false);
+            return $this->moveLine($order, $item, $targetProductId, $adminId, $reason, false, null, $forced);
         }, 3);
     }
 
@@ -90,11 +93,11 @@ class OrderItemReassignmentService
 
         $item = OrderWorkItem::query()->lockForUpdate()->findOrFail($choice->work_item_id);
         return $this->moveLine($order, $item, (int) $choice->snapshot['target_product_id'], $adminId,
-            (string) $choice->snapshot['reason'], true, (int) $choice->snapshot['target_seller_id']);
+            (string) $choice->snapshot['reason'], true, (int) $choice->snapshot['target_seller_id'], (bool) ($choice->snapshot['forced'] ?? false));
     }
 
     private function moveLine(Order $sourceOrder, OrderWorkItem $item, int $targetProductId, int $adminId,
-        string $reason, bool $beforeRelease, ?int $chosenSeller = null): Order
+        string $reason, bool $beforeRelease, ?int $chosenSeller = null, bool $forced = false): Order
     {
         $line = OrderDetail::query()->lockForUpdate()->findOrFail($item->order_detail_id);
         $sellerCanceled = $item->status === 'canceled';
@@ -144,11 +147,11 @@ class OrderItemReassignmentService
         $sourceProduct = Product::query()->lockForUpdate()->findOrFail($line->product_id);
         $target = Product::query()->lockForUpdate()->findOrFail($targetProductId);
         if ((int) $sourceProduct->user_id !== (int) $item->seller_id
-            || !$this->sameProduct($sourceProduct, $target) || (int) $target->user_id === (int) $item->seller_id
+            || (!$forced && !$this->sameProduct($sourceProduct, $target)) || (int) $target->user_id === (int) $item->seller_id
             || ($beforeRelease && ((int) $target->user_id !== $chosenSeller
-                || (int) $target->request_status !== 1 || $target->seller?->status !== 'approved'))
+                || (!$forced && (int) $target->request_status !== 1) || $target->seller?->status !== 'approved'))
             || $target->added_by !== 'seller'
-            || (int) $target->status !== 1 || (int) $target->current_stock < (int) $line->qty) {
+            || (!$forced && ((int) $target->status !== 1 || (int) $target->current_stock < (int) $line->qty))) {
             throw new DomainException('التاجر البديل لا يملك المنتج نفسه بكمية متاحة.');
         }
         if (!DB::table('shops')->where('seller_id', $target->user_id)->exists()) {
@@ -213,7 +216,7 @@ class OrderItemReassignmentService
         ])->save();
 
         app(CustomerPurchaseLimitService::class)->splitReassignedLine($sourceOrder, $replacement, $line, $units->count() === 1);
-        $this->moveStock($sourceProduct, $target, $line);
+        $this->moveStock($sourceProduct, $target, $line, $forced);
         if (!(int) $line->is_stock_decreased) $line->is_stock_decreased = 1;
         if ($line->delivery_status === 'canceled') $line->delivery_status = 'pending';
         $targetPrice = app(VendorProductWorkspaceService::class)->approvedPrice($target)['unit_price'] ?? $target->unit_price;
@@ -394,12 +397,12 @@ class OrderItemReassignmentService
         return $source->product_type === 'physical' && app(ProductGroupService::class)->shareGroup((int) $source->id, (int) $target->id);
     }
 
-    private function moveStock(Product $source, Product $target, OrderDetail $line): void
+    private function moveStock(Product $source, Product $target, OrderDetail $line, bool $forced = false): void
     {
         $qty = (int) $line->qty;
-        if ((int) $target->current_stock < $qty) throw new DomainException('الكمية غير متاحة لدى التاجر البديل.');
+        if (!$forced && (int) $target->current_stock < $qty) throw new DomainException('الكمية غير متاحة لدى التاجر البديل.');
         if ((int) $line->is_stock_decreased) $source->current_stock = (int) $source->current_stock + $qty;
-        $target->current_stock = (int) $target->current_stock - $qty;
+        $target->current_stock = $forced ? max(0, (int) $target->current_stock - $qty) : (int) $target->current_stock - $qty;
         foreach ([$source, $target] as $product) {
             if ($product->id === $source->id && !(int) $line->is_stock_decreased) continue;
             if ($line->variant) {
@@ -408,12 +411,13 @@ class OrderItemReassignmentService
                 foreach ($variants ?: [] as &$variant) {
                     if (($variant['type'] ?? null) !== $line->variant) continue;
                     $found = true;
-                    if ($product->id === $target->id && (int) ($variant['qty'] ?? 0) < $qty) throw new DomainException('تنويعة المنتج غير متاحة لدى التاجر البديل.');
-                    $variant['qty'] = (int) ($variant['qty'] ?? 0) + ($product->id === $source->id ? $qty : -$qty);
+                    if (!$forced && $product->id === $target->id && (int) ($variant['qty'] ?? 0) < $qty) throw new DomainException('تنويعة المنتج غير متاحة لدى التاجر البديل.');
+                    $next = (int) ($variant['qty'] ?? 0) + ($product->id === $source->id ? $qty : -$qty);
+                    $variant['qty'] = $forced && $product->id === $target->id ? max(0, $next) : $next;
                 }
                 unset($variant);
-                if (!$found) throw new DomainException('التنويعة المطلوبة غير موجودة لدى التاجر البديل.');
-                $product->variation = json_encode($variants, JSON_UNESCAPED_UNICODE);
+                if (!$found && !$forced) throw new DomainException('التنويعة المطلوبة غير موجودة لدى التاجر البديل.');
+                if ($found) $product->variation = json_encode($variants, JSON_UNESCAPED_UNICODE);
             }
             $product->save();
         }

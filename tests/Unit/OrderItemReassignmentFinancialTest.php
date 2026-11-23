@@ -241,6 +241,41 @@ class OrderItemReassignmentFinancialTest extends TestCase
         $this->assertEquals(0, DB::table('customer_monthly_limit_entries')->where('order_id', 1)->value('restored_amount'));
     }
 
+    public function test_admin_can_force_a_non_matching_hidden_low_stock_product(): void
+    {
+        // Product 4: another vendor, different name, hidden, zero stock: never a normal candidate.
+        DB::table('products')->insert(['id'=>4,'user_id'=>20,'name'=>'Something else','added_by'=>'seller','product_type'=>'physical','category_id'=>9,'current_stock'=>0,'status'=>0,'unit_price'=>40]);
+        $service = app(OrderItemReassignmentService::class);
+        try {
+            $service->transfer(1, 4, 7, 'Alternative vendor', true);
+            $this->fail('A non-matching product must be refused without the admin override');
+        } catch (\DomainException $e) {
+            $this->assertSame(0, DB::table('order_reassignment_transfers')->count());
+        }
+        $replacement = $service->transfer(1, 4, 7, 'Alternative vendor (manual)', true, true);
+        $this->assertSame(20, (int) $replacement->seller_id);
+        $this->assertEquals(4, DB::table('order_details')->where('id', 1)->value('product_id'));
+        $this->assertEquals(0, DB::table('products')->where('id', 4)->value('current_stock'), 'stock never goes below zero');
+        $this->assertEquals(10, DB::table('products')->where('id', 1)->value('current_stock'), 'the original vendor gets the unit back');
+        $this->assertSame('awaiting_admin', DB::table('order_work_items')->where('id', 1)->value('status'));
+        $this->assertSame(1, DB::table('order_reassignment_transfers')->count());
+        $this->assertEquals(160, DB::table('orders')->sum('paid_amount'), 'customer money is unchanged');
+    }
+
+    public function test_forced_move_still_refuses_the_same_vendor_and_non_vendor_products(): void
+    {
+        DB::table('products')->insert(['id'=>5,'user_id'=>1,'name'=>'House product','added_by'=>'admin','product_type'=>'physical','category_id'=>1,'current_stock'=>9,'status'=>1,'unit_price'=>40]);
+        $service = app(OrderItemReassignmentService::class);
+        foreach ([2, 5] as $productId) {
+            try {
+                $service->transfer(1, $productId, 7, 'Manual', true, true);
+                $this->fail('Product '.$productId.' must still be refused');
+            } catch (\DomainException $e) {
+                $this->assertSame(0, DB::table('order_reassignment_transfers')->count());
+            }
+        }
+    }
+
     public function test_full_transfer_preserves_customer_payment_and_moves_only_one_seller_entitlement(): void
     {
         $replacement = app(OrderItemReassignmentService::class)->transfer(1, 3, 7, 'Alternative vendor', true);
