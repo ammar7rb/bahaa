@@ -3,6 +3,7 @@
 @section('title', $type == 'new-request' ? 'منتجات قيد المراجعة' : translate($type == 'approved' ? 'Approved_Products' : 'products'))
 
 @section('content')
+<style>.vendor-views-hook{display:inline-flex;align-items:center;gap:6px;padding:3px 12px;border-radius:50px;background:rgba(37,99,235,.1);color:#1e40af;font-weight:800;white-space:nowrap}</style>
     <div class="content container-fluid vendor-products">
 
         <div class="vendor-products-heading">
@@ -60,6 +61,7 @@
 
                                 <th class="text-center text-capitalize">{{ translate('vendor_product_price') }}</th>
                                 <th class="text-center">{{ translate('stock') }}</th>
+                                <th class="text-center">المشاهدات</th>
                                 @if ($productWiseTax)
                                     <th class="text-center">{{ translate('Vat/Tax') }}</th>
                                 @endif
@@ -97,7 +99,6 @@
                                                 <div class="d-flex gap-1">
                                                     <span class="text-secondary">{{ translate('vendor_product_reference') }} {{ $product->administrative_reference }}</span>
                                                 </div>
-                                                <div class="small text-secondary">عدد المشاهدات: <strong>{{ $viewCounts[$product->id]['total'] ?? 0 }}</strong></div>
                                             </div>
                                         </a>
                                     </td>
@@ -126,6 +127,9 @@
                                                 <span>-</span>
                                             @endif
                                         </div>
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="vendor-views-hook" title="عدد مرات مشاهدة المنتج"><i class="fi fi-rr-eye" aria-hidden="true"></i> {{ number_format($viewCounts[$product->id]['total'] ?? 0) }}</span>
                                     </td>
                                     @if ($productWiseTax)
                                         <td class="text-center">
