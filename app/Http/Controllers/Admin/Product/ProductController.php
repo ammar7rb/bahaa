@@ -340,6 +340,11 @@ class ProductController extends BaseController
         $product = $this->productRepo->getFirstWhereWithoutGlobalScope(params: ['id' => $id], relations: ['digitalVariation', 'seoInfo']);
         if (config('vendor_product_workspace.enabled')) app(\App\Services\VendorProductWorkspaceService::class)->projectForEditorial($product);
         $dataArray = $service->getUpdateProductData(request: $request, product: $product, updateBy: 'admin');
+        // All old images may have been removed to be replaced; the product must still end up with at least one.
+        if (array_key_exists('images', $dataArray) && !json_decode((string) $dataArray['images'], true)) {
+            ToastMagic::error('أضف صورة واحدة على الأقل للمنتج قبل الحفظ.');
+            return back()->withInput()->withErrors(['images' => 'أضف صورة واحدة على الأقل للمنتج قبل الحفظ.']);
+        }
         $dataArray = array_merge($dataArray, $this->getAdminManagedShippingRates($request));
         if (config('vendor_product_workspace.enabled') && $product->added_by === 'seller') {
             $revision = $request->validate(['vendor_content_revision' => 'required|integer|min:1', 'vendor_inventory_stock' => 'required|integer|min:0']);
@@ -720,12 +725,7 @@ class ProductController extends BaseController
             abort(404);
         }
 
-        if (count(json_decode($product['images']) ?: []) < 2) {
-            $message = translate('you_can_not_delete_all_images');
-            if ($request->expectsJson()) return response()->json(['success' => false, 'message' => $message], 422);
-            ToastMagic::warning($message);
-            return back();
-        }
+        // The last image may be removed too (to replace all images); saving the product then requires at least one image.
 
         $imageProcessing = $service->deleteImage(request: $request, product: $product);
         $updateData = [
