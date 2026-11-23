@@ -14,11 +14,23 @@ class OrderItemReassignmentController extends Controller
 {
     public function show(Request $request, int $item, OrderItemReassignmentService $service): View
     {
-        $request->validate(['q' => ['nullable','string','max:100']]);
+        $request->validate(['q' => ['nullable','string','max:100'], 'seller_id' => ['nullable','integer','min:1'],
+            'product_q' => ['nullable','string','max:100']]);
         $workItem = OrderWorkItem::query()->with(['order.customer','line','seller.shop'])->findOrFail($item);
         abort_unless(in_array($workItem->status, ['awaiting_admin','sent_to_vendor','accepted','overdue','rejected','canceled'], true), 404);
         $candidates = $service->candidates($workItem, trim((string) $request->query('q')));
-        return view('admin-views.order.center.reassign', compact('workItem', 'candidates'));
+        // Browse any other vendor's catalogue to see whether they sell something similar.
+        $vendors = \App\Models\Seller::query()->where('status', 'approved')->where('id', '<>', $workItem->seller_id)
+            ->whereHas('shop')->with('shop:id,seller_id,name')->get(['id', 'f_name', 'l_name'])
+            ->sortBy(fn ($seller) => mb_strtolower((string) $seller->shop?->name))->values();
+        $browseSeller = $request->filled('seller_id') ? $vendors->firstWhere('id', (int) $request->query('seller_id')) : null;
+        $browseProducts = $browseSeller ? \App\Models\Product::query()->withoutGlobalScopes()->with('category:id,name')
+            ->where('added_by', 'seller')->where('user_id', $browseSeller->id)
+            ->when(trim((string) $request->query('product_q')), fn ($query, $term) => $query->where(fn ($search) => $search
+                ->where('name', 'like', '%'.$term.'%')->orWhere('code', 'like', '%'.$term.'%')->orWhere('public_code', 'like', '%'.$term.'%')))
+            ->orderByDesc('status')->orderBy('name')->paginate(30, ['*'], 'products_page')->withQueryString() : null;
+        $candidateIds = $candidates->pluck('id')->map(fn ($id) => (int) $id)->all();
+        return view('admin-views.order.center.reassign', compact('workItem', 'candidates', 'vendors', 'browseSeller', 'browseProducts', 'candidateIds'));
     }
 
     public function store(Request $request, int $item, OrderItemReassignmentService $service): RedirectResponse
