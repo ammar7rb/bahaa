@@ -2,6 +2,15 @@
 @php
     $coParts = app(\App\Services\CustomerOrderGroupService::class)->siblings($order, ['details.productAllStatus', 'seller.shop', 'customer', 'workItems']);
     $coLead = $coParts->first() ?? $order;
+    // A part whose products all moved to another vendor is shown once: on the new vendor's part, with the vendor change.
+    $coGroups = app(\App\Services\CustomerOrderGroupService::class);
+    $coAll = $coParts;
+    $coParts = $coParts->reject(fn ($part) => $coGroups->movedAway($part))->values();
+    if ($coParts->isEmpty()) $coParts = $coAll;
+    $coMoves = \Illuminate\Support\Facades\Schema::hasTable('order_reassignment_transfers')
+        ? \Illuminate\Support\Facades\DB::table('order_reassignment_transfers')->whereIn('order_detail_id', $coParts->flatMap->details->pluck('id')->all() ?: [0])
+            ->orderBy('id')->get(['order_detail_id', 'source_seller_id', 'target_seller_id'])->groupBy('order_detail_id') : collect();
+    $coMoveShops = \App\Models\Shop::query()->whereIn('seller_id', $coMoves->flatten()->pluck('source_seller_id')->unique()->all() ?: [0])->pluck('name', 'seller_id');
     $coVendorCount = $coParts->map(fn ($part) => $part->seller_is.':'.$part->seller_id)->unique()->count();
     $coPaid = $coParts->every(fn ($part) => $part->payment_status === 'paid');
     $coRejected = $coParts->contains(fn ($part) => $part->activation_status === 'offline_payment_rejected');
@@ -53,9 +62,10 @@
     $coCustomerCanceled = false;
     $coStoppedParts = $coParts->filter(fn ($part) => $part->workItems->contains(fn ($work) => in_array($coStops->get($work->id), array_merge($coVendorStop, ['ألغاه العميل']), true)));
     $coEditable = collect($coRows)->filter(fn ($row) => $row['vendor'] && !$row['released'] && !$row['special']);
-    $coCanComplete = $coPaid && $coEditable->isNotEmpty() && $coEditable->every(fn ($row) => $row['pricing']['complete']);
+    // Each part is sent on its own: one confirmed part is enough, the others keep waiting (e.g. for a redirect).
+    $coCanComplete = $coPaid && $coEditable->contains(fn ($row) => $row['pricing']['complete']);
 @endphp
-<form class="card mb-3 co-overview" method="post" action="{{ route('admin.orders.admin-gate.complete-checkout', $coLead->id) }}" data-co-form data-confirm-title="إتمام الطلب" data-confirm-message="هيتبعت كل منتج لتاجره بالقيم اللي أكدتها. متأكد؟" data-confirm-ok="إتمام الطلب" aria-labelledby="co-overview-title">
+<form class="card mb-3 co-overview" method="post" action="{{ route('admin.orders.admin-gate.complete-checkout', $coLead->id) }}" data-co-form data-confirm-title="إتمام الطلب" data-confirm-message="هيتبعت كل منتج أكّدت قيمه لتاجره. المنتجات اللي لسه ما أكّدتهاش هتفضل مستنية. متأكد؟" data-confirm-ok="إتمام الطلب" aria-labelledby="co-overview-title">
     @csrf
     <div class="card-body">
         <div class="co-head">
@@ -75,11 +85,11 @@
                 @endif
                 <a class="btn btn-sm btn-outline-primary" href="{{ route('admin.payment-reviews.index', ['record_type' => 'customer_order', 'record_id' => $coLead->id]) }}"><i class="fi fi-rr-credit-card" aria-hidden="true"></i> مراجعة المدفوعات</a>
                 @if($coEditable->isNotEmpty())
-                    <button type="submit" class="btn btn-sm btn-primary" data-co-complete @disabled(!$coCanComplete) title="أكّد قيم كل المنتجات أولًا"><i class="fi fi-rr-paper-plane" aria-hidden="true"></i> إتمام الطلب</button>
+                    <button type="submit" class="btn btn-sm btn-primary" formnovalidate data-co-complete @disabled(!$coCanComplete) title="أكّد قيم منتج واحد على الأقل"><i class="fi fi-rr-paper-plane" aria-hidden="true"></i> <span data-co-complete-label>إتمام الطلب</span></button>
                 @endif
             </div>
         </div>
-        @if($coEditable->isNotEmpty() && !$coPaid)<p class="small text-muted mb-2">اعتمد الدفع أولًا، ثم أكّد قيم كل منتج واضغط «إتمام الطلب».</p>@endif
+        @if($coEditable->isNotEmpty() && !$coPaid)<p class="small text-muted mb-2">اعتمد الدفع أولًا، ثم أكّد قيم المنتج واضغط «إتمام الطلب». تقدر تبعت كل منتج لوحده.</p>@endif
 
         @foreach($coRows as $row)
             @php $part = $row['part']; @endphp
@@ -125,6 +135,11 @@
                         <div class="co-line-main">
                             <span class="co-qty" title="الكمية المطلوبة">الكمية <b>{{ $line['qty'] }}</b></span>
                             @if($productUrl)<a class="co-line-name" href="{{ $productUrl }}" target="_blank" rel="noopener">{{ $line['name'] }}</a>@else<span class="co-line-name">{{ $line['name'] }}</span>@endif
+                            @php $lineMoves = $coMoves->get($line['line_id'], collect()); @endphp
+                            @if($lineMoves->isNotEmpty())
+                                {{-- Proof of the vendor change: every earlier vendor, then the current one. --}}
+                                <small class="co-line-moves" title="المنتج اتوجّه من تاجر لتاجر">@foreach($lineMoves as $move)<a href="{{ route('admin.vendors.view', ['id' => $move->source_seller_id]) }}"><s>{{ $coMoveShops->get($move->source_seller_id) ?? 'تاجر' }}</s> <bdi>#{{ $move->source_seller_id }}</bdi></a> <i class="fi fi-rr-arrow-left" aria-label="اتحوّل إلى"></i> @endforeach<b>{{ $row['vendor']?->shop?->name ?? 'تاجر' }}</b></small>
+                            @endif
                             <small class="co-line-vendor">التاجر: @if($row['vendor'])<a href="{{ route('admin.vendors.view', ['id' => $part->seller_id]) }}">{{ $row['vendor']->shop?->name ?? $row['vendor']->f_name }}</a> <bdi>#{{ $part->seller_id }}</bdi>@else{{ translate('inhouse') }}@endif @if($row['work']->get($line['line_id']) && in_array($row['work']->get($line['line_id'])->status, ['awaiting_admin', 'sent_to_vendor', 'accepted', 'overdue', 'rejected'], true)) · <a href="{{ route('admin.orders.reassignment.show', $row['work']->get($line['line_id'])->id) }}">تعيين لتاجر آخر</a>@endif</small>
                             <div class="co-tags">
                                 @if($row['vendor'])
@@ -291,6 +306,8 @@
 .co-overview .co-line-main{min-width:0;display:flex;flex-direction:column;gap:3px}
 .co-overview .co-line-name{font-weight:700;overflow-wrap:anywhere}
 .co-overview .co-code{display:inline-block;font-family:ui-monospace,Consolas,monospace;font-size:12px;font-weight:700;color:#2563eb;direction:ltr;unicode-bidi:isolate}
+.co-overview .co-line-moves{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;color:#9a3412}
+.co-overview .co-line-moves a{color:inherit}.co-overview .co-line-moves i{display:inline-flex;color:#f97316}
 .co-overview .co-line-vendor{color:var(--bs-secondary-color,#5b6b80);font-size:12px}
 .co-overview .co-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
 .co-overview .co-prices{display:flex;gap:16px;margin:0;text-align:center}
@@ -323,7 +340,10 @@
     var parts = Array.prototype.slice.call(form.querySelectorAll('[data-co-editable]'));
     function refresh() {
         if (!complete) return;
-        complete.disabled = !paid || !parts.every(function (part) { return part.classList.contains('is-confirmed'); });
+        var confirmed = parts.filter(function (part) { return part.classList.contains('is-confirmed'); }).length;
+        complete.disabled = !paid || confirmed === 0;
+        var label = complete.querySelector('[data-co-complete-label]');
+        if (label) label.textContent = confirmed > 0 && confirmed < parts.length ? 'إرسال ' + confirmed + ' من ' + parts.length : 'إتمام الطلب';
     }
     function setLocked(part, locked) {
         part.classList.toggle('is-confirmed', locked);
@@ -375,6 +395,10 @@
         if (complete && complete.disabled && form.dataset.sigmaConfirmed !== '1') { event.preventDefault(); }
     }, true);
     form.addEventListener('sigma:confirmed', function () {
+        // Only confirmed parts are sent; the others keep waiting (each was validated by its own "تم").
+        parts.forEach(function (part) {
+            if (!part.classList.contains('is-confirmed')) part.querySelectorAll('input').forEach(function (input) { input.disabled = true; });
+        });
         if (complete) { complete.textContent = 'جارٍ الإرسال…'; setTimeout(function () { complete.disabled = true; }, 0); }
     });
 })();

@@ -49,8 +49,23 @@ class VendorOfflinePaymentInputService
                 && (!array_key_exists($key, $information) || trim((string) $information[$key]) === '')) {
                 throw ValidationException::withMessages(['method_information' => 'أكمل بيانات التحويل المطلوبة: '.$key]);
             }
+            if ($key && str_contains($key, 'phone') && isset($information[$key]) && trim((string) $information[$key]) !== '') {
+                $information[$key] = $this->phone((string) $information[$key]);
+            }
         }
         return $information;
+    }
+
+    /** A sender phone/wallet number: an Egyptian mobile number of exactly 11 digits (Arabic digits accepted). */
+    private function phone(string $value): string
+    {
+        $digits = preg_replace('/[\s\-]+/u', '', strtr(trim($value), ['٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9']));
+        if (str_starts_with($digits, '+20')) $digits = '0'.substr($digits, 3);
+        elseif (str_starts_with($digits, '0020')) $digits = '0'.substr($digits, 4);
+        if (!preg_match('/^01\d{9}$/', $digits)) {
+            throw ValidationException::withMessages(['method_information' => 'رقم المحفظة أو الموبايل لازم يكون 11 رقم ويبدأ بـ 01.']);
+        }
+        return $digits;
     }
 
     private function invalid(): never

@@ -124,15 +124,41 @@ class CustomerCommunicationService
         $orderId = (int) data_get($order, 'id');
         $orderStatus = (string) data_get($order, 'order_status');
         if (data_get($order, 'is_guest') || !$customerId || !$orderId) return;
-        // A vendor's cancellation is handled by the administration (redirect to another vendor); the customer is never told.
-        if ($this->canceledByVendor($order)) return;
+        // A vendor's cancellation or a redirect to another vendor is handled by the administration; the customer is never told.
+        if ($this->silentForCustomer($order)) return;
         $labels = ['pending' => 'قيد مراجعة الإدارة', 'confirmed' => 'تم تأكيد الطلب وإرساله للتاجر', 'processing' => 'تم قبول الطلب وجارٍ تجهيزه',
             'out_for_delivery' => 'في الطريق للتسليم', 'delivered' => 'تم التسليم', 'returned' => 'تم الإرجاع',
             'failed' => 'تعذر التسليم', 'canceled' => 'ملغي'];
         $status = $labels[$orderStatus] ?? $orderStatus;
         $version = hash('sha256', (string) data_get($order, 'updated_at').'|'.$orderStatus);
         $this->record($customerId, 'order-status-'.$orderId.'-'.$version,
-            'تحديث الطلب #'.$orderId, 'حالة طلبك: '.$status);
+            'تحديث الطلب #'.$this->customerNumber($order), 'حالة طلبك: '.$status);
+    }
+
+    /**
+     * True for updates the customer must not receive: a vendor's cancellation, and the early steps of a part
+     * the administration redirected to another vendor (for the customer it is the same order, still being prepared).
+     */
+    public function silentForCustomer(object|array $order): bool
+    {
+        if ($this->canceledByVendor($order)) return true;
+        return in_array((string) data_get($order, 'order_status'), ['pending', 'confirmed', 'processing', 'canceled'], true)
+            && $this->isRedirectedPart((int) data_get($order, 'id'));
+    }
+
+    private function isRedirectedPart(int $orderId): bool
+    {
+        return $orderId > 0 && Schema::hasTable('order_reassignment_transfers')
+            && DB::table('order_reassignment_transfers')->where('target_order_id', $orderId)->exists();
+    }
+
+    /** The number the customer knows: a redirected part carries the checkout's first order number. */
+    private function customerNumber(object|array $order): int
+    {
+        $orderId = (int) data_get($order, 'id');
+        $group = (string) data_get($order, 'order_group_id');
+        if (!$this->isRedirectedPart($orderId) || $group === '' || $group === CustomerOrderGroupService::LEGACY_GROUP) return $orderId;
+        return (int) (Order::query()->where('order_group_id', $group)->where('customer_id', (int) data_get($order, 'customer_id'))->min('id') ?: $orderId);
     }
 
     /**

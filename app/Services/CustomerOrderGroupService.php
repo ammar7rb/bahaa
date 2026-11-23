@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * One checkout creates one internal order per vendor (they share order_group_id)
@@ -70,7 +71,7 @@ class CustomerOrderGroupService
         $byKey = $orders->groupBy(fn (Order $order) => $this->key($order));
 
         $page->setCollection($keys->map(function (string $groupKey) use ($byKey) {
-            $members = $byKey->get($groupKey, collect())->values();
+            $members = $this->forCustomer($byKey->get($groupKey, collect())->values());
             return (object) ['key' => $groupKey, 'lead' => $members->first(), 'orders' => $members];
         })->filter(fn ($group) => $group->lead)->values());
         return $page;
@@ -92,8 +93,62 @@ class CustomerOrderGroupService
             }
         }
         $lead->setAttribute('group_order_ids', $orders->pluck('id')->map(fn ($id) => (int) $id)->values()->all());
-        $lead->setAttribute('shipment_count', $orders->count());
+        $lead->setAttribute('shipment_count', $this->customerShipments($orders)->count());
         return $lead;
+    }
+
+    /**
+     * What the customer sees of a checkout. A vendor's cancellation or a redirect to another vendor is handled
+     * by the administration and never shows: a vendor-canceled part (not refunded) looks like it is being
+     * prepared, a part redirected to a new vendor looks like the same part, and a part whose products all
+     * moved to another vendor is no separate shipment. Only in-memory attributes change; nothing is saved.
+     */
+    public function forCustomer(Collection $orders): Collection
+    {
+        $ids = $orders->pluck('id')->map(fn ($id) => (int) $id)->all();
+        if (!$ids) return $orders;
+        $refunded = Schema::hasTable('order_cancellation_settlements')
+            ? DB::table('order_cancellation_settlements')->whereIn('operation_key', array_map(fn ($id) => 'customer:'.$id, $ids))
+                ->pluck('order_id')->map(fn ($id) => (int) $id)->all() : [];
+        $targets = Schema::hasTable('order_reassignment_transfers')
+            ? DB::table('order_reassignment_transfers')->whereIn('target_order_id', $ids)->pluck('target_order_id')->map(fn ($id) => (int) $id)->all() : [];
+        $communication = app(CustomerCommunicationService::class);
+        foreach ($orders as $part) {
+            $hidden = in_array((int) $part->id, $refunded, true) ? false
+                : ($part->order_status === 'canceled' && $this->vendorStopped($part, $communication));
+            if ($hidden || (in_array((int) $part->id, $targets, true) && in_array($part->order_status, ['pending', 'confirmed'], true))) {
+                $part->setAttribute('order_status', 'processing');
+                if ($part->relationLoaded('details')) {
+                    $part->details->each(fn ($line) => $line->delivery_status === 'canceled' ? $line->setAttribute('delivery_status', 'pending') : null);
+                }
+            }
+            $part->setAttribute('customer_moved_away', $this->movedAway($part));
+        }
+        return $orders;
+    }
+
+    /** The parts the customer sees as shipments: a part whose products all moved to another vendor is not one. */
+    public function customerShipments(Collection $orders): Collection
+    {
+        $shown = $orders->reject(fn (Order $part) => (bool) ($part->customer_moved_away ?? $this->movedAway($part)))->values();
+        return $shown->isEmpty() ? $orders : $shown;
+    }
+
+    public function movedAway(Order $part): bool
+    {
+        if (!Schema::hasTable('order_reassignment_transfers')
+            || !DB::table('order_reassignment_transfers')->where('source_order_id', $part->id)->exists()) return false;
+        return $part->relationLoaded('details') ? $part->details->isEmpty() : !$part->details()->exists();
+    }
+
+    private function vendorStopped(Order $part, CustomerCommunicationService $communication): bool
+    {
+        if ($communication->canceledByVendor($part)) return true;
+        if (!Schema::hasTable('vendor_fulfillment_requests')) return false;
+        // A rejection or cancellation recorded on the vendor's fulfilment request.
+        return DB::table('vendor_fulfillment_requests')->where('order_id', $part->id)->whereIn('status', ['rejected', 'canceled'])->exists()
+            && !(Schema::hasTable('order_logistics_events') && in_array(DB::table('order_logistics_events')->where('order_id', $part->id)
+                ->where('order_status', 'canceled')->orderByDesc('id')->value('actor_type'), ['customer', 'admin'], true));
     }
 
     /** Earliest stage among still-active orders, so the checkout never looks further along than it is. */

@@ -10,6 +10,8 @@
     $groupLead = $orderGroup->first() ?? $order;
     $groupTotal = $orderGroup->sum(fn ($member) => (float) $member->order_amount);
     $groupStatus = app(\App\Services\CustomerOrderGroupService::class)->status($orderGroup);
+    // A part whose products moved to another vendor is not a separate shipment for the customer.
+    $shipments = app(\App\Services\CustomerOrderGroupService::class)->customerShipments($orderGroup);
 @endphp
 <section class="care-order-summary" aria-labelledby="care-order-title">
     <header class="care-order-summary__head">
@@ -30,12 +32,12 @@
             <div><dt>{{ orderUiText('refund_amount') }}</dt><dd><bdi>{{ formatOrderMoney($paymentPresentation['refunded_amount']) }}</bdi></dd></div>
         @endif
     </dl>
-    @if($orderGroup->count() > 1)
+    @if($shipments->count() > 1)
         <div class="care-order-shipments">
             <h2>شحنات الطلب</h2>
-            <p>يُجهَّز طلبك من أكثر من تاجر، لذلك يصلك على {{ $orderGroup->count() }} شحنات. اختر شحنة لعرض تفاصيلها وتتبعها.</p>
+            <p>يُجهَّز طلبك من أكثر من تاجر، لذلك يصلك على {{ $shipments->count() }} شحنات. اختر شحنة لعرض تفاصيلها وتتبعها.</p>
             <ul>
-                @foreach($orderGroup as $part)
+                @foreach($shipments as $part)
                     <li @class(['is-current' => (int) $part->id === (int) $order->id])>
                         <a href="{{ route('account-order-details', ['id' => $part->id]) }}" @if((int) $part->id === (int) $order->id) aria-current="page" @endif>
                             <strong>شحنة {{ $loop->iteration }}</strong>

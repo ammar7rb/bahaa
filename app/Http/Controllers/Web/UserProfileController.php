@@ -435,9 +435,14 @@ class UserProfileController extends Controller
 
 //            $latestEditHistory =
 
+            // The customer never sees a vendor's cancellation or a redirect to another vendor.
+            $groups = app(\App\Services\CustomerOrderGroupService::class);
+            $orderGroup = $groups->forCustomer($groups->siblings($order, ['details.productAllStatus', 'seller.shop']));
+            $groups->forCustomer(collect([$order]));
+            if ($order->customer_moved_away) $order->setAttribute('order_status', $groups->status($groups->customerShipments($orderGroup)));
             return view(VIEW_FILE_NAMES['account_order_details'], [
                 'order' => $order,
-                'orderGroup' => app(\App\Services\CustomerOrderGroupService::class)->siblings($order, ['details.productAllStatus', 'seller.shop']),
+                'orderGroup' => $orderGroup,
                 'paymentPresentation' => app(\App\Services\OrderPaymentSummaryService::class)->forCustomerDetails($order),
                 'refund_day_limit' => getWebConfig(name: 'refund_day_limit'),
                 'current_date' => Carbon::now(),

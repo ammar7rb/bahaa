@@ -14,7 +14,7 @@ class VendorFundingSubmissionService
     public function submit(Seller $seller, Request $request): SellerBalanceDeposit
     {
         $data = $request->validate([
-            'amount'=>'required|numeric|min:0.01', 'method_id'=>'required|integer|min:1', 'request_key'=>'nullable|uuid',
+            'amount'=>'required|numeric|min:0.01|max:999999999', 'method_id'=>'required|integer|min:1', 'request_key'=>'nullable|uuid',
             'payment_proof'=>'required|image|mimes:jpg,jpeg,png,webp|max:5120', 'payment_note'=>'nullable|string|max:1000',
             'wallet_target'=>'nullable|in:operating', 'purchase_kind'=>'nullable|in:none,package,extra',
             'package_id'=>'required_if:purchase_kind,package|nullable|integer|min:1',

@@ -91,7 +91,7 @@ class SellerBalanceController extends Controller
     public function pay(Request $request): RedirectResponse
     {
         if ($request->get('wallet_target') === 'insurance') return back()->withErrors(['wallet_target' => translate('seller_insurance_retired')]);
-        $validator = Validator::make($request->all(), ['wallet_target' => 'required|in:operating,insurance', 'amount' => 'required|numeric|min:0.01', 'payment_method' => 'required|string|max:100']);
+        $validator = Validator::make($request->all(), ['wallet_target' => 'required|in:operating,insurance', 'amount' => 'required|numeric|min:0.01|max:999999999', 'payment_method' => 'required|string|max:100']);
         if ($validator->fails()) return back()->withErrors($validator)->withInput();
 
         $funding = $this->fundingSettings->get();

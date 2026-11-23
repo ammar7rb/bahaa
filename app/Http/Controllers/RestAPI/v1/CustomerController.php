@@ -560,8 +560,8 @@ class CustomerController extends Controller
         if ($order) {
             $this->attachRefundSummary($order);
             // Totals, status and line count describe the whole checkout, as the order list does.
-            $parts = app(\App\Services\CustomerOrderGroupService::class)->siblings($order)
-                ->map(fn (Order $part) => (int) $part->id === (int) $order->id ? $order : $part->loadCount('orderDetails'));
+            $parts = app(\App\Services\CustomerOrderGroupService::class)->forCustomer(app(\App\Services\CustomerOrderGroupService::class)->siblings($order)
+                ->map(fn (Order $part) => (int) $part->id === (int) $order->id ? $order : $part->loadCount('orderDetails')));
             app(\App\Services\CustomerOrderGroupService::class)->presentAsOne($order, $parts);
             $order->setAttribute('order_details_count', (int) $parts->sum('order_details_count'));
         }
