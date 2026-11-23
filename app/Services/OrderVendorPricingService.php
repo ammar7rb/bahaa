@@ -93,7 +93,10 @@ class OrderVendorPricingService
             if (!$summary['complete']) throw new DomainException('سعر التوريد الأصلي غير محفوظ لبعض السطور؛ لا يمكن استنتاجه من سعر المنتج الحالي.');
             $receipt = OrderVendorPricing::create(['order_id' => $locked->id, 'seller_id' => $locked->seller_id,
                 'admin_id' => $adminId, 'procurement_amount' => $summary['procurement_amount'],
-                'merchandise_sale' => $summary['merchandise_sale'], 'snapshot' => $summary, 'approved_at' => now()]);
+                'merchandise_sale' => $summary['merchandise_sale'], 'approved_at' => now(),
+                // Freeze the company rate now; it comes off the vendor's dues only after delivery.
+                'snapshot' => $summary + array_filter(['company_commission_rate' => app(SellerCommissionService::class)
+                    ->currentRate((int) $locked->seller_id)], fn ($rate) => $rate !== null)]);
             app(OrderFinancialAuditService::class)->record($locked, 'pricing_approved', 'order_vendor_pricings', $receipt->id,
                 ['financial_before'=>null, 'financial_after'=>['procurement_amount'=>$summary['procurement_amount'],
                     'merchandise_sale'=>$summary['merchandise_sale'], 'margin'=>$summary['margin']]], $adminId);

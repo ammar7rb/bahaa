@@ -39,9 +39,13 @@ class VendorFinancialWorkspaceService
             $order = $item->order;
             $visible = app(SellerOrderVisibilityService::class)->canSellerView($order);
             $reference = $visible ? (string) $order->id : $this->lockedReference($order);
+            // Older settlements were saved before the company share was split out: full amount, no share.
+            $split = (array) ($item->metadata['commission_breakdown'] ?? []);
             // Locked rows contain only the permitted public projection.
             return $visible ? [
                 'invoice_number' => AdministrativeReferenceService::format('invoice', (int) $order->id), 'receivable' => (float) $item->amount,
+                'order_total' => (float) ($split['gross'] ?? $item->amount), 'company_share' => (float) ($split['commission'] ?? 0),
+                'company_rate' => (float) ($split['rate'] ?? 0),
                 'due_at' => $item->due_at?->toIso8601String(), 'status' => $item->status,
                 'order_reference' => $reference, 'locked' => false,
                 'action_url' => route('vendor.orders.details', $reference),

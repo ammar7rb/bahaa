@@ -42,13 +42,13 @@ class SellerSettlementService
     /**
      * Places the seller's delivery earning in the pending bucket exactly once.
      */
-    public function holdDeliveredOrder(Order $order, float $amount, ?Carbon $manualDueAt = null): ?SellerSettlement
+    public function holdDeliveredOrder(Order $order, float $amount, ?Carbon $manualDueAt = null, array $breakdown = []): ?SellerSettlement
     {
         if ($amount <= 0 || $order->seller_is !== 'seller' || ! $order->seller_id) {
             return null;
         }
 
-        return DB::transaction(function () use ($order, $amount, $manualDueAt) {
+        return DB::transaction(function () use ($order, $amount, $manualDueAt, $breakdown) {
             $existing = SellerSettlement::query()->where('order_id', $order->id)->lockForUpdate()->first();
             if ($existing) {
                 return $existing;
@@ -81,7 +81,7 @@ class SellerSettlementService
                     'timezone' => $timezone,
                     'pre_due_alert_days' => $preDueDays,
                     'source' => 'order_delivered',
-                ],
+                ] + ($breakdown ? ['commission_breakdown' => $breakdown] : []),
             ];
             $settlement = SellerSettlement::create(array_intersect_key($settlementPayload, array_flip(Schema::getColumnListing('seller_settlements'))));
 

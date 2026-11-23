@@ -33,16 +33,18 @@
             : collect();
         $from = $coCounter + 1;
         $coCounter += max(1, count($pricing['lines']));
+        $approvedPricing = \App\Models\OrderVendorPricing::where('order_id', $part->id)->first();
         $coRows[] = [
             'part' => $part, 'pricing' => $pricing, 'vendor' => $vendor, 'slots' => $slots,
             'title' => $coCounter > $from ? 'المنتجات '.$from.'–'.$coCounter : 'منتج '.$from,
             'no_package' => $vendor && $coAccess->requiresSubscription((int) $part->seller_id),
             'released' => $part->admin_order_review_status === 'approved',
             'special' => $vendor && (app(\App\Services\OrderItemReassignmentService::class)->savedChoices($part)->isNotEmpty() || $slots->unique()->count() > 1),
-            'approved' => \App\Models\OrderVendorPricing::where('order_id', $part->id)->first(),
+            'approved' => $approvedPricing,
             'lines' => $part->details->keyBy('id'),
             'work' => $part->workItems->keyBy('order_detail_id'),
-            'rate' => $vendor ? (float) $coCommission->getSummary($vendor)['effective_rate'] : 0.0,
+            // Once released, the rate frozen at release is the one that will come off the vendor's dues.
+            'rate' => $vendor ? (float) ($approvedPricing?->snapshot['company_commission_rate'] ?? $coCommission->getSummary($vendor)['effective_rate']) : 0.0,
         ];
     }
     $coEditable = collect($coRows)->filter(fn ($row) => $row['vendor'] && !$row['released'] && !$row['special']);
@@ -79,7 +81,7 @@
             <article class="co-part {{ $row['released'] ? 'is-sent' : '' }}" data-co-part="{{ $part->id }}" @if($row['vendor'] && !$row['released'] && !$row['special']) data-co-editable @endif>
                 <header class="co-part-head">
                     <h3>{{ $row['title'] }}</h3>
-                    <small class="text-muted">طلب داخلي <a href="{{ route('admin.orders.details', ['id' => $part->id, 'full' => 1]) }}">#{{ $part->id }}</a> · {{ translate($part->order_status) }}</small>
+                    <small class="text-muted">طلب داخلي <a href="{{ route('admin.orders.details', ['id' => $part->id, 'full' => 1]) }}">#{{ $part->id }}</a>@if($part->details->isNotEmpty()) · <bdi class="co-code" title="كود المنتج داخل الطلب">{{ $part->details->sortBy('id')->map(fn ($detail) => $coCodes->get((int) $detail->id))->filter()->implode('، ') }}</bdi>@endif · {{ translate($part->order_status) }}</small>
                 </header>
                 @foreach($row['pricing']['lines'] as $line)
                     @php $detail = $row['lines']->get($line['line_id']); @endphp
@@ -89,7 +91,6 @@
                     <div class="co-line">
                         <img src="{{ getStorageImages(path: $product?->thumbnail_full_url, type: 'product') }}" alt="" width="56" height="56" loading="lazy">
                         <div class="co-line-main">
-                            @if($coCodes->get((int) $line['line_id']))<bdi class="co-code" title="كود المنتج داخل الطلب">{{ $coLead->id }} · {{ $coCodes->get((int) $line['line_id']) }}</bdi>@endif
                             @if($productUrl)<a class="co-line-name" href="{{ $productUrl }}" target="_blank" rel="noopener">{{ $line['name'] }}</a>@else<span class="co-line-name">{{ $line['name'] }}</span>@endif
                             <small class="co-line-vendor">التاجر: @if($row['vendor'])<a href="{{ route('admin.vendors.view', ['id' => $part->seller_id]) }}">{{ $row['vendor']->shop?->name ?? $row['vendor']->f_name }}</a> <bdi>#{{ $part->seller_id }}</bdi>@else{{ translate('inhouse') }}@endif · الكمية {{ $line['qty'] }}@if($row['work']->get($line['line_id']) && in_array($row['work']->get($line['line_id'])->status, ['awaiting_admin', 'sent_to_vendor', 'accepted', 'overdue', 'rejected'], true)) · <a href="{{ route('admin.orders.reassignment.show', $row['work']->get($line['line_id'])->id) }}">تعيين لتاجر آخر</a>@endif</small>
                             <div class="co-tags">

@@ -17,4 +17,7 @@ return [
     'vendor_product_visibility' => 'Product visibility',
     'seller_product_review_submitted' => 'Awaiting review',
     'seller_product_review_under_review' => 'Under admin review',
+    'invoice_order_total' => 'Order total',
+    'invoice_company_share' => 'Company share',
+    'invoice_net_due' => 'Net due after company share',
 ];

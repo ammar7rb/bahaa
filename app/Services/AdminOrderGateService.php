@@ -260,7 +260,7 @@ class AdminOrderGateService
             }
             $approval = \Illuminate\Support\Facades\Schema::hasTable('order_vendor_pricings')
                 ? \App\Models\OrderVendorPricing::where('order_id', $locked->id)->first() : null;
-            if ($approval && $approval->snapshot != app(OrderVendorPricingService::class)->summary($locked, (float) $approval->procurement_amount)) {
+            if ($approval && array_diff_key((array) $approval->snapshot, ['company_commission_rate' => true]) != app(OrderVendorPricingService::class)->summary($locked, (float) $approval->procurement_amount)) {
                 throw new \DomainException('تغيرت بيانات الطلب بعد اعتماد التوريد؛ يلزم إجراء تعديل مالي مستقل قبل الإرسال.');
             }
             $this->assertGateReadyForAssignment($locked);

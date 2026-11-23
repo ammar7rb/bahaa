@@ -30,6 +30,34 @@ class SellerCommissionService
         ];
     }
 
+    /**
+     * What the vendor really receives for a delivered order: the company rate (frozen when the
+     * admin released the order, else the vendor's current rate) comes off the goods amount;
+     * the vendor's shipping entitlement is never reduced. The vendor never sees this on the order
+     * itself, only on the invoice and in the sales balance after delivery.
+     */
+    public function deliveredSplit(\App\Models\Order $order, float $goods, float $shipping): array
+    {
+        $pricing = Schema::hasTable('order_vendor_pricings') ? \App\Models\OrderVendorPricing::where('order_id', $order->id)->first() : null;
+        $frozen = $pricing?->snapshot['company_commission_rate'] ?? null;
+        $rate = $order->seller_is === 'seller' ? (float) ($frozen ?? $this->currentRate((int) $order->seller_id) ?? 0) : 0.0;
+        $rate = max(0.0, min(100.0, $rate));
+        $goods = max(0.0, $goods);
+        $commission = round($goods * $rate / 100, 2);
+        $gross = round($goods + max(0.0, $shipping), 8);
+
+        return ['gross' => $gross, 'goods' => $goods, 'shipping' => max(0.0, $shipping), 'rate' => $rate,
+            'commission' => $commission, 'net' => round(max(0.0, $gross - $commission), 8)];
+    }
+
+    /** The vendor's company rate right now (settings default, group or vendor override); null when unknown. */
+    public function currentRate(int $sellerId): ?float
+    {
+        if ($sellerId < 1 || !Schema::hasTable('sellers') || !Schema::hasTable('business_settings')) return null;
+
+        return (float) $this->getSummary(Seller::find($sellerId))['effective_rate'];
+    }
+
     public function calculate(string $sellerType, int $sellerId, float $orderTotal): float
     {
         if ($sellerType !== 'seller' || $orderTotal <= 0) {

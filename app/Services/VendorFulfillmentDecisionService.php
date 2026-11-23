@@ -347,11 +347,13 @@ class VendorFulfillmentDecisionService
         }
         if($next==='delivered'){
             // The approved vendor entitlement is separate from customer prices/margins.
-            $amount=(float)$active->sum('vendor_amount')+(float)$active->sum('shipping_amount');
+            // The vendor's sales balance gets the approved entitlement minus the company rate.
+            $split=app(SellerCommissionService::class)->deliveredSplit($order,(float)$active->sum('vendor_amount'),(float)$active->sum('shipping_amount'));
+            $amount=(float)$split['net'];
             if($amount>0&&Schema::hasTable('seller_settlements')){
                 app(SellerLedgerService::class)->post((int)$order->seller_id,'seller_delivered_sales','delivered-sales:'.$order->id,
                     [['bucket'=>SellerLedgerService::SALES_TOTAL,'direction'=>'credit','amount'=>$amount]],Order::class,$order->id);
-                $settlement=app(SellerSettlementService::class)->holdDeliveredOrder($order->fresh(),$amount,$order->sales_settlement_due_at);
+                $settlement=app(SellerSettlementService::class)->holdDeliveredOrder($order->fresh(),$amount,$order->sales_settlement_due_at,$split);
                 if($settlement && DB::table('vendor_fulfillment_financial_reviews')->where('order_id',$order->id)->where('status','pending')->exists()) {
                     app(SellerSettlementService::class)->dispute($settlement,'Pending review of canceled/rejected vendor fulfillment portions.');
                 }
