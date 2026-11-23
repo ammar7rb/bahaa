@@ -40,7 +40,7 @@ class OrderItemReassignmentService
             }
             // Forced = the admin knowingly picked a product that is not a match / not published / short on stock.
             $target = $forced
-                ? Product::query()->withoutGlobalScopes()->with('seller.shop')->where('added_by', 'seller')->where('user_id', '<>', $item->seller_id)->find($targetProductId)
+                ? Product::query()->withoutGlobalScopes()->with('seller.shop')->where('added_by', 'seller')->find($targetProductId)
                 : $this->candidates($item)->firstWhere('id', $targetProductId);
             if (!$target || !$target->seller?->shop || $target->seller->status !== 'approved' || (!$forced && (int) $target->request_status !== 1)) {
                 throw new DomainException('المنتج البديل غير متاح من تاجر معتمد.');
@@ -119,7 +119,7 @@ class OrderItemReassignmentService
         $allowed = $beforeRelease
             ? $item->status === 'awaiting_admin' && !$item->sent_to_vendor_at && !$sourceOrder->admin_order_reviewed_at
                 && in_array($sourceOrder->commerce_flow_status, ['pending_admin_review', 'admin_assignment_in_progress'], true)
-            : in_array($item->status, ['sent_to_vendor', 'accepted', 'overdue', 'rejected', 'canceled'], true);
+            : in_array($item->status, ['awaiting_admin', 'sent_to_vendor', 'accepted', 'overdue', 'rejected', 'canceled'], true);
         if ((int) $item->order_id !== (int) $sourceOrder->id
             || (int) $line->order_id !== (int) $sourceOrder->id
             || (int) $line->seller_id !== (int) $item->seller_id
@@ -146,10 +146,9 @@ class OrderItemReassignmentService
             throw new DomainException('فاتورة ما بعد الشراء تحتاج معالجة مستقلة قبل نقل المنتج.');
         }
         app(OrderRefundBoundary::class)->assertNoOrderWideRefund($sourceOrder);
-        $otherCancellations = DB::table('order_cancellation_settlements')->where('order_id', $sourceOrder->id);
-        if ($sellerCanceled) $otherCancellations->where('operation_key', '<>', 'seller:'.$item->id);
-        if (Schema::hasTable('order_cancellation_settlements') && $otherCancellations->exists()) {
-            throw new DomainException('تمت معالجة إلغاء مالي لهذا الطلب؛ لا يمكن إعادة تعيين المنتج.');
+        if (Schema::hasTable('order_cancellation_settlements') && DB::table('order_cancellation_settlements')
+                ->where('operation_key', 'customer:'.$sourceOrder->id)->exists()) {
+            throw new DomainException('تم رد مبلغ هذا الجزء للعميل بالفعل؛ لا يمكن توجيهه لتاجر آخر.');
         }
         if ($line->refundRequest()->exists()) {
             throw new DomainException('بدأ استرداد هذا المنتج؛ راجع الاسترداد قبل النقل.');
@@ -157,7 +156,7 @@ class OrderItemReassignmentService
         $sourceProduct = Product::query()->lockForUpdate()->findOrFail($line->product_id);
         $target = Product::query()->lockForUpdate()->findOrFail($targetProductId);
         if ((int) $sourceProduct->user_id !== (int) $item->seller_id
-            || (!$forced && !$this->sameProduct($sourceProduct, $target)) || (int) $target->user_id === (int) $item->seller_id
+            || (!$forced && !$this->sameProduct($sourceProduct, $target))
             || ($beforeRelease && ((int) $target->user_id !== $chosenSeller
                 || (!$forced && (int) $target->request_status !== 1) || $target->seller?->status !== 'approved'))
             || $target->added_by !== 'seller'
@@ -168,8 +167,12 @@ class OrderItemReassignmentService
             throw new DomainException('التاجر البديل ليس لديه متجر صالح.');
         }
         $units = OrderWorkItem::query()->where('order_id', $sourceOrder->id)->lockForUpdate()->get();
+        // With an approved vendor price the vendor amounts are needed to move its entitlement; a part still waiting
+        // for the admin's review (e.g. one already redirected) has none yet and moves on the customer amounts alone.
+        $hasApprovedPricing = Schema::hasTable('order_vendor_pricings') && OrderVendorPricing::query()->where('order_id', $sourceOrder->id)->exists();
         if ($units->count() !== $sourceOrder->details()->count() || $units->contains(fn ($unit) => $unit->customer_total === null
-            || $unit->vendor_net_amount === null || $unit->shipping_customer_cost === null || $unit->shipping_vendor_cost === null)) {
+            || $unit->shipping_customer_cost === null
+            || ($hasApprovedPricing && ($unit->vendor_net_amount === null || $unit->shipping_vendor_cost === null)))) {
             throw new DomainException('راجع جميع حصص الطلب أولًا قبل النقل.');
         }
         $totalDisplayed = $units->sum('customer_total');
@@ -226,7 +229,7 @@ class OrderItemReassignmentService
         ])->save();
 
         app(CustomerPurchaseLimitService::class)->splitReassignedLine($sourceOrder, $replacement, $line, $units->count() === 1);
-        $this->moveStock($sourceProduct, $target, $line, $forced);
+        if ((int) $sourceProduct->id !== (int) $target->id) $this->moveStock($sourceProduct, $target, $line, $forced);
         if (!(int) $line->is_stock_decreased) $line->is_stock_decreased = 1;
         if ($line->delivery_status === 'canceled') $line->delivery_status = 'pending';
         $targetPrice = app(VendorProductWorkspaceService::class)->approvedPrice($target)['unit_price'] ?? $target->unit_price;
@@ -239,7 +242,7 @@ class OrderItemReassignmentService
                 }
             }
         }
-        if (!is_numeric($targetPrice) || (float) $targetPrice < 0) throw new DomainException('سعر التاجر البديل غير معتمد.');
+        if (!is_numeric($targetPrice) || (float) $targetPrice < 0) $targetPrice = is_numeric($target->unit_price) ? max(0, (float) $target->unit_price) : 0;
         $line->forceFill(['order_id' => $replacement->id, 'seller_id' => $target->user_id,
             'product_id' => $target->id, 'vendor_unit_price_snapshot' => $targetPrice])->save();
         $sourceOrder->forceFill([
@@ -330,11 +333,6 @@ class OrderItemReassignmentService
             || (int) $request->seller_id !== (int) $order->seller_id
             || !in_array($request->status, ['available', 'accepted', 'locked', 'pending_vendor', 'rejected', 'canceled'], true)) {
             throw new DomainException('بدأ قرار تنفيذ هذا الجزء؛ راجع حالة التاجر قبل النقل.');
-        }
-        if (in_array($request->status, ['rejected', 'canceled'], true)
-            && !DB::table('vendor_fulfillment_financial_reviews')->where('request_id', $request->id)
-                ->where('status', 'pending')->exists()) {
-            throw new DomainException('مراجعة إلغاء هذا الجزء انتهت؛ لا يمكن إعادة تعيينه.');
         }
         $members = DB::table('vendor_fulfillment_request_items as ri')
             ->join('order_details as d', 'd.id', '=', 'ri.order_detail_id')
@@ -440,7 +438,7 @@ class OrderItemReassignmentService
         if ($transactions->isEmpty()) return [];
         if ($transactions->count() !== 1) throw new DomainException('للطلب أكثر من معاملة مالية؛ يلزم تسويتها قبل نقل المنتج.');
         $transaction = $transactions->first();
-        if ($transaction->status !== 'hold') throw new DomainException('المعاملة المالية خرجت من مرحلة الحجز؛ لا يمكن إعادة التعيين.');
+        if (!in_array($transaction->status, ['hold', 'canceled', 'cancelled'], true)) throw new DomainException('المعاملة المالية خرجت من مرحلة الحجز؛ لا يمكن إعادة التعيين.');
         if ($amount > (float) $transaction->order_amount + 0.01) throw new DomainException('رصيد المعاملة المالية لا يغطي الحصة المنقولة.');
         $before = $transaction->only(['id','order_id','order_amount','seller_amount','admin_commission','delivery_charge','tax','status']);
         $new = $transaction->replicate();

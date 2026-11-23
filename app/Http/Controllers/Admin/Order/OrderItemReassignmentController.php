@@ -27,9 +27,10 @@ class OrderItemReassignmentController extends Controller
         $candidates = $service->candidates($workItem)
             ->filter(fn ($product) => $term === '' || str_contains(mb_strtolower((string) $product->seller?->shop?->name), $term))
             ->values();
-        $vendors = Seller::query()->where('status', 'approved')->where('id', '<>', $workItem->seller_id)
+        // The current vendor is listed too: the admin may send the product back to it after talking to it.
+        $vendors = Seller::query()->where('status', 'approved')
             ->whereHas('shop')->with('shop:id,seller_id,name')->withCount(['product as products_count' => fn ($query) => $query->where('added_by', 'seller')])
-            ->get(['id'])->sortBy(fn ($seller) => mb_strtolower((string) $seller->shop?->name))->values();
+            ->get(['id'])->sortBy(fn ($seller) => ((int) $seller->id === (int) $workItem->seller_id ? '0' : '1').mb_strtolower((string) $seller->shop?->name))->values();
 
         return view('admin-views.order.center.reassign', compact('workItem', 'candidates', 'vendors'));
     }
@@ -38,7 +39,7 @@ class OrderItemReassignmentController extends Controller
     public function vendorProducts(int $item, int $seller, OrderItemReassignmentService $service): JsonResponse
     {
         $workItem = $this->workItem($item);
-        $vendor = Seller::query()->where('status', 'approved')->where('id', '<>', $workItem->seller_id)->whereHas('shop')->with('shop:id,seller_id,name')->findOrFail($seller);
+        $vendor = Seller::query()->where('status', 'approved')->whereHas('shop')->with('shop:id,seller_id,name')->findOrFail($seller);
         $eligible = $service->candidates($workItem)->pluck('id')->map(fn ($id) => (int) $id)->all();
         $qty = (int) ($workItem->line?->qty ?? 1);
         $products = Product::query()->withoutGlobalScopes()->with('category:id,name')
@@ -82,7 +83,9 @@ class OrderItemReassignmentController extends Controller
         $forced = !$service->candidates($workItem)->contains('id', (int) $data['target_product_id']);
         if ($forced) $reason .= ' (استبدال يدوي بقرار الإدارة)';
         try {
-            if ($workItem->status === 'awaiting_admin') {
+            // Unpaid orders keep the old "save the choice for the review" path; a paid part moves right away,
+            // including one that was already redirected and still waits for its review.
+            if ($workItem->status === 'awaiting_admin' && $workItem->order?->payment_status !== 'paid') {
                 $order = $service->saveChoice($item, (int) $data['target_product_id'], (int) auth('admin')->id(), $reason, true, $forced);
                 return redirect()->route('admin.orders.details', $order->id)->with('success', 'تم حفظ اختيار التاجر. راجع سعر التاجر وسعر بيع العميل ثم أرسل الطلب.');
             }

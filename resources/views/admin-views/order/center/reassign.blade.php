@@ -119,7 +119,7 @@
                     <li data-ra-name="{{ mb_strtolower((string) $vendor->shop?->name.' '.$vendorRef) }}">
                         <div class="ra-vendor">
                             <a class="ra-vendor-name" href="{{ $vendorUrl }}" target="_blank" rel="noopener">{{ $vendor->shop?->name }}</a>
-                            <a class="ra-vendor-ref" href="{{ $vendorUrl }}" target="_blank" rel="noopener"><bdi dir="ltr">{{ $vendorRef }}</bdi></a>
+                            <a class="ra-vendor-ref" href="{{ $vendorUrl }}" target="_blank" rel="noopener"><bdi dir="ltr">{{ $vendorRef }}</bdi></a>@if((int) $vendor->id === (int) $workItem->seller_id)<span class="co-tag">التاجر الحالي</span>@endif
                         </div>
                         <span class="ra-count">{{ $vendor->products_count }} منتج</span>
                         <button type="button" class="ra-icon" data-ra-open="{{ route('admin.orders.reassignment.vendor-products', [$workItem->id, $vendor->id]) }}" title="عرض منتجات التاجر" aria-label="عرض منتجات {{ $vendor->shop?->name }}"><i class="fi fi-rr-eye" aria-hidden="true"></i></button>

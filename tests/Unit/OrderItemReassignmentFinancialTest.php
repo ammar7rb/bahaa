@@ -262,18 +262,41 @@ class OrderItemReassignmentFinancialTest extends TestCase
         $this->assertEquals(160, DB::table('orders')->sum('paid_amount'), 'customer money is unchanged');
     }
 
-    public function test_forced_move_still_refuses_the_same_vendor_and_non_vendor_products(): void
+    public function test_forced_move_still_refuses_a_company_product(): void
     {
         DB::table('products')->insert(['id'=>5,'user_id'=>1,'name'=>'House product','added_by'=>'admin','product_type'=>'physical','category_id'=>1,'current_stock'=>9,'status'=>1,'unit_price'=>40]);
-        $service = app(OrderItemReassignmentService::class);
-        foreach ([2, 5] as $productId) {
-            try {
-                $service->transfer(1, $productId, 7, 'Manual', true, true);
-                $this->fail('Product '.$productId.' must still be refused');
-            } catch (\DomainException $e) {
-                $this->assertSame(0, DB::table('order_reassignment_transfers')->count());
-            }
+        try {
+            app(OrderItemReassignmentService::class)->transfer(1, 5, 7, 'Manual', true, true);
+            $this->fail('A company product must still be refused');
+        } catch (\DomainException $e) {
+            $this->assertSame(0, DB::table('order_reassignment_transfers')->count());
         }
+    }
+
+    public function test_product_can_be_sent_back_to_the_same_vendor_without_touching_stock(): void
+    {
+        // After talking to the vendor, the admin re-sends the same product to it for a fresh review.
+        DB::table('shops')->insert(['seller_id'=>10]);
+        $replacement = app(OrderItemReassignmentService::class)->transfer(1, 1, 7, 'Re-send after a call', true, true);
+        $this->assertSame(10, (int) $replacement->seller_id);
+        $this->assertNotSame(1, (int) $replacement->id);
+        $this->assertEquals(9, DB::table('products')->where('id', 1)->value('current_stock'), 'same product: stock unchanged');
+        $this->assertSame('awaiting_admin', DB::table('order_work_items')->where('id', 1)->value('status'));
+    }
+
+    public function test_a_redirected_product_can_be_redirected_again(): void
+    {
+        $service = app(OrderItemReassignmentService::class);
+        $first = $service->transfer(1, 3, 7, 'Alternative vendor', true);
+        // The new part waits for the admin's review: its vendor amounts are empty, which must not block a second move.
+        DB::table('products')->insert(['id'=>6,'user_id'=>30,'name'=>'Test product','added_by'=>'seller','product_type'=>'physical','category_id'=>1,'current_stock'=>9,'status'=>1,'unit_price'=>33]);
+        DB::table('shops')->insert(['seller_id'=>30]);
+        DB::table('order_work_items')->where('id', 1)->update(['status' => 'sent_to_vendor']);
+        $second = $service->transfer(1, 6, 7, 'Second vendor', true, true);
+        $this->assertSame(30, (int) $second->seller_id);
+        $this->assertEquals(160, DB::table('orders')->sum('paid_amount'), 'the customer payment is preserved across both moves');
+        $this->assertSame(2, DB::table('order_reassignment_transfers')->count());
+        $this->assertNotSame((int) $first->id, (int) $second->id);
     }
 
     public function test_vendor_canceled_product_is_redirected_without_a_separate_fee_step(): void
