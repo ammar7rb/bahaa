@@ -22,6 +22,7 @@ class EgyptShippingRateServiceTest extends TestCase
             $table->string('area')->nullable();
             $table->decimal('normal_cost', 24, 3)->nullable();
             $table->decimal('sigma_cost', 24, 3)->nullable();
+            $table->string('sigma_pricing', 10)->default('x3');
             $table->decimal('included_distance_km', 24, 3)->default(0);
             $table->decimal('price_per_km', 24, 3)->default(0);
             $table->decimal('peak_multiplier', 24, 3)->default(1);
@@ -147,5 +148,25 @@ class EgyptShippingRateServiceTest extends TestCase
         ]);
 
         self::assertSame(0.0, $distance);
+    }
+    public function test_admin_can_pick_five_times_or_a_manual_sigma_price(): void
+    {
+        $rate = EgyptShippingZoneRate::create([
+            'governorate' => 'Cairo', 'normal_cost' => 40, 'sigma_cost' => 200, 'sigma_pricing' => 'x5',
+            'normal_available' => true, 'sigma_available' => true, 'status' => true,
+        ]);
+        $service = app(EgyptShippingRateService::class);
+        $address = ['country' => 'Egypt', 'state' => 'Cairo'];
+
+        $this->assertSame(200.0, $service->costFor($address, 'sigma'));
+        $this->assertSame(5.0, $service->quote($address, 'sigma')['sigma_multiplier']);
+
+        $rate->update(['sigma_pricing' => 'manual', 'sigma_cost' => 150]);
+        $this->assertSame(150.0, $service->costFor($address, 'sigma'));
+        $this->assertSame(40.0, $service->costFor($address, 'normal'));
+
+        // A manual rule without a saved Sigma price falls back to 3x instead of quoting nothing.
+        $rate->update(['sigma_cost' => null]);
+        $this->assertSame(120.0, $service->costFor($address, 'sigma'));
     }
 }

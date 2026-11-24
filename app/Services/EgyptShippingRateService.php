@@ -7,7 +7,6 @@ use Illuminate\Support\Collection;
 
 class EgyptShippingRateService
 {
-    private const SIGMA_MULTIPLIER = 3.0;
     public function findRate(array|object|null $address): ?EgyptShippingZoneRate
     {
         $parts = $this->addressParts($address);
@@ -66,10 +65,14 @@ class EgyptShippingRateService
         $billableDistance = max(0, $distanceKm - (float) $rate->included_distance_km);
         $distanceCost = $billableDistance * (float) $rate->price_per_km;
         $normalSubtotal = (float) $normalBase + $distanceCost;
-        // Sigma is always the same route with a three-times express tariff.
-        // Keeping this rule here prevents an admin or a stale client from
-        // accidentally quoting a different multiplier.
-        $sigmaSurcharge = $optionKey === 'sigma' ? $normalSubtotal * (self::SIGMA_MULTIPLIER - 1) : 0.0;
+        // Sigma follows the rule the admin picked for this row: 3x or 5x the
+        // normal route price, or a fixed manual Sigma price (plus the same
+        // distance cost). The stored sigma_cost is only trusted for "manual".
+        $sigmaMode = $rate->sigmaPricing();
+        $sigmaMultiplier = $sigmaMode === 'manual' ? $rate->sigmaMultiplier() : EgyptShippingZoneRate::SIGMA_PRICING[$sigmaMode];
+        $sigmaBase = $sigmaMode === 'manual' ? (float) $rate->sigma_cost : (float) $normalBase * $sigmaMultiplier;
+        $sigmaSubtotal = $sigmaMode === 'manual' ? $sigmaBase + $distanceCost : $normalSubtotal * $sigmaMultiplier;
+        $sigmaSurcharge = $optionKey === 'sigma' ? $sigmaSubtotal - $normalSubtotal : 0.0;
         $peakMultiplier = $isPeak ? max(1, (float) $rate->peak_multiplier) : 1.0;
         $subtotal = $normalSubtotal + $sigmaSurcharge;
 
@@ -77,14 +80,15 @@ class EgyptShippingRateService
             'rate_id' => $rate->id,
             'country_code' => 'EG',
             'option' => $optionKey,
-            'base_cost' => round((float) $normalBase * ($optionKey === 'sigma' ? self::SIGMA_MULTIPLIER : 1), 3),
+            'base_cost' => round($optionKey === 'sigma' ? $sigmaBase : (float) $normalBase, 3),
             'distance_km' => round($distanceKm, 3),
             'included_distance_km' => round((float) $rate->included_distance_km, 3),
             'billable_distance_km' => round($billableDistance, 3),
             'price_per_km' => round((float) $rate->price_per_km, 3),
             'distance_cost' => round($distanceCost, 3),
             'sigma_surcharge' => round($sigmaSurcharge, 3),
-            'sigma_multiplier' => $optionKey === 'sigma' ? self::SIGMA_MULTIPLIER : 1.0,
+            'sigma_multiplier' => $optionKey === 'sigma' ? (float) $sigmaMultiplier : 1.0,
+            'sigma_pricing' => $optionKey === 'sigma' ? $sigmaMode : null,
             'is_peak' => $isPeak,
             'peak_multiplier' => round($peakMultiplier, 3),
             'total' => round($subtotal * $peakMultiplier, 3),

@@ -44,9 +44,10 @@ class SellerPackageController extends BaseController
     {
         SellerPackage::query()->create($this->getPackageData($request, true));
 
-        ToastMagic::success(translate('seller_package_added_successfully'));
+        ToastMagic::success('تم إضافة الباقة.');
 
-        return redirect()->route('admin.vendors.packages.index');
+        // Packages are managed from the monthly packages page as well; return to where the admin was.
+        return back();
     }
 
     public function edit(int|string $id): View|RedirectResponse
@@ -72,9 +73,9 @@ class SellerPackageController extends BaseController
 
         $package->update($this->getPackageData($request));
 
-        ToastMagic::success(translate('seller_package_updated_successfully'));
+        ToastMagic::success('تم حفظ الباقة. الاشتراكات الحالية محتفظة بشروطها لحد التجديد.');
 
-        return redirect()->route('admin.vendors.packages.index');
+        return back();
     }
 
     public function updateStatus(Request $request): JsonResponse

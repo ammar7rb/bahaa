@@ -11,8 +11,16 @@ class WalletWithdrawalController extends Controller
 {
     public function index(CustomerWalletWithdrawalService $service)
     {
+        $status = request()->validate(['status' => 'nullable|in:pending,approved,completed,rejected'])['status'] ?? null;
+        $counts = DB::table('customer_wallet_withdrawals')->selectRaw('status, count(*) as total, sum(net_amount) as net')->groupBy('status')->get()->keyBy('status');
         return view('admin-views.customer.withdrawals', [
-            'withdrawals' => DB::table('customer_wallet_withdrawals')->latest('id')->paginate(30),
+            'withdrawals' => DB::table('customer_wallet_withdrawals')
+                ->leftJoin('users', 'users.id', '=', 'customer_wallet_withdrawals.customer_id')
+                ->select('customer_wallet_withdrawals.*', 'users.f_name', 'users.l_name', 'users.phone')
+                ->when($status, fn ($q) => $q->where('customer_wallet_withdrawals.status', $status))
+                ->orderByDesc('customer_wallet_withdrawals.id')->paginate(30)->withQueryString(),
+            'counts' => $counts, 'status' => $status,
+            'dueCount' => DB::table('customer_wallet_withdrawals')->where('status', 'approved')->where('due_at', '<=', now())->count(),
             'feePercent' => $service->feePercent(), 'withdrawalDays' => $service->days(),
             'sellerOperatingDays' => app(\App\Services\SellerWithdrawalService::class)->payoutDays('operating'),
             'sellerSalesDays' => app(\App\Services\SellerWithdrawalService::class)->payoutDays('available'),

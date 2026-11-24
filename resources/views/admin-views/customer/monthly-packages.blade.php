@@ -1,53 +1,144 @@
 @extends('layouts.admin.app')
 @section('title','الباقات الشهرية')
 @section('content')
-<div class="content container-fluid" dir="rtl">
-    <h1 class="h3 mb-4">الباقات الشهرية</h1>
-    <nav class="nav nav-tabs mb-4" aria-label="نوع الحساب">
-        <a class="nav-link {{ $tab === 'customers' ? 'active' : '' }}" href="{{ route('admin.monthly-packages.index',['tab'=>'customers']) }}">العملاء</a>
-        <a class="nav-link {{ $tab === 'vendors' ? 'active' : '' }}" href="{{ route('admin.monthly-packages.index',['tab'=>'vendors']) }}">التجار</a>
+@include('admin-views.partials._sigma-pages-style')
+@php
+    $money = fn ($value) => $value === null || $value === '' ? '—' : number_format((float) $value, (float) $value == (int) $value ? 0 : 2);
+    $canManage = \App\Utils\Helpers::module_permission_check('package_pricing_manage');
+@endphp
+<div class="content container-fluid sp-page" id="packages-page" dir="rtl">
+    <div class="sp-head">
+        <div>
+            <h1>الباقات الشهرية</h1>
+            <p>{{ $tab === 'vendors' ? 'باقات التجار: عدد المنتجات اللي التاجر يقدر ينشرها ومزايا الظهور، وسعر المساحة الإعلانية الإضافية.' : 'باقات العملاء: كل باقة مدتها 30 يوم وبتدي العميل حد ائتماني يشتري بيه، ويقدر يجدده جوه نفس المدة.' }}</p>
+        </div>
+        @if($tab === 'customers')
+            <a class="btn btn-outline-primary" href="{{ route('admin.customer.monthly-subscriptions.index') }}"><i class="fi fi-rr-receipt" aria-hidden="true"></i> مدفوعات اشتراكات العملاء</a>
+        @else
+            <a class="btn btn-outline-primary" href="{{ route('admin.vendors.package-payments.index') }}"><i class="fi fi-rr-receipt" aria-hidden="true"></i> تحويلات باقات التجار</a>
+        @endif
+    </div>
+
+    <nav class="sp-tabs" aria-label="نوع الحساب">
+        <a class="{{ $tab === 'customers' ? 'is-active' : '' }}" @if($tab === 'customers') aria-current="page" @endif href="{{ route('admin.monthly-packages.index',['tab'=>'customers']) }}"><i class="fi fi-rr-user" aria-hidden="true"></i> العملاء</a>
+        <a class="{{ $tab === 'vendors' ? 'is-active' : '' }}" @if($tab === 'vendors') aria-current="page" @endif href="{{ route('admin.monthly-packages.index',['tab'=>'vendors']) }}"><i class="fi fi-rr-shop" aria-hidden="true"></i> التجار</a>
     </nav>
+
     @if($errors->any())<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
     @if(session('subscription_message'))<div class="alert alert-success" role="status">{{ session('subscription_message') }}</div>@endif
-    @if($tab === 'vendors')
-        <div class="row g-3">
-            <div class="col-md-6"><div class="card card-body h-100"><h2 class="h5">باقات التجار</h2><p>الأسماء والأسعار وحدود المنتجات ومزايا الإعلان. تظل شروط الاشتراكات الحالية محفوظة حتى التجديد.</p><a class="btn btn-outline-primary align-self-start" href="{{ route('admin.vendors.packages.index') }}">إدارة باقات التجار</a></div></div>
-            <div class="col-md-6"><div class="card card-body h-100"><h2 class="h5">الإعلانات الإضافية</h2><p>سعر المساحة الإضافية وعددها. هذا السعر منفصل عن تكلفة الباقة وعن إعلانات الموقع.</p><a class="btn btn-outline-primary align-self-start" href="{{ route('admin.vendors.extra-ads.index') }}">إدارة سعر الإعلان الإضافي</a></div></div>
+
+    @if($tab === 'customers')
+        <div class="sp-grid">
+            @foreach($packages as $package)
+                <form id="package-{{ $package->id }}" method="post" action="{{ route('admin.monthly-packages.save', $package->id) }}" class="sp-tile" style="scroll-margin-top:100px">
+                    @csrf
+                    <div class="sp-tile-head">
+                        <h3>{{ $package->name }}</h3>
+                        <span class="sp-badge {{ $package->status ? 'is-ok' : '' }}">{{ $package->status ? 'متاحة للعملاء' : 'متوقفة' }}</span>
+                    </div>
+                    <div class="sp-price">{{ $money($package->package_price) }} <small>ج.م / 30 يوم</small></div>
+                    <dl class="sp-specs">
+                        <div><dt>الحد الائتماني</dt><dd>{{ $money($package->purchase_limit) }} ج.م</dd></div>
+                        <div><dt>تجديد الحد</dt><dd>{{ $package->renewal_price ? $money($package->renewal_price).' ج.م' : 'مقفول' }}</dd></div>
+                    </dl>
+                    <div class="sp-fields" style="grid-template-columns:1fr 1fr">
+                        <label class="sp-field">الاسم<input class="form-control" name="name" required maxlength="150" value="{{ $package->name }}"></label>
+                        <label class="sp-field">سعر الباقة
+                            <span class="sp-unit"><input class="form-control" type="number" min="0.001" step="0.001" name="package_price" required value="{{ (float) $package->package_price }}"><span aria-hidden="true">ج.م</span></span>
+                        </label>
+                        <label class="sp-field">الحد الائتماني
+                            <span class="sp-unit"><input class="form-control" type="number" min="0.001" step="0.001" name="purchase_limit" required value="{{ (float) $package->purchase_limit }}"><span aria-hidden="true">ج.م</span></span>
+                        </label>
+                        <label class="sp-field">رسوم تجديد الحد
+                            <span class="sp-unit"><input class="form-control" type="number" min="0.001" step="0.001" name="renewal_price" value="{{ $package->renewal_price !== null ? (float) $package->renewal_price : '' }}" placeholder="مقفول"><span aria-hidden="true">ج.م</span></span>
+                        </label>
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                        <input type="hidden" name="status" value="0">
+                        <label class="sp-chip"><input type="checkbox" name="status" value="1" @checked($package->status)>الباقة متاحة للعملاء</label>
+                        <button class="btn btn-primary" type="submit">حفظ {{ $package->name }}</button>
+                    </div>
+                </form>
+            @endforeach
         </div>
+        <p class="sp-hint mt-3"><strong>تجديد الحد:</strong> لو العميل خلّص حده قبل الـ 30 يوم، يدفع رسوم التجديد ويرجع حده كامل لحد نهاية نفس الاشتراك. سيب الخانة فاضية عشان تقفل التجديد.</p>
+        <p class="sp-hint mt-1">أي تعديل بيسري على الاشتراكات الجديدة بس؛ العميل اللي اشترك محتفظ بالسعر والحد اللي اشترى بيهم.</p>
     @else
-        <p>كل باقة تمنح 30 يومًا. الحد الائتماني سماح بالشراء، وتُدفع الطلبات بالكامل بوسيلة دفع فعلية.</p>
-        <a class="btn btn-outline-primary mb-4" href="{{ route('admin.customer.monthly-subscriptions.index') }}">سجل المدفوعات والمراجعة</a>
-        <h2 class="h4">باقات العملاء</h2>
-        @foreach($packages as $package)
-        <form id="package-{{ $package?->id ?? 'new' }}" method="post" action="{{ route('admin.monthly-packages.save', $package?->id) }}" class="card card-body mb-3" style="scroll-margin-top:100px">@csrf
-            <h3 class="h5">{{ $package ? $package->name : 'إضافة باقة' }}</h3>
-            <div class="row g-3">
-                <label class="col-md-3">الاسم<input class="form-control" name="name" required maxlength="150" value="{{ $package->name }}"></label>
-                <label class="col-md-3">السعر (ج.م)<input class="form-control" type="number" min="0.001" step="0.001" name="package_price" required value="{{ $package?->package_price }}"></label>
-                <label class="col-md-3">الحد الائتماني (ج.م)<input class="form-control" type="number" min="0.001" step="0.001" name="purchase_limit" required value="{{ $package?->purchase_limit }}"></label>
-                <label class="col-md-3">رسوم تجديد الحد (ج.م)<input class="form-control" type="number" min="0.001" step="0.001" name="renewal_price" value="{{ $package->renewal_price }}"><small>يُجدد الحد فقط حتى تاريخ انتهاء الاشتراك الحالي. اتركه فارغًا لتعطيل التجديد.</small></label>
-                <label class="col-md-3">الحالة<select class="form-control" name="status"><option value="1" @selected($package?->status !== false)>متاحة</option><option value="0" @selected($package?->status === false)>معطّلة</option></select></label>
-                <label class="col-md-9">الوصف<textarea class="form-control" name="description" maxlength="2000">{{ $package?->description }}</textarea></label>
-                <label class="col-md-3">ترتيب العرض<input class="form-control" type="number" name="sort_order" min="0" value="{{ $package?->sort_order ?? 0 }}"></label>
-            </div><button class="btn btn-primary mt-3 align-self-start" type="submit">حفظ الباقة</button>
-        </form>
-        @endforeach
-        <h2 id="credit-offers" class="h4 mt-5" style="scroll-margin-top:100px">عروض زيادة الحد الائتماني</h2><p>عدّل السعر والحد الأساسيين ثم اضغط حفظ العرض؛ تُحدّث الاختيارات الخمسة للعميل تلقائيًا. تحتفظ الزيادة بتاريخ انتهاء الباقة المرتبطة بها.</p>
-        @foreach($offers->concat([null]) as $offer)
-        <form id="offer-{{ $offer?->id ?? 'new' }}" method="post" action="{{ route('admin.monthly-packages.offer',$offer?->id) }}" class="card card-body mb-3" style="scroll-margin-top:100px">@csrf
-            <h3 class="h5">{{ $offer ? 'تعديل العرض: '.$offer->name : 'إضافة عرض زيادة جديد' }}</h3>
-            @unless($offer)<p>املأ البيانات لإنشاء عرض إضافي مستقل. هذا النموذج لا يعدّل العرض الموجود أعلاه.</p>@endunless
-            <div class="row g-3">
-                <label class="col-md-3">الاسم<input class="form-control" name="name" required maxlength="150" value="{{ $offer?->name }}"></label>
-                <label class="col-md-3">سعر الدفع (ج.م)<input class="form-control" type="number" name="price" min="0.001" step="0.001" required value="{{ $offer?->price }}"></label>
-                <label class="col-md-3">الحد الإضافي (ج.م)<input class="form-control" type="number" name="allowance" min="0.001" step="0.001" required value="{{ $offer?->allowance }}"></label>
-                <label class="col-md-3">الحالة<select class="form-control" name="active"><option value="1" @selected($offer?->active !== 0)>متاح</option><option value="0" @selected($offer?->active === 0)>معطّل</option></select></label>
+        <section class="sp-surface" aria-labelledby="vendor-packages-title">
+            <header>
+                <div><h2 id="vendor-packages-title">باقات التجار</h2><p>كل باقة بتحدد عدد المنتجات اللي التاجر ينشرها ومرات الظهور المميز. الاشتراكات الحالية محتفظة بشروطها لحد التجديد.</p></div>
+            </header>
+            <div class="sp-body">
+                <div class="sp-grid">
+                    @forelse($vendorPackages as $vp)
+                        <article class="sp-tile">
+                            <div class="sp-tile-head">
+                                <h3>{{ $vp->name }}</h3>
+                                <span class="sp-badge {{ $vp->status ? 'is-ok' : '' }}">{{ $vp->status ? 'متاحة' : 'متوقفة' }}</span>
+                            </div>
+                            <div class="sp-price">{{ $money(usdToDefaultCurrency(amount: $vp->package_price)) }} <small>ج.م / {{ $vp->package_validity_days ? $vp->package_validity_days.' يوم' : 'بدون انتهاء' }}</small></div>
+                            <dl class="sp-specs">
+                                <div><dt>المنتجات</dt><dd>{{ $vp->product_limit }} <small class="fw-normal">لمدة {{ $vp->product_duration_days }} يوم</small></dd></div>
+                                <div><dt>ظهور في البحث</dt><dd>{{ $vp->search_promotion_limit ?: 'لا' }}@if($vp->search_promotion_limit) <small class="fw-normal">× {{ $vp->search_promotion_duration_days }} يوم</small>@endif</dd></div>
+                                <div><dt>الصفحة الرئيسية</dt><dd>{{ $vp->homepage_promotion_limit ?: 'لا' }}@if($vp->homepage_promotion_limit) <small class="fw-normal">× {{ $vp->homepage_promotion_duration_days }} يوم</small>@endif</dd></div>
+                                <div><dt>كوبونات</dt><dd>{{ $vp->coupon_limit ?: 'لا' }}</dd></div>
+                            </dl>
+                            <div class="sp-cell-sub">{{ $vp->active_subscriptions_count }} تاجر مشترك دلوقتي</div>
+                            @if($canManage)
+                                <details class="sp-disclose" style="margin:0 -18px -18px;border-top:1px solid var(--sp-line)">
+                                    <summary style="padding:12px 18px;font-size:14px">تعديل الباقة</summary>
+                                    <form method="post" action="{{ route('admin.vendors.packages.update', ['id' => $vp->id]) }}" class="sp-body">
+                                        @csrf
+                                        @include('admin-views.customer.partials._vendor-package-fields', ['vp' => $vp])
+                                        <div class="sp-actions"><button class="btn btn-primary" type="submit">حفظ {{ $vp->name }}</button></div>
+                                    </form>
+                                </details>
+                            @endif
+                        </article>
+                    @empty
+                        <div class="sp-empty"><i class="fi fi-rr-box" aria-hidden="true"></i>مفيش باقات تجار لسه. ضيف أول باقة من تحت.</div>
+                    @endforelse
+                </div>
             </div>
-            @if($offer)<div class="table-responsive mt-3"><table class="table table-sm mb-0"><caption class="text-start">الاختيارات الخمسة التي تظهر للعميل</caption><thead><tr><th>المضاعف</th><th>الزيادة في الحد الائتماني</th><th>سعر الدفع</th></tr></thead><tbody>@for($quantity=1;$quantity<=5;$quantity++)<tr><td>×{{ $quantity }}</td><td>{{ number_format($offer->allowance*$quantity,2) }} ج.م</td><td>{{ number_format($offer->price*$quantity,2) }} ج.م</td></tr>@endfor</tbody></table></div>@endif
-            <button class="btn btn-primary mt-3 align-self-start" type="submit">{{ $offer ? 'حفظ تعديلات العرض' : 'إضافة العرض' }}</button>
-        </form>
-        @if($offer)<form method="post" action="{{ route('admin.monthly-packages.offer-delete',$offer->id) }}" class="mb-4">@csrf @method('DELETE')<button class="btn btn-outline-danger" type="submit">حذف عرض {{ $offer->name }}</button><p class="small text-muted mt-2">إذا ارتبط العرض بمدفوعات، عطّله من الحالة أعلاه بدل حذفه للحفاظ على السجل المالي.</p></form>@endif
-        @endforeach
+            @if($canManage)
+                <details class="sp-disclose" style="border-top:1px solid var(--sp-line)" @if($vendorPackages->isEmpty()) open @endif>
+                    <summary><span>إضافة باقة تجار جديدة<small>هتظهر للتجار فورًا لو خليتها متاحة.</small></span></summary>
+                    <form method="post" action="{{ route('admin.vendors.packages.store') }}" class="sp-body">
+                        @csrf
+                        @include('admin-views.customer.partials._vendor-package-fields', ['vp' => null])
+                        <div class="sp-actions"><button class="btn btn-primary" type="submit">إضافة الباقة</button></div>
+                    </form>
+                </details>
+            @endif
+        </section>
+
+        <section class="sp-surface" id="extra-ads" aria-labelledby="extra-ads-title" style="scroll-margin-top:100px">
+            <header>
+                <div><h2 id="extra-ads-title">المساحات الإعلانية الإضافية</h2><p>لو التاجر خلّص منتجات باقته، يقدر يشتري مساحات زيادة بالسعر ده. المساحة بتفضل لحد ما اشتراكه الحالي يخلص.</p></div>
+                <a class="btn btn-outline-primary btn-sm" href="{{ route('admin.vendors.extra-ads.index') }}">مراجعة المشتريات @if($extraAdsPending)<span class="sp-badge is-warn ms-1">{{ $extraAdsPending }} مستنية</span>@endif</a>
+            </header>
+            @if($canManage)
+                <form method="post" action="{{ route('admin.vendors.extra-ads.settings') }}" class="sp-body">
+                    @csrf
+                    <div class="sp-fields">
+                        <label class="sp-field">سعر المساحة الواحدة
+                            <span class="sp-unit"><input type="number" step="0.01" min="0.01" max="999999999.99" name="unit_price" class="form-control" value="{{ $extraAds['unit_price'] }}" required><span aria-hidden="true">ج.م</span></span>
+                            <small>السعر نهائي، ومنفصل عن سعر الباقة وعن إعلانات الموقع.</small>
+                        </label>
+                        <label class="sp-field">أقصى عدد يشتريه التاجر في الاشتراك
+                            <span class="sp-unit"><input type="number" min="1" max="10000" name="max_slots" class="form-control" value="{{ $extraAds['max_slots'] }}" required><span aria-hidden="true">مساحة</span></span>
+                        </label>
+                    </div>
+                    <div class="sp-actions">
+                        <label class="sp-chip"><input type="checkbox" name="enabled" value="1" @checked($extraAds['enabled'])>الشراء متاح للتجار</label>
+                        <button class="btn btn-primary" type="submit">حفظ المساحات الإضافية</button>
+                    </div>
+                    <p class="sp-hint mt-2">التعديل بيسري على المشتريات الجديدة بس.</p>
+                </form>
+            @else
+                <div class="sp-body"><p class="sp-hint">السعر الحالي {{ $money($extraAds['unit_price']) }} ج.م للمساحة، وأقصى {{ $extraAds['max_slots'] }} مساحة.</p></div>
+            @endif
+        </section>
     @endif
 </div>
 @endsection

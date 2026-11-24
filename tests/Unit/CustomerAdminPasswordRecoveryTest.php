@@ -124,4 +124,21 @@ class CustomerAdminPasswordRecoveryTest extends \Tests\TestCase {
             $this->assertTrue((bool)User::find(1)->must_change_password);
         }
     }
+    public function test_admin_sets_a_customer_password_directly_and_ends_every_login():void {
+        DB::table('oauth_access_tokens')->insert(['id'=>'t1','user_id'=>1]);
+        $this->service()->request('01012345678',str_repeat('b',64));
+        $results=app(\App\Services\AdminAccountPasswordService::class)->search('customer','01012345678');
+        $this->assertSame([1],$results->pluck('id')->all());
+        $this->assertSame([1],app(\App\Services\AdminAccountPasswordService::class)->search('customer','1')->pluck('id')->all());
+        app(\App\Services\AdminAccountPasswordService::class)->reset('customer',1,'New-admin-pass-9',7,true);
+        $user=User::find(1);
+        $this->assertTrue(Hash::check('New-admin-pass-9',$user->password));
+        $this->assertTrue((bool)$user->must_change_password);
+        $this->assertTrue((bool)DB::table('oauth_access_tokens')->where('id','t1')->value('revoked'));
+        $this->assertSame('completed',DB::table('customer_password_recovery_requests')->value('status'));
+        $audit=DB::table('customer_profile_changes')->get()->toJson();
+        $this->assertStringContainsString('admin_password_set',$audit);$this->assertStringNotContainsString('New-admin-pass-9',$audit);
+        $this->expectException(ValidationException::class);
+        app(\App\Services\AdminAccountPasswordService::class)->reset('customer',1,'short',7);
+    }
 }

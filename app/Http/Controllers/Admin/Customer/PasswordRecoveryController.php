@@ -1,16 +1,37 @@
 <?php
 namespace App\Http\Controllers\Admin\Customer;
 use App\Http\Controllers\Controller;
+use App\Services\AdminAccountPasswordService;
 use App\Services\CustomerPasswordRecoveryService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 class PasswordRecoveryController extends Controller {
-    public function index(Request $request){
+    public function index(Request $request, AdminAccountPasswordService $accounts){
         abort_unless(\App\Utils\Helpers::module_permission_check('people'),403);
-        $request->validate(['contact_id'=>'nullable|integer|min:1']);
-        return view('admin-views.customer.password-recovery',['requests'=>DB::table('customer_password_recovery_requests')->leftJoin('users','users.id','=','customer_password_recovery_requests.customer_id')
-            ->select('customer_password_recovery_requests.*','users.f_name','users.phone','users.email')->when($request->filled('contact_id'),fn($q)=>$q->where('contact_id',$request->integer('contact_id')))->orderByDesc('customer_password_recovery_requests.id')->paginate(20)->withQueryString(),
+        $filters=$request->validate(['contact_id'=>'nullable|integer|min:1','type'=>'nullable|in:customer,vendor','q'=>'nullable|string|max:191']);
+        $type=$filters['type']??'customer';
+        $term=trim((string)($filters['q']??''));
+        // Recent support conversations about passwords (customers and vendors), newest activity first.
+        $conversations=\App\Models\Contact::query()
+            ->where(fn($q)=>$q->where('subject','like','%كلمة المرور%')
+                ->orWhereIn('id',DB::table('customer_password_recovery_requests')->whereNotNull('contact_id')->select('contact_id')))
+            ->when($request->filled('contact_id'),fn($q)=>$q->whereKey($request->integer('contact_id')))
+            ->orderByDesc('updated_at')->orderByDesc('id')->paginate(15)->withQueryString();
+        $requests=DB::table('customer_password_recovery_requests')->leftJoin('users','users.id','=','customer_password_recovery_requests.customer_id')
+            ->select('customer_password_recovery_requests.*','users.f_name','users.l_name','users.phone','users.email')
+            ->whereIn('contact_id',$conversations->pluck('id'))->orderByDesc('customer_password_recovery_requests.id')->get()->unique('contact_id')->keyBy('contact_id');
+        return view('admin-views.customer.password-recovery',[
+            'conversations'=>$conversations,'requests'=>$requests,'type'=>$type,'term'=>$term,
+            'results'=>$term!==''?$accounts->search($type,$term):collect(),
+            'pendingCount'=>DB::table('customer_password_recovery_requests')->whereIn('status',['pending','verified'])->count(),
             'channel'=>'support_chat']);
+    }
+    public function reset(Request $request, AdminAccountPasswordService $accounts){
+        abort_unless(\App\Utils\Helpers::module_permission_check('people'),403);
+        $data=$request->validate(['type'=>'required|in:customer,vendor','account_id'=>'required|integer|min:1',
+            'password'=>'required|string|min:8|max:72|confirmed','must_change'=>'nullable|boolean']);
+        $accounts->reset($data['type'],(int)$data['account_id'],$data['password'],(int)auth('admin')->id(),$data['type']==='customer'&&$request->boolean('must_change'));
+        return back()->with('recovery_message','تم تغيير كلمة السر، وكل الأجهزة اللي كانت داخلة على الحساب اتعمل لها خروج. ابعت الكلمة الجديدة لصاحب الحساب بنفسك.');
     }
     public function verify(Request $request,int $id,CustomerPasswordRecoveryService $service){
         abort_unless(\App\Utils\Helpers::module_permission_check('people'),403);

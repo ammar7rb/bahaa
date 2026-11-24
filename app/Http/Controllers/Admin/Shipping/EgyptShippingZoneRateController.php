@@ -39,6 +39,46 @@ class EgyptShippingZoneRateController extends BaseController
         return back();
     }
 
+    /**
+     * Saves the whole price table in one go. Only prices, the Sigma rule and
+     * availability change here; the place and dispatch point stay as they are.
+     */
+    public function bulkUpdate(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'rates' => ['required', 'array', 'max:500'],
+            'rates.*.normal_cost' => ['required', 'numeric', 'min:0', 'max:999999'],
+            'rates.*.sigma_pricing' => ['required', Rule::in(array_keys(EgyptShippingZoneRate::SIGMA_PRICING))],
+            'rates.*.sigma_cost' => ['nullable', 'numeric', 'min:0', 'max:999999'],
+            'rates.*.normal_available' => ['nullable', 'boolean'],
+            'rates.*.sigma_available' => ['nullable', 'boolean'],
+            'rates.*.status' => ['nullable', 'boolean'],
+        ]);
+
+        $changed = 0;
+        \Illuminate\Support\Facades\DB::transaction(function () use ($data, &$changed) {
+            $rates = EgyptShippingZoneRate::query()->whereIn('id', array_map('intval', array_keys($data['rates'])))->lockForUpdate()->get()->keyBy('id');
+            foreach ($data['rates'] as $id => $row) {
+                $rate = $rates->get((int) $id);
+                if (!$rate) {
+                    continue;
+                }
+                $rate->fill($this->pricing($row) + [
+                    'normal_available' => (bool) ($row['normal_available'] ?? false),
+                    'sigma_available' => (bool) ($row['sigma_available'] ?? false),
+                    'status' => (bool) ($row['status'] ?? false),
+                ]);
+                if ($rate->isDirty()) {
+                    $rate->save();
+                    $changed++;
+                }
+            }
+        });
+
+        ToastMagic::success($changed ? 'تم حفظ أسعار ' . $changed . ' منطقة.' : 'مفيش تغييرات تتحفظ.');
+        return back();
+    }
+
     public function destroy(int $id): RedirectResponse
     {
         EgyptShippingZoneRate::findOrFail($id)->delete();
@@ -80,6 +120,8 @@ class EgyptShippingZoneRateController extends BaseController
             'street' => ['nullable', 'string', 'max:191'],
             'dispatch_address' => ['nullable', 'string', 'max:191'],
             'normal_cost' => ['required', 'numeric', 'min:0'],
+            'sigma_pricing' => ['nullable', Rule::in(array_keys(EgyptShippingZoneRate::SIGMA_PRICING))],
+            'sigma_cost' => ['nullable', 'numeric', 'min:0', 'max:999999'],
             'normal_available' => ['nullable', 'boolean'],
             'sigma_available' => ['nullable', 'boolean'],
             'status' => ['nullable', 'boolean'],
@@ -95,7 +137,6 @@ class EgyptShippingZoneRateController extends BaseController
             dispatchAddress: $this->clean($data['dispatch_address'] ?? null),
         );
 
-        $normalCost = currencyConverter(amount: $data['normal_cost']);
         $street = $this->clean($data['street'] ?? null);
         $duplicate = EgyptShippingZoneRate::query()->where('country_code', 'EG')
             ->where('governorate', $governorate)->where('district', $district)
@@ -112,10 +153,11 @@ class EgyptShippingZoneRateController extends BaseController
             'area' => $area,
             'street' => $street,
             ...$origin,
-            'normal_cost' => $normalCost,
-            'sigma_cost' => $existing && $existing->sigma_cost !== null
-                && abs((float) $existing->sigma_cost - (float) $existing->normal_cost * 3) > 0.001
-                ? $existing->sigma_cost : round($normalCost * 3, 3),
+            ...$this->pricing([
+                'normal_cost' => $data['normal_cost'],
+                'sigma_pricing' => $data['sigma_pricing'] ?? $existing?->sigmaPricing() ?? 'x3',
+                'sigma_cost' => $data['sigma_cost'] ?? ($existing?->sigma_cost !== null ? usdToDefaultCurrency($existing->sigma_cost) : null),
+            ]),
             'included_distance_km' => $existing?->included_distance_km ?? 0,
             'price_per_km' => $existing?->price_per_km ?? 0,
             'peak_multiplier' => $existing?->peak_multiplier ?? 1,
@@ -124,6 +166,25 @@ class EgyptShippingZoneRateController extends BaseController
             'sigma_available' => (bool) ($data['sigma_available'] ?? false),
             'status' => (bool) ($data['status'] ?? false),
         ];
+    }
+
+    /**
+     * Normal price plus the Sigma rule. sigma_cost is always stored as the
+     * real Sigma price (the customer app reads it), whatever rule made it.
+     */
+    private function pricing(array $row): array
+    {
+        $normalCost = round((float) currencyConverter(amount: $row['normal_cost']), 3);
+        $mode = $row['sigma_pricing'] ?? 'x3';
+        if ($mode === 'manual' && ($row['sigma_cost'] ?? null) === null) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['sigma_cost' => 'اكتب سعر سيجما لما تختار «يدوي».']);
+        }
+        $sigmaCost = $mode === 'manual'
+            ? round((float) currencyConverter(amount: $row['sigma_cost']), 3)
+            : round($normalCost * EgyptShippingZoneRate::SIGMA_PRICING[$mode], 3);
+
+        return ['normal_cost' => $normalCost, 'sigma_cost' => $sigmaCost]
+            + (EgyptShippingZoneRate::supportsSigmaPricing() ? ['sigma_pricing' => $mode] : []);
     }
 
     private function clean(?string $value): ?string

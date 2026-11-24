@@ -1,0 +1,158 @@
+/* =====================================================================
+   Sigma admin work pages (shipping, withdrawals, packages, password
+   recovery, homepage sections). One quiet system: a page head, one
+   working surface per job, tables as the main reading device.
+   Included from inside @section('content') so v2-pjax keeps it.
+   ===================================================================== */
+.sp-page {
+  --sp-ink: var(--v2-fg, #172942);
+  --sp-muted: var(--v2-fg-dim, #52627a);
+  --sp-line: var(--v2-border, #dce4f0);
+  --sp-soft: var(--v2-chip, #edf2fb);
+  --sp-surface: var(--bs-body-bg, #fff);
+  --sp-primary: var(--v2-primary, #1a428a);
+  --sp-express: #0e7c74;
+  --sp-express-soft: #e3f4f1;
+  --sp-ok: #12805c;
+  --sp-ok-soft: #e4f5ec;
+  --sp-warn: #9a5b06;
+  --sp-warn-soft: #fdf1dc;
+  --sp-bad: #b42318;
+  --sp-bad-soft: #fdeceb;
+  color: var(--sp-ink);
+  font-variant-numeric: tabular-nums;
+  padding-bottom: 96px;
+}
+:root[data-ba-admin-theme="dark"] .sp-page {
+  --sp-surface: #16213a;
+  --sp-line: #2c3c5c;
+  --sp-soft: #22304a;
+  --sp-express: #4fd1c1;
+  --sp-express-soft: rgba(79, 209, 193, .14);
+  --sp-ok: #5fd39c;
+  --sp-ok-soft: rgba(95, 211, 156, .14);
+  --sp-warn: #f2b45a;
+  --sp-warn-soft: rgba(242, 180, 90, .14);
+  --sp-bad: #ff8a80;
+  --sp-bad-soft: rgba(255, 138, 128, .14);
+}
+
+/* ---------- Page head ---------- */
+.sp-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin: 4px 0 20px; }
+.sp-head h1 { font-size: 24px; font-weight: 800; line-height: 1.3; margin: 0; color: var(--sp-ink); }
+.sp-head p { margin: 6px 0 0; color: var(--sp-muted); font-size: 14px; max-width: 70ch; line-height: 1.7; }
+.sp-facts { display: flex; flex-wrap: wrap; gap: 8px; }
+.sp-fact { display: inline-flex; align-items: baseline; gap: 6px; padding: 8px 14px; border-radius: 12px; background: var(--sp-surface); border: 1px solid var(--sp-line); font-size: 13px; color: var(--sp-muted); }
+.sp-fact strong { font-size: 18px; font-weight: 800; color: var(--sp-ink); }
+.sp-fact.is-warn strong { color: var(--sp-warn); }
+.sp-fact.is-ok strong { color: var(--sp-ok); }
+
+/* ---------- Surfaces ---------- */
+.sp-surface { background: var(--sp-surface); border: 1px solid var(--sp-line); border-radius: 16px; margin-bottom: 20px; }
+.sp-surface > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px; border-bottom: 1px solid var(--sp-line); }
+.sp-surface > header h2 { font-size: 17px; font-weight: 800; margin: 0; color: var(--sp-ink); }
+.sp-surface > header p { margin: 4px 0 0; font-size: 13px; color: var(--sp-muted); line-height: 1.6; }
+.sp-body { padding: 20px; }
+.sp-body + .sp-body { border-top: 1px solid var(--sp-line); }
+
+/* ---------- Form bits ---------- */
+.sp-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+.sp-field { display: flex; flex-direction: column; gap: 6px; margin: 0; font-size: 13px; font-weight: 700; color: var(--sp-ink); }
+.sp-field small { font-weight: 500; color: var(--sp-muted); line-height: 1.55; }
+.sp-field .form-control, .sp-field .form-select { min-height: 42px; }
+.sp-unit { position: relative; display: block; }
+.sp-unit .form-control { padding-inline-end: 52px; }
+.sp-page .visually-hidden { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; white-space: nowrap !important; border: 0 !important; }
+.sp-unit > span:not(.visually-hidden) { position: absolute; inset-inline-end: 12px; top: 50%; transform: translateY(-50%); font-size: 12px; font-weight: 600; color: var(--sp-muted); pointer-events: none; }
+.sp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
+.sp-hint { font-size: 13px; color: var(--sp-muted); line-height: 1.7; margin: 0; }
+.sp-explain { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.sp-explain li { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; font-size: 13px; line-height: 1.7; color: var(--sp-muted); }
+.sp-explain li i { width: 28px; height: 28px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; background: var(--sp-soft); color: var(--sp-primary); font-size: 14px; }
+.sp-explain li strong { color: var(--sp-ink); }
+
+/* Toggle chips: a checkbox that reads as an on/off label. */
+.sp-chip { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--sp-line); font-size: 12px; font-weight: 700; color: var(--sp-muted); cursor: pointer; user-select: none; margin: 0; background: var(--sp-surface); }
+.sp-chip input { position: absolute; opacity: 0; pointer-events: none; }
+.sp-chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: .45; }
+.sp-chip:has(input:checked) { color: var(--sp-ok); background: var(--sp-ok-soft); border-color: transparent; }
+.sp-chip:has(input:checked)::before { opacity: 1; }
+.sp-chip:has(input:focus-visible) { outline: 2px solid var(--sp-primary); outline-offset: 2px; }
+.sp-chip.is-express:has(input:checked) { color: var(--sp-express); background: var(--sp-express-soft); }
+
+/* Segmented control (radio group). */
+.sp-seg { display: inline-flex; padding: 3px; border-radius: 12px; background: var(--sp-soft); gap: 2px; }
+.sp-seg label { margin: 0; position: relative; }
+.sp-seg input { position: absolute; opacity: 0; pointer-events: none; }
+.sp-seg span { display: inline-block; padding: 6px 12px; border-radius: 9px; font-size: 12px; font-weight: 800; color: var(--sp-muted); cursor: pointer; white-space: nowrap; }
+.sp-seg input:checked + span { background: var(--sp-surface); color: var(--sp-express); box-shadow: 0 1px 2px rgba(23, 41, 66, .12); }
+.sp-seg input:focus-visible + span { outline: 2px solid var(--sp-primary); outline-offset: 1px; }
+
+/* ---------- Status badges ---------- */
+.sp-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; background: var(--sp-soft); color: var(--sp-muted); }
+.sp-badge.is-ok { background: var(--sp-ok-soft); color: var(--sp-ok); }
+.sp-badge.is-warn { background: var(--sp-warn-soft); color: var(--sp-warn); }
+.sp-badge.is-bad { background: var(--sp-bad-soft); color: var(--sp-bad); }
+.sp-badge.is-info { background: var(--sp-soft); color: var(--sp-primary); }
+.sp-badge.is-express { background: var(--sp-express-soft); color: var(--sp-express); }
+
+/* ---------- Tables ---------- */
+.sp-table-wrap { overflow-x: auto; }
+.sp-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; }
+.sp-table th { position: sticky; top: 0; z-index: 1; background: var(--sp-surface); text-align: start; font-size: 12px; font-weight: 700; color: var(--sp-muted); padding: 12px 16px; border-bottom: 1px solid var(--sp-line); white-space: nowrap; }
+.sp-table td { padding: 12px 16px; border-bottom: 1px solid var(--sp-line); vertical-align: middle; }
+.sp-table tbody tr:last-child td { border-bottom: 0; }
+.sp-table tbody tr:hover td { background: color-mix(in srgb, var(--sp-soft) 45%, transparent); }
+.sp-table tr.is-dirty td { background: color-mix(in srgb, var(--sp-warn-soft) 70%, transparent); }
+.sp-table tr.is-off td:not(:last-child) { opacity: .6; }
+.sp-table .form-control, .sp-table .form-select { min-height: 38px; }
+.sp-cell-title { font-weight: 700; color: var(--sp-ink); }
+.sp-cell-sub { font-size: 12px; color: var(--sp-muted); margin-top: 2px; }
+.sp-num { font-weight: 800; font-size: 15px; }
+.sp-empty { padding: 40px 20px; text-align: center; color: var(--sp-muted); }
+.sp-empty i { display: block; font-size: 28px; margin-bottom: 8px; color: var(--sp-primary); }
+
+/* ---------- Tabs (segmented, full width on mobile) ---------- */
+.sp-tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--sp-surface); border: 1px solid var(--sp-line); margin-bottom: 20px; }
+.sp-tabs a { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; border-radius: 10px; font-weight: 800; font-size: 14px; color: var(--sp-muted); text-decoration: none; }
+.sp-tabs a:hover { color: var(--sp-ink); }
+.sp-tabs a.is-active { background: var(--sp-primary); color: #fff; }
+.sp-tabs a:focus-visible { outline: 2px solid var(--sp-primary); outline-offset: 2px; }
+
+/* ---------- Disclosure ---------- */
+.sp-disclose > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; font-weight: 800; font-size: 15px; }
+.sp-disclose > summary::-webkit-details-marker { display: none; }
+.sp-disclose > summary::after { content: "\203A"; transform: rotate(90deg); font-size: 20px; color: var(--sp-muted); transition: transform .15s ease; }
+.sp-disclose[open] > summary::after { transform: rotate(-90deg); }
+.sp-disclose > summary small { display: block; font-weight: 500; font-size: 12px; color: var(--sp-muted); margin-top: 2px; }
+.sp-disclose[open] > summary { border-bottom: 1px solid var(--sp-line); }
+.sp-disclose > summary:focus-visible { outline: 2px solid var(--sp-primary); outline-offset: -2px; border-radius: 16px; }
+
+/* ---------- Sticky save bar ---------- */
+.sp-savebar { position: fixed; inset-inline: 0; bottom: 16px; z-index: 1030; display: flex; justify-content: center; pointer-events: none; }
+.sp-savebar > div { pointer-events: auto; display: flex; align-items: center; gap: 16px; padding: 10px 12px 10px 20px; border-radius: 16px; background: var(--sp-ink); color: #fff; box-shadow: 0 12px 32px -8px rgba(23, 41, 66, .45); font-size: 14px; font-weight: 700; }
+:root[data-ba-admin-theme="dark"] .sp-savebar > div { background: #2b3d63; }
+.sp-savebar[hidden] { display: none; }
+
+/* ---------- Cards grid (packages, accounts) ---------- */
+.sp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.sp-tile { display: flex; flex-direction: column; gap: 14px; padding: 18px; border: 1px solid var(--sp-line); border-radius: 16px; background: var(--sp-surface); }
+.sp-tile-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.sp-tile-head h3 { font-size: 17px; font-weight: 800; margin: 0; }
+.sp-price { font-size: 26px; font-weight: 800; line-height: 1.1; color: var(--sp-ink); }
+.sp-price small { font-size: 13px; font-weight: 600; color: var(--sp-muted); }
+.sp-specs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
+.sp-specs div { padding: 10px 12px; border-radius: 12px; background: var(--sp-soft); }
+.sp-specs dt { font-size: 11px; font-weight: 600; color: var(--sp-muted); }
+.sp-specs dd { margin: 2px 0 0; font-size: 15px; font-weight: 800; color: var(--sp-ink); }
+
+@media (max-width: 767.98px) {
+  .sp-head h1 { font-size: 20px; }
+  .sp-tabs { display: flex; }
+  .sp-tabs a { flex: 1; justify-content: center; }
+  .sp-body { padding: 16px; }
+  .sp-savebar > div { margin: 0 12px; flex-wrap: wrap; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sp-disclose > summary::after { transition: none; }
+}

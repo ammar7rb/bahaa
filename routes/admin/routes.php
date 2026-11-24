@@ -673,6 +673,7 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
 
         Route::controller(\App\Http\Controllers\Admin\Customer\PasswordRecoveryController::class)->prefix('password-recovery')->name('password-recovery.')->group(function(){
             Route::get('/','index')->name('index');
+            Route::post('reset','reset')->middleware('throttle:10,1,admin-password-reset:')->name('reset');
             Route::post('{id}/verify','verify')->name('verify');
             Route::post('{id}/issue','issue')->middleware('throttle:5,1,admin-recovery:')->name('issue');
         });
@@ -1451,6 +1452,7 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
                     ->as('egypt-zone-rates.')
                     ->group(function () {
                         Route::post('delivery-promises', 'updateDeliveryPromises')->middleware('module:shipping_pricing_manage')->name('delivery-promises.update');
+                        Route::post('bulk', 'bulkUpdate')->middleware('module:shipping_pricing_manage')->name('bulk-update');
                         Route::post('/', 'store')->middleware('module:shipping_pricing_manage')->name('store');
                         Route::post('/{id}', 'update')->middleware('module:shipping_pricing_manage')->name('update');
                         Route::delete('/{id}', 'destroy')->middleware('module:shipping_pricing_manage')->name('delete');
