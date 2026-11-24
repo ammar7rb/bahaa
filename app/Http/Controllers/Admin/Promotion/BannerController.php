@@ -44,6 +44,9 @@ class BannerController extends BaseController
      */
     public function index(Request|null $request, ?string $type = null): View
     {
+        if (theme_root_path() === 'theme_sigma_care') {
+            return $this->carePlacementsView();
+        }
         $bannerTypes = $this->bannerService->getBannerTypes();
         $banners = $this->bannerRepo->getListWhereIn(
             orderBy: ['id' => 'desc'],
@@ -155,6 +158,80 @@ class BannerController extends BaseController
         return response()->json([
             'message' => $status == 1 ? translate("banner_published_successfully") : translate("banner_unpublished_successfully"),
         ]);
+    }
+
+    /** Sigma Care: banners grouped by where they appear, showing exactly what is live. */
+    private function carePlacementsView(): View
+    {
+        $placements = BannerService::carePlacements();
+        $live = BannerService::publishedForTheme('theme_sigma_care')->groupBy('banner_type');
+        $hidden = \App\Models\Banner::query()->where('theme', 'theme_sigma_care')->where('published', 0)
+            ->whereIn('banner_type', array_keys($placements))->orderByDesc('id')->get()->groupBy('banner_type');
+        return view('admin-views.banner.care', compact('placements', 'live', 'hidden'));
+    }
+
+    public function careStore(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'banner_type' => 'required|in:' . implode(',', array_keys(BannerService::carePlacements())),
+            'image' => $this->careImageRules(true),
+            'url' => 'nullable|url|max:500',
+            'title' => 'nullable|string|max:191',
+        ]);
+        BannerService::adoptLegacyPlacement($data['banner_type']);
+        if ($data['banner_type'] === 'Popup Banner') {
+            \App\Models\Banner::query()->where('banner_type', 'Popup Banner')->update(['published' => 0]);
+        }
+        \App\Models\Banner::query()->create([
+            'banner_type' => $data['banner_type'], 'theme' => 'theme_sigma_care', 'published' => 1,
+            'resource_type' => 'custom', 'url' => $data['url'] ?? null, 'title' => $data['title'] ?? null,
+            'photo' => $this->upload(dir: 'banner/', format: 'webp', image: $request->file('image')),
+        ]);
+        cacheRemoveByType(type: 'banners');
+        ToastMagic::success('اتضافت الصورة وبقت ظاهرة في الموقع.');
+        return redirect()->route('admin.banner.list');
+    }
+
+    public function careUpdate(Request $request, int $id): RedirectResponse
+    {
+        $banner = \App\Models\Banner::query()->findOrFail($id);
+        abort_unless(array_key_exists($banner->banner_type, BannerService::carePlacements()), 404);
+        $data = $request->validate([
+            'image' => $this->careImageRules(false),
+            'url' => 'nullable|url|max:500',
+            'title' => 'nullable|string|max:191',
+            'published' => 'required|boolean',
+        ]);
+        BannerService::adoptLegacyPlacement($banner->banner_type);
+        if ($data['published'] && $banner->banner_type === 'Popup Banner') {
+            \App\Models\Banner::query()->where('banner_type', 'Popup Banner')->whereKeyNot($banner->id)->update(['published' => 0]);
+        }
+        $changes = ['url' => $data['url'] ?? null, 'title' => $data['title'] ?? null, 'published' => (int) $data['published'], 'theme' => 'theme_sigma_care', 'resource_type' => 'custom', 'resource_id' => null];
+        if ($request->hasFile('image')) {
+            $changes['photo'] = $this->updateFile(dir: 'banner/', oldImage: $banner->photo, format: 'webp', image: $request->file('image'));
+        }
+        $banner->update($changes);
+        cacheRemoveByType(type: 'banners');
+        ToastMagic::success($data['published'] ? 'اتحفظت الصورة وهي ظاهرة في الموقع.' : 'اتحفظت الصورة ومخفية من الموقع.');
+        return redirect()->route('admin.banner.list');
+    }
+
+    public function careDestroy(int $id): RedirectResponse
+    {
+        $banner = \App\Models\Banner::query()->findOrFail($id);
+        abort_unless(array_key_exists($banner->banner_type, BannerService::carePlacements()), 404);
+        BannerService::adoptLegacyPlacement($banner->banner_type);
+        $this->deleteFile(filePath: '/banner/' . $banner->photo);
+        $banner->delete();
+        cacheRemoveByType(type: 'banners');
+        ToastMagic::success('اتمسحت الصورة.');
+        return redirect()->route('admin.banner.list');
+    }
+
+    private function careImageRules(bool $required): string|array
+    {
+        return getRulesStringForImageValidation(rules: [$required ? 'required' : 'nullable', 'image'], skipMimes: ['.svg'],
+            maxSize: getFileUploadMaxSize(unit: 'kb'), isDisallowed: true);
     }
 
     public function delete(Request $request): JsonResponse

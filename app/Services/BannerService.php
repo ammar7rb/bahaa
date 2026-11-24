@@ -34,6 +34,39 @@ class BannerService
         })->values();
     }
 
+    /**
+     * Where each banner type appears on the Sigma Care homepage, and how many
+     * images that spot actually shows (null = all of them, as a slider).
+     */
+    public static function carePlacements(): array
+    {
+        return [
+            'Main Banner' => ['title' => 'البانر الرئيسي (سلايدر أول الصفحة)', 'hint' => 'الصور بتلف ورا بعض جنب «كل ما تحتاجه لرعاية أفضل». حط من 2 لـ 3 صور.', 'shows' => null, 'size' => '720 × 390'],
+            'Main Section Banner' => ['title' => 'عرض نص الصفحة — الكارت الأول', 'hint' => 'كارت واحد في صف العروض اللي في نص الصفحة.', 'shows' => 1, 'size' => '480 × 360'],
+            'Sidebar Banner' => ['title' => 'عرض نص الصفحة — الكارت التاني', 'hint' => 'كارت واحد جنب الكارت الأول.', 'shows' => 1, 'size' => '480 × 360'],
+            'Top Side Banner' => ['title' => 'عرض نص الصفحة — الكارت التالت', 'hint' => 'كارت واحد جنب الكارتين اللي قبله.', 'shows' => 1, 'size' => '480 × 360'],
+            'Footer Banner' => ['title' => 'بانرات آخر الصفحة', 'hint' => 'لحد صورتين عريضتين قبل آخر الصفحة.', 'shows' => 2, 'size' => '1200 × 300'],
+            'Popup Banner' => ['title' => 'إعلان أول ما العميل يدخل', 'hint' => 'نافذة بتظهر مرة واحدة لما العميل يفتح الرئيسية.', 'shows' => 1, 'size' => '600 × 600'],
+        ];
+    }
+
+    /**
+     * Before the admin changes a placement on Sigma Care, move the images the
+     * storefront currently borrows from an older theme into Sigma Care, so a
+     * new or edited banner never makes the existing ones disappear.
+     */
+    public static function adoptLegacyPlacement(string $type): void
+    {
+        $theme = 'theme_sigma_care';
+        if (\App\Models\Banner::query()->where('theme', $theme)->where('banner_type', $type)->where('published', 1)->exists()) {
+            return;
+        }
+        $live = self::publishedForTheme($theme)->where('banner_type', $type)->pluck('id');
+        if ($live->isNotEmpty()) {
+            \App\Models\Banner::query()->whereIn('id', $live)->update(['theme' => $theme]);
+        }
+    }
+
     public function getProcessedData(object $request, ?string $bannerUrl = null, ?string $image = null, ?string $theme = null): array
     {
         if ($image) {

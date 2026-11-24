@@ -633,6 +633,9 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
         Route::controller(BannerController::class)->group(function () {
             Route::get('list', 'index')->name('list');
             Route::post('add', 'add')->name('store');
+            Route::post('care', 'careStore')->name('care.store');
+            Route::post('care/{id}', 'careUpdate')->whereNumber('id')->name('care.update');
+            Route::delete('care/{id}', 'careDestroy')->whereNumber('id')->name('care.delete');
             Route::post('delete', 'delete')->name('delete');
             Route::post('status', 'updateStatus')->name('status');
             Route::get('update/{id}', 'getUpdateView')->name('update');
