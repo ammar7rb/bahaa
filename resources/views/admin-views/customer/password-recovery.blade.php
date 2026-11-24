@@ -21,14 +21,15 @@
     @if(session('recovery_message'))<div role="status" class="alert alert-success">{{ session('recovery_message') }}</div>@endif
     @if($errors->any())<div role="alert" class="alert alert-danger">{{ $errors->first() }}</div>@endif
 
+    @if($canReset ?? false)
     <section class="sp-surface" aria-labelledby="account-search-title">
         <header><div><h2 id="account-search-title">تغيير كلمة سر حساب</h2><p>اتأكد إنك بتكلم صاحب الحساب الحقيقي قبل ما تغيّر.</p></div></header>
         <form method="get" action="{{ route('admin.customer.password-recovery.index') }}" class="sp-body">
             <div class="d-flex flex-wrap align-items-end gap-3">
                 <div class="sp-field">نوع الحساب
                     <div class="sp-seg" role="radiogroup" aria-label="نوع الحساب">
-                        <label><input type="radio" name="type" value="customer" @checked($type === 'customer')><span>عميل</span></label>
-                        <label><input type="radio" name="type" value="vendor" @checked($type === 'vendor')><span>تاجر</span></label>
+                        <label><input type="radio" name="type" value="customer" @checked($type === 'customer') @disabled(!$canResetCustomer)><span>عميل</span></label>
+                        <label><input type="radio" name="type" value="vendor" @checked($type === 'vendor') @disabled(!$canResetVendor)><span>تاجر</span></label>
                     </div>
                 </div>
                 <label class="sp-field flex-grow-1" style="min-width:240px">رقم الموبايل أو الإيميل أو رقم الحساب
@@ -83,6 +84,8 @@
             </div>
         @endif
     </section>
+
+    @endif
 
     <section class="sp-surface" aria-labelledby="recovery-chats-title">
         <header><div><h2 id="recovery-chats-title">آخر محادثات نسيان كلمة السر</h2><p>طلبات العملاء والتجار من شاشة «نسيت كلمة السر» في الموقع والتطبيق.</p></div></header>
