@@ -441,7 +441,15 @@ class AdminOrderGateService
         $count = 0;
         OrderAdminPurchaseRefund::query()->where('status', 'scheduled')->where('due_at', '<=', now())->orderBy('id')->limit($limit)->get()
             ->each(function (OrderAdminPurchaseRefund $refund) use (&$count): void {
-                $done = DB::transaction(function () use ($refund): bool {
+                $count += $this->releaseScheduledRefund($refund) ? 1 : 0;
+            });
+        return $count;
+    }
+
+    /** Credits one scheduled refund to the customer's purchase wallet; false when it is no longer releasable. */
+    public function releaseScheduledRefund(OrderAdminPurchaseRefund $refund): bool
+    {
+                return DB::transaction(function () use ($refund): bool {
                     $order = Order::query()->lockForUpdate()->find($refund->order_id);
                     $locked = OrderAdminPurchaseRefund::query()->lockForUpdate()->find($refund->id);
                     if (!$order || !$locked || $locked->status !== 'scheduled' || (int)$locked->customer_id !== (int)$order->customer_id
@@ -463,9 +471,6 @@ class AdminOrderGateService
                     ));
                     return true;
                 }, 3);
-                $count += $done ? 1 : 0;
-            });
-        return $count;
     }
 
     private function assertGateReadyForAssignment(Order $order): void

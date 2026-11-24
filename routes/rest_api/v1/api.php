@@ -71,6 +71,8 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api_lang', 'strip_vendor_custo
     Route::post('customer/profile-image', [\App\Http\Controllers\Customer\ProfileImageController::class, 'update'])->middleware(['auth:api', 'throttle:10,1,customer-profile-image:']);
     Route::get('customer/wallet/withdrawals', [\App\Http\Controllers\Customer\WalletWithdrawalController::class, 'index'])->middleware('auth:api');
     Route::post('customer/wallet/withdrawals', [\App\Http\Controllers\Customer\WalletWithdrawalController::class, 'store'])->middleware(['auth:api', 'throttle:5,1']);
+    Route::post('customer/wallet/payout-methods', [\App\Http\Controllers\Customer\WalletWithdrawalController::class, 'storeMethod'])->middleware(['auth:api', 'throttle:10,1']);
+    Route::delete('customer/wallet/payout-methods/{method}', [\App\Http\Controllers\Customer\WalletWithdrawalController::class, 'destroyMethod'])->whereNumber('method')->middleware('auth:api');
 
     Route::prefix('customer/account-deletion')->middleware('auth:api')->controller('\App\Http\Controllers\Customer\AccountDeletionController')->group(function () {
         Route::post('confirm', 'confirm')->middleware('throttle:5,1,customer-deletion-confirm:');

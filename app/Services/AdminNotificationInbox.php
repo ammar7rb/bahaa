@@ -9,9 +9,9 @@ use Illuminate\Support\Facades\Schema;
 /** Read existing events directly. Rendering and polling never insert notifications. */
 class AdminNotificationInbox
 {
-    public const CATEGORIES = ['orders', 'order_payments', 'vendor_orders', 'vendor_products', 'vendor_deposits', 'customer_deposits', 'medical', 'vendor_messages', 'customer_messages', 'support'];
+    public const CATEGORIES = ['orders', 'order_payments', 'vendor_orders', 'vendor_products', 'vendor_deposits', 'customer_deposits', 'customer_withdrawals', 'medical', 'vendor_messages', 'customer_messages', 'support'];
     public const CHANNELS = [
-        'payments' => ['order_payments', 'vendor_deposits', 'customer_deposits'],
+        'payments' => ['order_payments', 'vendor_deposits', 'customer_deposits', 'customer_withdrawals'],
         'customer_orders' => ['orders', 'vendor_orders'],
         'products' => ['vendor_products'],
         'other' => ['medical', 'vendor_messages', 'customer_messages', 'support'],
@@ -88,6 +88,7 @@ class AdminNotificationInbox
         $this->pushVendorAlerts($items);
         $this->pushOrders($items);
         $this->pushCustomerCancellations($items);
+        $this->pushCustomerMoneyRequests($items);
         $read = Schema::hasTable('admin_notification_reads') ? DB::table('admin_notification_reads')->where('admin_id', auth('admin')->id())->pluck('event_key')->flip() : collect();
         return $items->unique('key')->map(fn ($item) => $item + ['unread' => !$read->has($item['key'])])->sortByDesc('time')->values();
     }
@@ -203,6 +204,34 @@ class AdminNotificationInbox
                 ($name !== '' ? $name.' · ' : '').translate('customer').' #'.$event->actor_id,
                 $event->note ? 'السبب: '.$event->note : 'تواصل مع التاجر والعميل من صفحة الطلب.',
                 $event->created_at, route('admin.orders.details', $event->order_id), 'cross-circle'));
+        }
+    }
+
+    /** New customer withdrawal requests and payout methods waiting for the administration. */
+    private function pushCustomerMoneyRequests(\Illuminate\Support\Collection $items): void
+    {
+        if (!Helpers::module_permission_check('people')) return;
+        $since = now()->subDays(self::WINDOW_DAYS);
+        $names = function ($ids) { return DB::table('users')->whereIn('id', $ids)->get(['id', 'f_name', 'l_name'])->keyBy('id'); };
+        if (Schema::hasTable('customer_wallet_withdrawals')) {
+            $rows = DB::table('customer_wallet_withdrawals')->where('created_at', '>=', $since)->orderByDesc('id')->limit(100)->get();
+            $customers = $names($rows->pluck('customer_id')->unique());
+            foreach ($rows as $row) {
+                $c = $customers->get($row->customer_id);
+                $items->push($this->item('customer-withdrawal:'.$row->id, 'customer_withdrawals', 'طلب سحب #'.$row->id.' من عميل',
+                    trim(($c->f_name ?? '').' '.($c->l_name ?? '')).' · '.translate('customer').' #'.$row->customer_id,
+                    'الصافي '.formatOrderMoney($row->net_amount), $row->created_at, route('admin.customer-withdrawals.index', ['tab' => 'requests']), 'credit-card'));
+            }
+        }
+        if (Schema::hasTable('customer_payout_methods')) {
+            $rows = DB::table('customer_payout_methods')->where('created_at', '>=', $since)->where('status', '!=', 'removed')->orderByDesc('id')->limit(100)->get();
+            $customers = $names($rows->pluck('customer_id')->unique());
+            foreach ($rows as $row) {
+                $c = $customers->get($row->customer_id);
+                $items->push($this->item('customer-payout-method:'.$row->id, 'customer_withdrawals', 'طريقة استلام جديدة محتاجة اعتماد',
+                    trim(($c->f_name ?? '').' '.($c->l_name ?? '')).' · '.translate('customer').' #'.$row->customer_id,
+                    \App\Models\CustomerPayoutMethod::TYPES[$row->type] ?? $row->type, $row->created_at, route('admin.customer-withdrawals.index', ['tab' => 'methods']), 'credit-card'));
+            }
         }
     }
 

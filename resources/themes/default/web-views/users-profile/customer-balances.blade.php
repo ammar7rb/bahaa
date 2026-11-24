@@ -32,7 +32,10 @@
                             <div class="wallet-card-heading"><h2 class="h6 mb-0">{{ translate($walletType . '_balance_title') }}</h2><span class="wallet-icon-tile">@include('web-views.users-profile.partials.wallet-icon', ['icon' => $walletType])</span></div>
                             <p class="wallet-amount my-3"><bdi>{{ webCurrencyConverter( $purchaseBalance) }}</bdi></p>
 
+                            <div class="d-flex flex-wrap gap-2">
                             <button type="button" class="wallet-deposit-open" data-deposit-open="deposit-dialog-{{ $walletType }}">@include('web-views.users-profile.partials.wallet-icon', ['icon' => 'plus']) {{ translate('deposit_to_' . $walletType . '_balance') }}</button>
+                            <a class="wallet-deposit-open text-decoration-none" href="{{ route('customer.withdrawals.index') }}"><i class="bi bi-cash-coin" aria-hidden="true"></i> طلب سحب</a>
+                            </div>
                             <dialog class="deposit-dialog" id="deposit-dialog-{{ $walletType }}" aria-labelledby="deposit-dialog-title-{{ $walletType }}" dir="rtl">
                                 <div class="deposit-dialog__head">
                                     <button type="button" class="deposit-dialog__back" data-deposit-back hidden aria-label="رجوع لاختيار طريقة الدفع"><i class="bi bi-arrow-right" aria-hidden="true"></i></button>

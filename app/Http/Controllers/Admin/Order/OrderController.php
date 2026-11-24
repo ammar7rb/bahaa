@@ -787,6 +787,59 @@ class OrderController extends BaseController
         return back()->with('success', 'تم إلغاء الطلب ورد '.webCurrencyConverter($total).' لرصيد مشتريات العميل.');
     }
 
+    /**
+     * "إلغاء الطلب" from the order review: cancels every part still open, keeps the
+     * administrative fee the admin entered and schedules the rest to reach the
+     * customer's purchase wallet after the chosen number of days.
+     */
+    public function cancelCheckout(
+        Request $request,
+        int $id,
+        DeliveryManTransactionService $deliveryManTransactionService,
+        DeliveryManWalletService $deliveryManWalletService,
+        OrderStatusHistoryService $orderStatusHistoryService,
+    ): RedirectResponse
+    {
+        $input = $request->validate(['fee' => 'nullable|numeric|min:0|max:999999999', 'days' => 'required|integer|min:0|max:60', 'note' => 'nullable|string|max:1000']);
+        $groups = app(\App\Services\CustomerOrderGroupService::class);
+        $all = $groups->siblings(Order::findOrFail($id), ['details']);
+        $lead = $all->first();
+        if (!$lead || $lead->is_guest || !$lead->customer_id) return back()->withErrors(['cancellation' => 'إلغاء الطلب ورد المبلغ متاح لطلبات حسابات العملاء بس.']);
+        $parts = $all->reject(fn (Order $part) => $groups->movedAway($part))->values();
+        if ($parts->contains(fn (Order $part) => in_array($part->order_status, ['out_for_delivery', 'delivered', 'returned'], true))) {
+            return back()->withErrors(['cancellation' => 'فيه منتج في الطلب اتشحن أو اتسلّم؛ مينفعش تلغي الطلب كله.']);
+        }
+        $service = app(\App\Services\AdminCheckoutCancellationService::class);
+        $reason = 'إلغاء الطلب #'.$lead->id.' بقرار الإدارة'.(trim((string) ($input['note'] ?? '')) !== '' ? ': '.trim($input['note']) : '');
+        $fee = round((float) currencyConverter((float) ($input['fee'] ?? 0)), 3);
+        try {
+            $refunds = DB::transaction(function () use ($parts, $reason, $service, $fee, $input, $deliveryManTransactionService, $deliveryManWalletService, $orderStatusHistoryService) {
+                $refundable = collect();
+                foreach ($parts as $part) {
+                    if (DB::table('order_cancellation_settlements')->where('order_id', $part->id)->exists()
+                        || \App\Models\OrderAdminPurchaseRefund::query()->where('order_id', $part->id)->exists()) continue;
+                    if ($part->order_status !== 'canceled') {
+                        $result = $this->updateStatus(Request::create('/', 'POST', ['id' => $part->id, 'order_status' => 'canceled', 'workflow_reason' => $reason]),
+                            $deliveryManTransactionService, $deliveryManWalletService, $orderStatusHistoryService)->getData(true);
+                        if ((int) ($result['status'] ?? 0) !== 1) throw new \DomainException('طلب داخلي #'.$part->id.': '.($result['message'] ?? 'تعذر الإلغاء.'));
+                    }
+                    $fresh = Order::findOrFail($part->id);
+                    if ($fresh->payment_status === 'paid') $refundable->push($fresh);
+                }
+                if ($refundable->isEmpty()) throw new \DomainException('الطلب اتلغى، ومفيش مبلغ مدفوع لسه ما اتردش.');
+                return $service->schedule($refundable, $fee, (int) $input['days'], (string) ($input['note'] ?? ''), (int) auth('admin')->id());
+            });
+        } catch (\Illuminate\Validation\ValidationException $exception) {
+            return back()->withErrors(['cancellation' => collect($exception->errors())->flatten()->first()]);
+        } catch (\DomainException $exception) {
+            return back()->withErrors(['cancellation' => $exception->getMessage()]);
+        }
+        $service->notifyScheduled($lead, $refunds, $fee);
+        return back()->with('success', $refunds->isNotEmpty()
+            ? 'اتلغى الطلب، وهيتضاف '.webCurrencyConverter($refunds->sum('amount')).' لمحفظة العميل يوم '.$refunds->max('due_at')->format('Y-m-d').'.'
+            : 'اتلغى الطلب، والمبلغ كله اتخصم كمصاريف إدارية.');
+    }
+
     public function rejectCancellation(Request $request, int $id): RedirectResponse
     {
         $input = $request->validate(['reason' => 'required|string|max:1000']);

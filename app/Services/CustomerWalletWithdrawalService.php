@@ -18,16 +18,20 @@ class CustomerWalletWithdrawalService
 
     public function days(): int
     {
-        return max(15, min(30, (int) (BusinessSetting::where('type', 'customer_withdrawal_days')->value('value') ?? 30)));
+        // Days from the administration's approval until the net amount is paid (1 to 30, 3 by default).
+        return max(1, min(30, (int) (BusinessSetting::where('type', 'customer_withdrawal_days')->value('value') ?? 3)));
     }
 
-    public function request(int $customerId, float $amount, float $expectedFee, string $key): object
+    public function request(int $customerId, float $amount, float $expectedFee, string $key, ?int $payoutMethodId = null): object
     {
         if (!is_finite($amount) || $amount <= 0) {
             $this->invalid('أدخل مبلغًا صحيحًا للسحب.');
         }
 
-        return DB::transaction(function () use ($customerId, $amount, $expectedFee, $key) {
+        $methods = app(CustomerPayoutMethodService::class);
+        $method = $methods->available() ? $methods->approvedFor($customerId, (int) $payoutMethodId) : null;
+
+        return DB::transaction(function () use ($customerId, $amount, $expectedFee, $key, $method) {
             $customer = User::lockForUpdate()->findOrFail($customerId);
             $existing = DB::table('customer_wallet_withdrawals')->where('customer_id', $customerId)->where('request_key', $key)->first();
             $amount = round($amount, 3);
@@ -56,7 +60,7 @@ class CustomerWalletWithdrawalService
                 'customer_id' => $customerId, 'request_key' => $key, 'amount' => $amount,
                 'fee_percent' => $feePercent, 'fee_amount' => $fee, 'net_amount' => $net,
                 'status' => 'pending', 'created_at' => now(), 'updated_at' => now(),
-            ]);
+            ] + ($method ? ['payout_method_id' => $method->id, 'payout_details' => json_encode(['type' => $method->type, 'label' => $method->label()] + $method->details, JSON_UNESCAPED_UNICODE)] : []));
             $customer->wallet_balance = round((float) $customer->wallet_balance - $amount, 3);
             $customer->save();
             $this->ledger($customer, $id, $amount, false);
@@ -130,7 +134,8 @@ class CustomerWalletWithdrawalService
             app(CustomerPaymentNotificationService::class)->notify($customer->id,
                 'wallet-withdrawal-'.$id.'-'.$updates['status'],
                 match ($updates['status']) {
-                    'approved' => 'تم اعتماد طلب السحب #'.$id.'. موعد الصرف '.$updates['due_at']->format('Y-m-d').'. ستتواصل الإدارة لتنسيق وسيلة الصرف.',
+                    'approved' => 'تم اعتماد طلب السحب #'.$id.'. هيتحوّل لك '.formatOrderMoney($row->net_amount).' يوم '.$updates['due_at']->format('Y-m-d')
+                        .(($p = json_decode((string) ($row->payout_details ?? ''), true)) ? ' على '.($p['label'] ?? '').' '.($p['phone'] ?? $p['address'] ?? $p['account_number'] ?? '') : '').'.',
                     'rejected' => 'تم رفض طلب السحب #'.$id.' وإعادة المبلغ كاملًا للمحفظة. '.$note,
                     default => 'تم تسجيل صرف طلب السحب #'.$id.'. مرجع العملية '.$reference,
                 });

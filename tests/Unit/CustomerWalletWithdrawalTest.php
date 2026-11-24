@@ -103,14 +103,15 @@ class CustomerWalletWithdrawalTest extends TestCase
         $row = $service->request(1, 100, 10, (string) \Illuminate\Support\Str::uuid());
         $this->travel(5)->days();
         $approved = $service->review($row->id, 7, 'approve', null, null);
-        $this->assertSame(now()->addDays(30)->toDateTimeString(), $approved->due_at);
+        // Payout is 3 days after approval unless the administration sets another period.
+        $this->assertSame(now()->addDays(3)->toDateTimeString(), $approved->due_at);
         try {
             $service->review($row->id, 7, 'complete', null, 'paid-1');
             $this->fail('Early completion accepted');
         } catch (ValidationException $error) {
             $this->assertArrayHasKey('withdrawal', $error->errors());
         }
-        $this->travel(30)->days();
+        $this->travel(3)->days();
         $completed = $service->review($row->id, 7, 'complete', null, 'paid-1');
         $this->assertSame('completed', $completed->status);
         $this->assertEquals(900, DB::table('users')->value('wallet_balance'));

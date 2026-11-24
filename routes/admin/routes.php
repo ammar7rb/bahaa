@@ -225,6 +225,9 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
         ->controller(\App\Http\Controllers\Admin\Customer\WalletWithdrawalController::class)->group(function () {
             Route::get('/', 'index')->name('index');
             Route::post('settings', 'settings')->middleware('module:business_settings')->name('settings');
+            Route::post('methods/{method}/review', 'reviewMethod')->whereNumber('method')->name('methods.review');
+            Route::post('refunds/{refund}/release', 'releaseRefund')->whereNumber('refund')->middleware('throttle:20,1')->name('refunds.release');
+            Route::post('refunds/{refund}/manual', 'manualRefund')->whereNumber('refund')->middleware('throttle:20,1')->name('refunds.manual');
             Route::post('{id}/review', 'review')->name('review');
         });
     Route::prefix('operations/seller-payouts')->name('seller-payouts.')->middleware('module:people')
@@ -486,6 +489,7 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
             Route::post('{id}/approve-cancellation', 'approveCancellation')->name('approve-cancellation');
             Route::post('center/parts/{id}/cancel', 'cancelPart')->whereNumber('id')->name('cancel-part');
             Route::post('{id}/refund-checkout', 'refundCheckout')->whereNumber('id')->name('refund-checkout');
+            Route::post('{id}/cancel-checkout', 'cancelCheckout')->whereNumber('id')->name('cancel-checkout');
             Route::get('details/{id}', 'getView')->name('details');
             Route::post('address-update', 'updateAddress')->name('address-update'); // update address from order details
             Route::post('{id}/shipping-decision', 'saveShippingDecision')->name('shipping-decision');

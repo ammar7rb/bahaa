@@ -72,13 +72,40 @@
                 'eligible' => $part->order_status === 'canceled' && $byCustomer?->actor_type === 'customer' && (int) $byCustomer->actor_id === (int) $part->customer_id]];
         });
     // "رد المبلغ بالكامل": everything not refunded yet, while nothing has shipped.
-    $coFullRefund = $coRefunds->reject(fn ($refund) => $refund->settled)->sum('amount');
+    $coAdminRefunds = \App\Models\OrderAdminPurchaseRefund::query()->whereIn('order_id', $coParts->pluck('id'))
+        ->where('reason', \App\Services\AdminCheckoutCancellationService::REASON)->get();
+    $coFullRefund = $coRefunds->reject(fn ($refund) => $refund->settled || $coAdminRefunds->contains('order_id', $refund->part->id))->sum('amount');
+    $coCancelDays = app(\App\Services\AdminCheckoutCancellationService::class)->defaultDays();
     $coShipped = $coParts->contains(fn ($part) => in_array($part->order_status, ['out_for_delivery', 'delivered', 'returned'], true));
     $coHasCustomer = $coLead->customer_id && !$coLead->is_guest;
     $coEditable = collect($coRows)->filter(fn ($row) => $row['vendor'] && !$row['released'] && !$row['special'] && $row['part']->order_status !== 'canceled');
     // Each part is sent on its own: one confirmed part is enough, the others keep waiting (e.g. for a redirect).
     $coCanComplete = $coPaid && $coEditable->contains(fn ($row) => $row['pricing']['complete']);
 @endphp
+@if($coAdminRefunds->isNotEmpty())
+    @php
+        $coPending = $coAdminRefunds->where('status', 'scheduled');
+        $coFeeTotal = (float) $coAdminRefunds->sum(fn ($r) => (float) ($r->fee_amount ?? 0));
+    @endphp
+    <div class="co-cancel-banner {{ $coPending->isNotEmpty() ? 'is-pending' : 'is-done' }}" role="status">
+        <div>
+            <strong>{{ $coPending->isNotEmpty() ? 'الطلب اتلغى، والمبلغ مستني ميعاده' : 'الطلب اتلغى والمبلغ اترد للعميل' }}</strong>
+            @if($coPending->isNotEmpty())
+                <p>هيتضاف <bdi>{{ $coMoney($coPending->sum('amount')) }}</bdi> لمحفظة مشتريات العميل تلقائيًا يوم <bdi>{{ $coPending->max('due_at')?->format('Y-m-d') }}</bdi>@if($coFeeTotal > 0) بعد خصم مصاريف إدارية <bdi>{{ $coMoney($coFeeTotal) }}</bdi>@endif. لو عايز تضيفه بنفسك بدل التلقائي، استخدم الإيداع اليدوي.</p>
+            @else
+                <p>اتضاف <bdi>{{ $coMoney($coAdminRefunds->sum('amount')) }}</bdi> لمحفظة مشتريات العميل يوم <bdi>{{ $coAdminRefunds->max('completed_at')?->format('Y-m-d') }}</bdi>@if($coAdminRefunds->contains('refund_method', 'manual_deposit')) (إيداع يدوي)@endif.</p>
+            @endif
+        </div>
+        @if($coPending->isNotEmpty() && \App\Utils\Helpers::module_permission_check('people'))
+            <div class="co-cancel-actions">
+                @foreach($coPending as $coPendingRefund)
+                    <form method="post" action="{{ route('admin.customer-withdrawals.refunds.release', $coPendingRefund->id) }}">@csrf<button class="btn btn-sm btn-primary">أضف {{ $coMoney($coPendingRefund->amount) }} دلوقتي</button></form>
+                @endforeach
+                <a class="btn btn-sm btn-outline-primary" href="{{ route('admin.customer-withdrawals.index', ['tab' => 'refunds']) }}#refund-{{ $coPending->first()->id }}"><i class="fi fi-rr-wallet" aria-hidden="true"></i> إيداع يدوي في محفظة العميل</a>
+            </div>
+        @endif
+    </div>
+@endif
 <form class="card mb-3 co-overview" method="post" action="{{ route('admin.orders.admin-gate.complete-checkout', $coLead->id) }}" data-co-form data-confirm-title="إتمام الطلب" data-confirm-message="هيتبعت كل منتج أكّدت قيمه لتاجره. المنتجات اللي لسه ما أكّدتهاش هتفضل مستنية. متأكد؟" data-confirm-ok="إتمام الطلب" aria-labelledby="co-overview-title">
     @csrf
     <div class="card-body">
@@ -226,17 +253,34 @@
                 @if($errors->has('cancellation'))<div class="alert alert-danger py-2 mb-2 w-100" role="alert">{{ $errors->first('cancellation') }}</div>@endif
                 <div class="co-alert-actions">
                     @if($coFullRefund > 0 && !$coShipped)
-                        <button type="submit" class="btn btn-outline-danger" form="co-refund-all" formnovalidate><i class="fi fi-rr-undo" aria-hidden="true"></i> رد مبلغ العميل بالكامل (<bdi>{{ $coMoney($coFullRefund) }}</bdi>)</button>
+                        <button type="button" class="btn btn-outline-danger" onclick="document.getElementById('co-cancel-order').showModal()"><i class="fi fi-rr-cross-circle" aria-hidden="true"></i> إلغاء الطلب</button>
                     @endif
                     @if($coCanContact)<button type="button" class="btn btn-outline-primary" onclick="document.getElementById('co-contact-customer').showModal()"><i class="fi fi-rr-user" aria-hidden="true"></i> تواصل مع العميل</button>@endif
                 </div>
-                @if($coFullRefund > 0 && $coShipped)<small class="text-muted">رد المبلغ بالكامل مش متاح لأن فيه منتج اتشحن أو اتسلّم.</small>@endif
+                @if($coFullRefund > 0 && $coShipped)<small class="text-muted">إلغاء الطلب كله مش متاح لأن فيه منتج اتشحن أو اتسلّم.</small>@endif
             </footer>
         @endif
     </div>
 </form>
 @if($coHasCustomer && $coFullRefund > 0 && !$coShipped)
-    <form method="post" action="{{ route('admin.orders.refund-checkout', $coLead->id) }}" id="co-refund-all" hidden data-confirm-title="رد مبلغ العميل بالكامل" data-confirm-message="هيتلغي كل منتج في الطلب لسه ما اتلغاش، ويترد {{ $coMoney($coFullRefund) }} كامل لرصيد مشتريات العميل بدون رسوم، والإدارة بتتحمل أي تكلفة. العملية دي مش هتترجع. متأكد؟" data-confirm-ok="رد المبلغ بالكامل">@csrf</form>
+    <dialog id="co-cancel-order" class="co-dialog" aria-labelledby="co-cancel-order-title" dir="rtl">
+        <form method="post" action="{{ route('admin.orders.cancel-checkout', $coLead->id) }}" data-co-cancel data-paid="{{ round((float) usdToDefaultCurrency($coFullRefund), 2) }}">
+            @csrf
+            <h3 id="co-cancel-order-title">إلغاء الطلب #{{ $coLead->id }}</h3>
+            <p class="text-muted small">كل منتج لسه ما اتلغاش هيتلغي، والعميل دفع <bdi>{{ $coMoney($coFullRefund) }}</bdi>. حدد المصاريف الإدارية اللي هتتخصم، وبعد كام يوم يوصل الباقي لمحفظة مشترياته. العميل هيوصله إشعار بالمبلغ والميعاد.</p>
+            <label class="form-label" for="co-cancel-fee">المصاريف الإدارية (ج.م)</label>
+            <input id="co-cancel-fee" class="form-control" type="number" name="fee" min="0" max="{{ round((float) usdToDefaultCurrency($coFullRefund), 2) }}" step="0.01" value="0" data-co-cancel-fee>
+            <label class="form-label mt-2" for="co-cancel-days">يوصل المحفظة بعد</label>
+            <div class="input-group"><input id="co-cancel-days" class="form-control" type="number" name="days" min="0" max="60" value="{{ $coCancelDays }}" required><span class="input-group-text">يوم</span></div>
+            <label class="form-label mt-2" for="co-cancel-note">ملاحظة <small class="text-muted">(اختياري، بتتسجل مع الإلغاء)</small></label>
+            <input id="co-cancel-note" class="form-control" name="note" maxlength="1000">
+            <p class="co-cancel-net mt-3 mb-0">هيترد للعميل: <strong data-co-cancel-net>{{ $coMoney($coFullRefund) }}</strong></p>
+            <div class="d-flex gap-2 justify-content-end mt-3">
+                <button type="button" class="btn btn-outline-secondary" onclick="this.closest('dialog').close()">رجوع</button>
+                <button type="submit" class="btn btn-danger">إلغاء الطلب</button>
+            </div>
+        </form>
+    </dialog>
 @endif
 @foreach($coRefunds->filter(fn ($refund) => $refund->eligible && !$refund->settled) as $refund)
     <form method="post" action="{{ route('admin.orders.cancellations.refund', $refund->part->id) }}" id="co-refund-{{ $refund->part->id }}" hidden data-confirm-title="رد المبلغ للعميل" data-confirm-message="هيتضاف المبلغ لرصيد مشتريات العميل ويتسجل في الماليات. متأكد؟" data-confirm-ok="رد المبلغ">
@@ -291,6 +335,14 @@
 .co-decision{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
 .co-dialog{width:min(460px,calc(100vw - 32px));padding:20px;border:1px solid var(--bs-border-color,#d9e2ee);border-radius:16px}
 .co-dialog::backdrop{background:rgba(15,23,42,.5)}
+.co-cancel-banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;padding:14px 18px;border-radius:14px;border:1px solid var(--bs-border-color,#d9e2ee)}
+.co-cancel-banner.is-pending{background:#fff7e8;border-color:#f3d9a4}
+.co-cancel-banner.is-done{background:#e8f6ee;border-color:#b9e2c9}
+.co-cancel-banner p{margin:4px 0 0;font-size:13px}
+.co-cancel-actions{display:flex;flex-wrap:wrap;gap:8px}
+:root[data-ba-admin-theme="dark"] .co-cancel-banner.is-pending{background:rgba(242,180,90,.12);border-color:rgba(242,180,90,.35)}
+:root[data-ba-admin-theme="dark"] .co-cancel-banner.is-done{background:rgba(95,211,156,.12);border-color:rgba(95,211,156,.35)}
+.co-cancel-net{font-size:14px}
 .co-dialog h3{font-size:17px;font-weight:800;margin:0 0 10px}
 .co-overview .co-part-head{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:baseline;margin-bottom:10px}
 .co-overview .co-part-head h3{font-size:16px;font-weight:800;margin:0}
@@ -329,6 +381,16 @@
 @endpush
 @push('script')
 <script>
+(function () {
+    // Cancel dialog: show what reaches the customer after the administrative fee.
+    var cancel = document.querySelector('[data-co-cancel]');
+    if (!cancel) return;
+    var paid = parseFloat(cancel.dataset.paid) || 0, fee = cancel.querySelector('[data-co-cancel-fee]'), net = cancel.querySelector('[data-co-cancel-net]');
+    fee.addEventListener('input', function () {
+        var value = Math.min(paid, Math.max(0, parseFloat(fee.value) || 0));
+        net.textContent = (paid - value).toLocaleString('ar-EG', {maximumFractionDigits: 2}) + ' ج.م';
+    });
+})();
 (function () {
     var form = document.querySelector('[data-co-form]');
     if (!form) return;

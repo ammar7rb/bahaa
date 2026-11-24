@@ -7350,4 +7350,5 @@ return [
     'chart_visits_label' => 'Page views',
     'chart_no_data' => 'No data yet.',
     'chart_total' => 'Total',
+    'inbox_customer_withdrawals' => 'Customer withdrawals and payout methods',
 ];

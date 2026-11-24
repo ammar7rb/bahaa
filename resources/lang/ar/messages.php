@@ -688,5 +688,6 @@ return array_replace(
     'chart_visits_label' => 'مشاهدات الصفحات',
     'chart_no_data' => 'لا توجد بيانات بعد.',
     'chart_total' => 'الإجمالي',
+    'inbox_customer_withdrawals' => 'سحب فلوس العملاء وطرق الاستلام',
 ]
 );
