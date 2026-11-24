@@ -15,7 +15,10 @@
         @if($tab === 'customers')
             <a class="btn btn-outline-primary" href="{{ route('admin.customer.monthly-subscriptions.index') }}"><i class="fi fi-rr-receipt" aria-hidden="true"></i> مدفوعات اشتراكات العملاء</a>
         @else
-            <a class="btn btn-outline-primary" href="{{ route('admin.vendors.package-payments.index') }}"><i class="fi fi-rr-receipt" aria-hidden="true"></i> تحويلات باقات التجار</a>
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-outline-primary" href="{{ route('admin.vendors.package-payments.index') }}"><i class="fi fi-rr-receipt" aria-hidden="true"></i> تحويلات باقات التجار</a>
+                <a class="btn btn-outline-secondary" href="{{ route('admin.vendors.insurance-payments.index') }}">تحويلات التأمين</a>
+            </div>
         @endif
     </div>
 
@@ -115,7 +118,7 @@
         <section class="sp-surface" id="extra-ads" aria-labelledby="extra-ads-title" style="scroll-margin-top:100px">
             <header>
                 <div><h2 id="extra-ads-title">المساحات الإعلانية الإضافية</h2><p>لو التاجر خلّص منتجات باقته، يقدر يشتري مساحات زيادة بالسعر ده. المساحة بتفضل لحد ما اشتراكه الحالي يخلص.</p></div>
-                <a class="btn btn-outline-primary btn-sm" href="{{ route('admin.vendors.extra-ads.index') }}">مراجعة المشتريات @if($extraAdsPending)<span class="sp-badge is-warn ms-1">{{ $extraAdsPending }} مستنية</span>@endif</a>
+                <a class="btn btn-outline-primary btn-sm" href="#extra-ad-purchases">مشتريات التجار @if($extraAdsPending)<span class="sp-badge is-warn ms-1">{{ $extraAdsPending }} مستنية</span>@endif</a>
             </header>
             @if($canManage)
                 <form method="post" action="{{ route('admin.vendors.extra-ads.settings') }}" class="sp-body">
@@ -138,6 +141,60 @@
             @else
                 <div class="sp-body"><p class="sp-hint">السعر الحالي {{ $money($extraAds['unit_price']) }} ج.م للمساحة، وأقصى {{ $extraAds['max_slots'] }} مساحة.</p></div>
             @endif
+        </section>
+
+        @php
+            $adStatus = ['paid' => ['اتدفعت', 'is-ok'], 'pending_review' => ['مستنية تأكيد التحويل', 'is-warn'], 'manual_settlement' => ['معلّقة لتسوية يدوية', 'is-info'], 'payment_rejected' => ['التحويل ماوصلش', 'is-bad']];
+        @endphp
+        <section class="sp-surface" id="extra-ad-purchases" aria-labelledby="extra-ad-purchases-title" style="scroll-margin-top:100px">
+            <header><div><h2 id="extra-ad-purchases-title">مشتريات المساحات الإضافية</h2><p>هنا بتأكد إن فلوس التحويل وصلت. لو الاشتراك خلص قبل التأكيد، الطلب بيتعلّق لتسوية يدوية من غير ما يضيف مساحات.</p></div></header>
+            <div class="sp-table-wrap">
+                <table class="sp-table">
+                    <thead><tr><th>التاجر</th><th>العدد والسعر</th><th>الحالة</th><th>الدفع</th><th>المطلوب منك</th></tr></thead>
+                    <tbody>
+                    @forelse($extraAdPurchases as $purchase)
+                        @php
+                            $state = $adStatus[$purchase->status] ?? [$purchase->status, ''];
+                            $details = $purchase->payment_details ?? [];
+                            $proof = $details['payment_proof'] ?? null;
+                            $proofUrl = null;
+                            if ($proof) { $stored = storageLink('seller-package/payment-proof', $proof['image_name'], $proof['storage'] ?? 'public'); $proofUrl = is_array($stored) ? ($stored['path'] ?? '') : $stored; }
+                        @endphp
+                        <tr>
+                            <td style="min-width:160px"><div class="sp-cell-title">{{ trim(($purchase->seller?->f_name ?? '').' '.($purchase->seller?->l_name ?? '')) ?: 'تاجر' }}</div><div class="sp-cell-sub">رقم {{ $purchase->seller_id }} · {{ $purchase->admin_reference }}</div></td>
+                            <td><div class="sp-num">{{ $money($purchase->total_price) }} ج.م</div><div class="sp-cell-sub">{{ $purchase->quantity }} × {{ $money($purchase->unit_price) }}</div></td>
+                            <td><span class="sp-badge {{ $state[1] }}">{{ $state[0] }}</span><div class="sp-cell-sub mt-1">تنتهي {{ $purchase->expires_at?->format('Y-m-d') }}</div>@if($purchase->review_note)<div class="sp-cell-sub">{{ $purchase->review_note }}</div>@endif</td>
+                            <td style="min-width:170px">
+                                <div>{{ $purchase->payment_method === 'operating_balance' ? 'من رصيد المدفوعات' : ($details['method_name'] ?? 'تحويل خارجي') }}</div>
+                                @foreach(($details['method_information'] ?? []) as $label => $value)<div class="sp-cell-sub">{{ $label }}: <bdi>{{ $value }}</bdi></div>@endforeach
+                                @if($details['review_reference'] ?? null)<div class="sp-cell-sub">رقم التحويل: <bdi>{{ $details['review_reference'] }}</bdi></div>@endif
+                                @if($proofUrl)<a href="{{ $proofUrl }}" target="_blank" rel="noopener" class="sp-cell-sub">عرض صورة التحويل</a>@endif
+                            </td>
+                            <td style="min-width:240px">
+                                @if($purchase->status === 'pending_review' && $purchase->payment_method === 'offline_payment')
+                                    <form method="post" action="{{ route('admin.vendors.extra-ads.approve', $purchase->id) }}" class="d-grid gap-2">
+                                        @csrf
+                                        <input name="payment_reference" class="form-control form-control-sm" maxlength="191" required placeholder="رقم التحويل اللي اتأكدت منه" aria-label="رقم التحويل للطلب {{ $purchase->id }}">
+                                        <button class="btn btn-sm btn-success">تأكيد وصول الفلوس</button>
+                                    </form>
+                                    <details class="mt-2"><summary class="sp-cell-sub" style="cursor:pointer">الفلوس ماوصلتش</summary>
+                                        <form method="post" action="{{ route('admin.vendors.extra-ads.reject', $purchase->id) }}" class="d-grid gap-2 mt-2">@csrf
+                                            <textarea name="review_note" class="form-control form-control-sm" rows="2" minlength="3" maxlength="1000" required placeholder="السبب" aria-label="سبب عدم التأكيد"></textarea>
+                                            <button class="btn btn-sm btn-outline-danger">تسجيل إن التحويل ماوصلش</button>
+                                        </form>
+                                    </details>
+                                @else
+                                    <span class="sp-cell-sub">مفيش حاجة مطلوبة.</span>
+                                @endif
+                            </td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="5" class="sp-empty"><i class="fi fi-rr-megaphone" aria-hidden="true"></i>مفيش مشتريات مساحات إضافية لسه.</td></tr>
+                    @endforelse
+                    </tbody>
+                </table>
+            </div>
+            @if($extraAdPurchases->hasPages())<div class="sp-body">{{ $extraAdPurchases->links() }}</div>@endif
         </section>
     @endif
 </div>

@@ -14,7 +14,7 @@
 @if($walletSection === 'operating')
     <section class="card card-body mb-4" dir="rtl">
         <h2>استرداد رصيد المدفوعات</h2>
-        <p>يُحجز المبلغ من رصيد المدفوعات عند إرسال الطلب. تبدأ مهلة الصرف من اعتماد الإدارة، وتتواصل الإدارة معك لتنسيق وسيلة الصرف.</p>
+        <p>يُحجز المبلغ من رصيد المدفوعات عند إرسال الطلب. يتصرف لك المبلغ خلال {{ app(\App\Services\SellerWithdrawalService::class)->payoutDays('operating') }} يوم من اعتماد الإدارة، وتتواصل الإدارة معك لتنسيق وسيلة الصرف.</p>
         <form method="post" action="{{ route('vendor.balance.operating-refund') }}">
             @csrf
             <input type="hidden" name="request_key" value="{{ old('request_key', (string) \Illuminate\Support\Str::uuid()) }}">

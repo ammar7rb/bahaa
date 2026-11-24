@@ -25,7 +25,7 @@ class HomepageSectionsController extends Controller
         $definitions = $builder->operationsProductCatalog($theme);
         $sections = $draft->sections->whereIn('section_key', $definitions->keys())->sortBy('sort_order');
         $assigned = \App\Models\Product::with('seller.shop')->whereIn('id', $sections->flatMap(fn ($s) => $s->product_ids ?? [])->unique())->get()->keyBy('id');
-        $products = $editorial->eligibleProducts()->with('seller.shop')
+        $products = $editorial->selectableProducts()->with('seller.shop')
             ->when($request->q, fn ($q, $term) => $q->where(fn ($q) => $q->where('name', 'like', '%'.$term.'%')->orWhere('id', $term)->orWhereHas('seller', fn ($q) => $q->where('f_name', 'like', '%'.$term.'%')->orWhere('l_name', 'like', '%'.$term.'%')->orWhere('email', 'like', '%'.$term.'%'))))
             ->when($request->vendor, fn ($q, $id) => $q->where('user_id', $id))
             ->when($request->category, fn ($q, $id) => $q->where('category_id', $id))->latest('id')->paginate(20)->withQueryString();
@@ -44,11 +44,11 @@ class HomepageSectionsController extends Controller
             'is_visible' => 'required|boolean', 'sort_order' => 'required|integer|min:1|max:10000',
             'source_mode' => 'required|in:automatic,manual,mixed', 'product_ids' => 'nullable|array|max:50', 'product_ids.*' => 'integer|distinct|min:1']);
         $ids = array_map('intval', $data['product_ids'] ?? []);
-        $eligible = $editorial->eligibleProducts()->whereIn('id', $ids)->pluck('id')->all();
+        $eligible = $editorial->selectableProducts()->whereIn('id', $ids)->pluck('id')->all();
         if (array_diff($ids, $eligible)) {
             return back()->withErrors(['product_ids' => __('operations.ineligible')])->withInput();
         }
-        DB::transaction(function () use ($builder, $theme, $data, $ids) {
+        DB::transaction(function () use ($builder, $editorial, $theme, $data, $ids) {
             $draft = $builder->ensureDraft($theme, auth('admin')->id());
             $key = $data['key'] ?? null;
             if (! $key) {
@@ -62,6 +62,8 @@ class HomepageSectionsController extends Controller
             $settings = array_merge($section->settings ?? [], ['title' => $data['title'], 'editorial' => true]);
             $section->update(['is_visible' => $data['is_visible'], 'sort_order' => $data['sort_order'],
                 'source_mode' => str_starts_with($key, 'custom_') ? 'manual' : $data['source_mode'], 'product_ids' => $ids, 'settings' => $settings]);
+            // A product the admin places on the homepage becomes homepage-visible.
+            $editorial->markPlaced($ids);
             \Illuminate\Support\Facades\Cache::forget('homepage-layout-published-'.$theme);
         });
 

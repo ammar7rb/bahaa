@@ -12,37 +12,31 @@
                 ['إعداد الشحن', 'fi-rr-truck-side', 'admin.operations.shipping.index', 'business_settings'],
             ]],
             ['العملاء والمدفوعات', 'fi fi-rr-users', 'success', [
-                ['نسب ومدد صرف الأموال', 'fi-rr-hand-holding-usd', 'admin.customer-withdrawals.index', 'people'],
-                ['الباقات الشهرية', 'fi-rr-box', 'admin.monthly-packages.index', 'people'],
-                ['استعادة كلمة مرور العملاء', 'fi-rr-key', 'admin.customer.password-recovery.index', 'people'],
+                ['سحب الأموال ومدد الصرف', 'fi-rr-hand-holding-usd', 'admin.customer-withdrawals.index', 'people'],
+                ['الباقات الشهرية (عملاء وتجار)', 'fi-rr-box', 'admin.monthly-packages.index', 'people'],
+                ['كلمات السر واستعادة الحسابات', 'fi-rr-key', 'admin.customer.password-recovery.index', 'people'],
             ]],
             ['الصفحة الرئيسية', 'fi fi-rr-home', 'warning', [
                 ['أقسام الصفحة الرئيسية', 'fi-rr-apps', 'admin.operations.homepage-sections.index', 'catalog'],
             ]],
             ['الدفع والضريبة', 'fi fi-rr-credit-card', 'primary', [
                 ['جهات استلام المحفظة وInstaPay', 'fi-rr-wallet', 'admin.third-party.offline-payment-method.index', 'payment_destinations_manage'],
-                ['ضريبة العملاء والاستثناءات', 'fi-rr-receipt', 'admin.settings.rates.index', 'tax_manage'],
-            ]],
-            ['نسبة الشركة', 'fi fi-rr-percentage', 'info', [
-                ['نسب التجار والاستثناءات', 'fi-rr-percentage', 'admin.settings.rates.index', 'commission_manage'],
+                ['الضريبة ونسبة الشركة', 'fi-rr-percentage', 'admin.settings.rates.index', 'tax_manage|commission_manage'],
             ]],
             ['مستحقات التجار والغرامات', 'fi fi-rr-calendar-clock', 'warning', [
                 ['مدد تسوية مستحقات التجار', 'fi-rr-calendar-clock', 'admin.business-settings.vendor-settings.settlement', 'business_settings'],
                 ['غرامة إلغاء التاجر بعد القبول', 'fi-rr-settings-sliders', 'admin.operations.variable-rates.index', 'business_settings'],
             ]],
-            ['باقات التجار والإعلانات', 'fi fi-rr-box', 'success', [
-                ['باقات التجار', 'fi-rr-box', 'admin.vendors.packages.index', 'package_pricing_manage'],
-                ['سعر الإعلان الإضافي', 'fi-rr-megaphone', 'admin.vendors.extra-ads.index', 'package_pricing_manage'],
-            ]],
+
             ['المحتوى القانوني', 'fi fi-rr-document', 'warning', [
                 ['الشروط والأحكام وسياسة الخصوصية', 'fi-rr-document-signed', 'admin.settings.legal', 'business_settings'],
             ]],
             ['التواصل والإعلانات', 'fi fi-rr-bell', 'danger', [
+                ['مركز الدعم والتواصل', 'fi-rr-headset', 'admin.workspace.communication', 'people'],
                 ['إرسال إشعارات إدارية', 'fi-rr-bell-ring', 'admin.settings.notifications.index', 'notification_broadcast'],
                 ['لافتات الموقع', 'fi-rr-picture', 'admin.banner.list', 'marketing'],
             ]],
             ['الأمان والتحليلات', 'fi fi-rr-shield-check', 'primary', [
-                ['إعادة تعيين كلمات مرور الحسابات', 'fi-rr-key', 'admin.settings.account-security', 'business_settings'],
                 ['عدد مشاهدات منتجات التجار', 'fi-rr-eye', 'admin.settings.product-views.index', 'product_view_adjust'],
                 ['سجل تغييرات الإعدادات', 'fi-rr-time-past', 'admin.settings.audit', 'business_settings'],
             ]],
@@ -51,7 +45,7 @@
     <div class="row g-3">
         @foreach($groups as [$title, $icon, $tone, $entries])
             @php
-                $visible = collect($entries)->filter(fn ($e) => \App\Utils\Helpers::module_permission_check($e[3]) && \Illuminate\Support\Facades\Route::has($e[2])
+                $visible = collect($entries)->filter(fn ($e) => collect(explode('|', $e[3]))->contains(fn ($m) => \App\Utils\Helpers::module_permission_check($m)) && \Illuminate\Support\Facades\Route::has($e[2])
                     && ($e[2] !== 'admin.settings.account-security' || \App\Utils\Helpers::module_permission_check('customer_password_reset') || \App\Utils\Helpers::module_permission_check('vendor_password_reset')));
             @endphp
             @continue($visible->isEmpty())

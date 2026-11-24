@@ -96,7 +96,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6" class="sp-empty"><i class="fi fi-rr-truck-side" aria-hidden="true"></i>مفيش أسعار شحن لسه. ضيف أول محافظة من «إضافة منطقة» تحت.</td></tr>
+                    <tr><td colspan="6" class="sp-empty"><i class="fi fi-rr-truck-side" aria-hidden="true"></i>مفيش أسعار شحن لسه.</td></tr>
                 @endforelse
                 <tr data-rate-empty hidden><td colspan="6" class="sp-empty">مفيش منطقة بالاسم ده.</td></tr>
                 </tbody>
@@ -109,48 +109,7 @@
     @endforeach
 </section>
 
-<div class="row g-3 align-items-stretch">
-    <div class="col-lg-7">
-        <details class="sp-surface sp-disclose h-100 mb-0" @if($egyptZoneRates->isEmpty() || $errors->has('governorate')) open @endif>
-            <summary><span>إضافة منطقة<small>محافظة جديدة، أو سعر مختلف لمدينة أو حي جوه محافظة.</small></span></summary>
-            <form method="post" action="{{ route('admin.business-settings.shipping-method.egypt-zone-rates.store') }}" class="sp-body" data-rate-add>
-                @csrf
-                <div class="sp-fields">
-                    <label class="sp-field">المحافظة
-                        <select class="form-select" name="governorate" required>
-                            <option value="" selected disabled>اختار</option>
-                            @foreach(config('egypt.governorates', []) as $governorate)<option value="{{ $governorate }}" @selected(old('governorate') === $governorate)>{{ $governorate }}</option>@endforeach
-                        </select>
-                    </label>
-                    <label class="sp-field">المدينة أو الحي <small>اختياري</small><input class="form-control" name="district" value="{{ old('district') }}"></label>
-                    <label class="sp-field">المنطقة <small>اختياري</small><input class="form-control" name="area" value="{{ old('area') }}"></label>
-                </div>
-                <div class="sp-fields mt-3">
-                    <label class="sp-field">الشحن العادي
-                        <span class="sp-unit"><input class="form-control" type="number" min="0" step="0.01" name="normal_cost" value="{{ old('normal_cost', 80) }}" data-normal required><span aria-hidden="true">ج.م</span></span>
-                    </label>
-                    <div class="sp-field">طريقة حساب سيجما
-                        <div class="sp-seg" role="radiogroup" aria-label="طريقة حساب سيجما">
-                            @foreach($sigmaModes as $value => $label)
-                                <label><input type="radio" name="sigma_pricing" value="{{ $value }}" @checked(old('sigma_pricing', 'x3') === $value) data-sigma-mode><span>{!! $label !!}</span></label>
-                            @endforeach
-                        </div>
-                    </div>
-                    <label class="sp-field">سعر سيجما
-                        <span class="sp-unit"><input class="form-control" type="number" min="0" step="0.01" name="sigma_cost" value="{{ old('sigma_cost', 240) }}" data-sigma readonly><span aria-hidden="true">ج.م</span></span>
-                    </label>
-                </div>
-                <div class="d-flex flex-wrap gap-2 mt-3">
-                    <label class="sp-chip"><input type="checkbox" name="normal_available" value="1" checked>عادي متاح</label>
-                    <label class="sp-chip is-express"><input type="checkbox" name="sigma_available" value="1" checked>سيجما متاح</label>
-                    <label class="sp-chip"><input type="checkbox" name="status" value="1" checked>المنطقة شغّالة</label>
-                </div>
-                <div class="sp-actions"><button class="btn btn-primary" type="submit">إضافة المنطقة</button></div>
-            </form>
-        </details>
-    </div>
-    <div class="col-lg-5">
-        <section class="sp-surface h-100 mb-0">
+<section class="sp-surface">
             <header><div><h2>مدة التوصيل</h2><p>اللي العميل بيشوفه جنب السعر في الموقع والتطبيق.</p></div></header>
             <form method="post" action="{{ route('admin.business-settings.shipping-method.egypt-zone-rates.delivery-promises.update') }}" class="sp-body">
                 @csrf
@@ -166,8 +125,6 @@
                 <div class="sp-actions"><button class="btn btn-primary" type="submit">حفظ مدة التوصيل</button></div>
             </form>
         </section>
-    </div>
-</div>
 
 <div class="sp-savebar" data-savebar hidden>
     <div role="status" aria-live="polite">
@@ -195,7 +152,7 @@
         sigma.readOnly = mode !== 'manual';
         if (mode !== 'manual') sigma.value = ((parseFloat(normal.value) || 0) * multipliers[mode]).toFixed(2).replace(/\.00$/, '');
     }
-    function scopeOf(el) { return el.closest('[data-rate-row]') || el.closest('[data-rate-add]'); }
+    function scopeOf(el) { return el.closest('[data-rate-row]'); }
 
     var form = page.querySelector('[data-rates-form]');
     var bar = page.querySelector('[data-savebar]');
@@ -233,8 +190,6 @@
     });
     page.querySelector('[data-savebar-reset]').addEventListener('click', function () { form.reset(); page.querySelectorAll('[data-rate-row]').forEach(syncSigma); refreshDirty(); });
 
-    var add = page.querySelector('[data-rate-add]');
-    if (add) syncSigma(add);
 
     var filter = page.querySelector('[data-rate-filter]');
     if (filter) filter.addEventListener('input', function () {

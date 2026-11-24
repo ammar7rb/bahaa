@@ -12,7 +12,7 @@ class MonthlyPackageController extends Controller
 {
     public function index(Request $request)
     {
-        $request->validate(['tab' => 'nullable|in:customers,vendors']);
+        $request->validate(['tab' => 'nullable|in:customers,vendors', 'record_id' => 'nullable|integer|min:1']);
         $tab = $request->input('tab', 'customers');
         $vendor = $tab === 'vendors' ? [
             'vendorPackages' => \App\Models\SellerPackage::query()->withCount([
@@ -20,6 +20,9 @@ class MonthlyPackageController extends Controller
             ])->orderBy('sort_order')->orderByDesc('id')->get(),
             'extraAds' => app(\App\Services\VendorExtraAdService::class)->settings(),
             'extraAdsPending' => \App\Models\VendorExtraAdPurchase::query()->where('status', 'pending_review')->count(),
+            'extraAdPurchases' => \App\Models\VendorExtraAdPurchase::with('seller:id,f_name,l_name')
+                ->when($request->filled('record_id'), fn ($q) => $q->whereKey($request->integer('record_id')))
+                ->latest('id')->paginate(15, ['*'], 'ads_page')->withQueryString(),
         ] : [];
         // Credit-increase offers are retired: customers only renew their limit inside the active package.
         return view('admin-views.customer.monthly-packages', ['packages' => app(\App\Services\CustomerPackageCatalogService::class)->query()->orderBy('sort_order')->get(),

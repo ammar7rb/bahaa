@@ -13,6 +13,10 @@ class VendorExtraAdController extends Controller
 {
     public function index()
     {
+        // Price, limits and purchase reviews live on the monthly packages page (vendors tab).
+        if (!request()->expectsJson()) {
+            return redirect()->to(route('admin.monthly-packages.index', array_filter(['tab' => 'vendors', 'record_id' => request('record_id')])).'#extra-ads');
+        }
         return view('admin-views.vendor.package.extra-ads', ['settings' => app(VendorExtraAdService::class)->settings(),
             'purchases' => VendorExtraAdPurchase::with('seller:id,f_name,l_name')->when(request()->filled('record_id'), fn ($q) => $q->whereKey(request()->integer('record_id')))->latest('id')->paginate(30)]);
     }

@@ -19,6 +19,10 @@ class SellerPackageController extends BaseController
     public function index(?Request $request, ?string $type = null): View|Collection|LengthAwarePaginator|null|callable|RedirectResponse|JsonResponse
     {
         $request ??= request();
+        // Vendor packages are managed on the monthly packages page (vendors tab).
+        if (!$request->expectsJson()) {
+            return redirect()->route('admin.monthly-packages.index', ['tab' => 'vendors']);
+        }
         $packages = SellerPackage::query()
             ->withCount([
                 'subscriptions',

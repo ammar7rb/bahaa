@@ -156,3 +156,11 @@
 @media (prefers-reduced-motion: reduce) {
   .sp-disclose > summary::after { transition: none; }
 }
+
+/* ---------- Help: "?" that reveals an explanation on hover or focus ---------- */
+.sp-help { position: relative; display: inline-flex; }
+.sp-help-btn { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--sp-line); background: var(--sp-surface); color: var(--sp-primary); font-size: 14px; font-weight: 800; line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: help; padding: 0; }
+.sp-help-btn:focus-visible { outline: 2px solid var(--sp-primary); outline-offset: 2px; }
+.sp-help-panel { position: absolute; top: calc(100% + 8px); inset-inline-start: 0; z-index: 1040; width: min(460px, 86vw); padding: 16px; border-radius: 14px; background: var(--sp-surface); border: 1px solid var(--sp-line); box-shadow: 0 16px 40px -12px rgba(23, 41, 66, .35); font-size: 13px; font-weight: 500; line-height: 1.7; color: var(--sp-ink); visibility: hidden; opacity: 0; transition: opacity .12s ease; }
+.sp-help:hover .sp-help-panel, .sp-help:focus-within .sp-help-panel { visibility: visible; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .sp-help-panel { transition: none; } }

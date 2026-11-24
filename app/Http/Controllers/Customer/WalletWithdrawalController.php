@@ -19,6 +19,8 @@ class WalletWithdrawalController extends Controller
         $payload = [
             'balance' => max(0, (float) $customer->wallet_balance - $service->lockedCancellationCredit($customerId)),
             'feePercent' => $service->feePercent(),
+            // Payout period set by the administration, counted from its approval.
+            'withdrawalDays' => $service->days(),
             'withdrawals' => DB::table('customer_wallet_withdrawals')
                 ->where('customer_id', $customerId)->latest('id')->paginate(10),
         ];

@@ -315,33 +315,7 @@
 
             @endif
 
-            @if (Helpers::module_permission_check('people'))
-                <div class="v2-ctx-group">
-                    <div class="v2-ctx-group-head"><span>{{ translate('support') }}</span></div>
-                    <a class="v2-nav-item {{ Request::is('admin/workspace/communication*') ? 'v2-is-active' : '' }}" data-item="inbox" href="{{ route('admin.workspace.communication') }}">
-                        <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('workspace_communication_center') }}</span></span>
-                        <div class="v2-nav-right"><button class="v2-pin-btn" type="button" data-pin="inbox" aria-label="Pin"></button></div>
-                    </a>
-                    <a class="v2-nav-item {{ Request::is('admin/support-ticket*') ? 'v2-is-active' : '' }}" data-item="support-ticket" href="{{ route('admin.support-ticket.view') }}">
-                        <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('support_Ticket') }}</span></span>
-                        <div class="v2-nav-right">
-                            <button class="v2-pin-btn" type="button" data-pin="support-ticket" aria-label="Pin"></button>
-                        </div>
-                    </a>
-                    <a class="v2-nav-item {{ Request::is('admin/vendor-support*') ? 'v2-is-active' : '' }}" data-item="vendor-support" href="{{ route('admin.vendor-support.index') }}">
-                        <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('vendor_support_conversations') }}</span></span>
-                    </a>
-                    <a class="v2-nav-item {{ Request::is('admin/contact*') ? 'v2-is-active' : '' }}" data-item="contact-form" href="{{ route('admin.contact.list') }}">
-                        <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('contact_form') }}</span></span>
-                        <div class="v2-nav-right">
-                            @if (($sidebarUnseenMessages ?? 0) > 0)
-                                <span data-v2-tag="danger">{{ $sidebarUnseenMessages }}</span>
-                            @endif
-                            <button class="v2-pin-btn" type="button" data-pin="contact-form" aria-label="Pin"></button>
-                        </div>
-                    </a>
-                </div>
-            @endif
+            {{-- Support and contact inboxes moved to Settings > التواصل والإعلانات (one support center). --}}
         </div>
     @endif
 
@@ -398,7 +372,7 @@
             @if (Helpers::module_permission_check('business_settings'))
                 <div class="v2-ctx-group">
                     <div class="v2-ctx-group-head"><span>الإعدادات</span></div>
-                    <a class="v2-nav-item {{ Request::routeIs('admin.settings.*', 'admin.business-settings.vendor-settings.settlement', 'admin.operations.variable-rates.*', 'admin.operations.shipping.*', 'admin.operations.homepage-sections.*', 'admin.customer-withdrawals.*', 'admin.monthly-packages.*', 'admin.customer.password-recovery.*') ? 'v2-is-active' : '' }}" data-item="business-settings-hub" href="{{ route('admin.settings.index') }}">
+                    <a class="v2-nav-item {{ Request::routeIs('admin.settings.*', 'admin.business-settings.vendor-settings.settlement', 'admin.operations.variable-rates.*', 'admin.operations.shipping.*', 'admin.operations.homepage-sections.*', 'admin.customer-withdrawals.*', 'admin.monthly-packages.*', 'admin.customer.password-recovery.*', 'admin.workspace.communication', 'admin.support-ticket.*', 'admin.vendor-support.*', 'admin.contact.*') ? 'v2-is-active' : '' }}" data-item="business-settings-hub" href="{{ route('admin.settings.index') }}">
                         <span class="v2-nav-btn"><span class="v2-nav-icon" aria-hidden="true"><i class="fi fi-rr-settings"></i></span><span class="v2-nav-label">الإعدادات</span></span>
                     </a>
                     <a class="v2-nav-item {{ (Request::is('admin/pages-and-media/list') || Request::is('admin/pages-and-media/page*') || Request::is('admin/pages-and-media/privacy-policy') || Request::is('admin/pages-and-media/about-us') || Request::is('admin/helpTopic/index') || Request::is('admin/pages-and-media/features-section') || Request::is('admin/pages-and-media/company-reliability')) ? 'v2-is-active' : '' }}" data-item="business-pages" href="{{ route('admin.pages-and-media.list') }}">

@@ -10,7 +10,20 @@
 <main class="content container-fluid sp-page" id="withdrawals-page" dir="rtl">
     <div class="sp-head">
         <div>
-            <h1>سحب الأموال ومدد الصرف</h1>
+            <h1 class="d-flex align-items-center gap-2">سحب الأموال ومدد الصرف
+                <span class="sp-help">
+                    <button type="button" class="sp-help-btn" aria-label="طلب سحب العميل بيمشي إزاي" aria-describedby="withdrawal-help">?</button>
+                    <span class="sp-help-panel" role="tooltip" id="withdrawal-help">
+                        <strong class="d-block mb-2">طلب سحب العميل بيمشي إزاي</strong>
+                        <ul class="sp-explain">
+                                        <li><i class="fi fi-rr-wallet" aria-hidden="true"></i><span><strong>العميل بيطلب السحب:</strong> المبلغ بيتحجز من محفظته فورًا، والرسوم بتتحسب بالنسبة الحالية وبتتثبت على الطلب ده حتى لو غيّرت النسبة بعدين.</span></li>
+                                        <li><i class="fi fi-rr-check" aria-hidden="true"></i><span><strong>أنت بتعتمد الطلب:</strong> بيتحدد ميعاد الصرف بعد <strong data-mirror="days">{{ $withdrawalDays }}</strong> يوم من الاعتماد، والعميل بيوصله إشعار بالميعاد.</span></li>
+                                        <li><i class="fi fi-rr-bank" aria-hidden="true"></i><span><strong>لما الميعاد ييجي:</strong> بتحوّل للعميل الصافي (المبلغ ناقص الرسوم) وتكتب رقم التحويل. قبل الميعاد السيستم مش هيسمح بتسجيل الصرف.</span></li>
+                                        <li><i class="fi fi-rr-undo" aria-hidden="true"></i><span><strong>لو رفضت:</strong> في أي وقت قبل الصرف، المبلغ كله بيرجع لمحفظة العميل من غير رسوم.</span></li>
+                                    </ul>
+                    </span>
+                </span>
+            </h1>
             <p>هنا بتحدد الرسوم اللي بتتخصم لما العميل يسحب فلوس من محفظته، والمدة اللي بعدها الفلوس بتتصرف للعميل وللتاجر، وبتراجع طلبات سحب العملاء.</p>
         </div>
         <div class="sp-facts">
@@ -23,22 +36,10 @@
     @if(session('success'))<div role="status" class="alert alert-success">{{ session('success') }}</div>@endif
     @if($errors->any())<div role="alert" class="alert alert-danger">{{ $errors->first() }}</div>@endif
 
-    <section class="sp-surface">
-        <header><div><h2>طلب سحب العميل بيمشي إزاي</h2><p>نفس الخطوات للموقع والتطبيق.</p></div></header>
-        <div class="sp-body">
-            <ul class="sp-explain">
-                <li><i class="fi fi-rr-wallet" aria-hidden="true"></i><span><strong>العميل بيطلب السحب:</strong> المبلغ بيتحجز من محفظته فورًا، والرسوم بتتحسب بالنسبة الحالية وبتتثبت على الطلب ده حتى لو غيّرت النسبة بعدين.</span></li>
-                <li><i class="fi fi-rr-check" aria-hidden="true"></i><span><strong>أنت بتعتمد الطلب:</strong> بيتحدد ميعاد الصرف بعد <strong data-mirror="days">{{ $withdrawalDays }}</strong> يوم من الاعتماد، والعميل بيوصله إشعار بالميعاد.</span></li>
-                <li><i class="fi fi-rr-bank" aria-hidden="true"></i><span><strong>لما الميعاد ييجي:</strong> بتحوّل للعميل الصافي (المبلغ ناقص الرسوم) وتكتب رقم التحويل. قبل الميعاد السيستم مش هيسمح بتسجيل الصرف.</span></li>
-                <li><i class="fi fi-rr-undo" aria-hidden="true"></i><span><strong>لو رفضت:</strong> في أي وقت قبل الصرف، المبلغ كله بيرجع لمحفظة العميل من غير رسوم.</span></li>
-            </ul>
-        </div>
-    </section>
-
     @if($canEdit)
     <form class="sp-surface" method="post" action="{{ route('admin.customer-withdrawals.settings') }}" data-withdrawal-settings>
         @csrf
-        <header><div><h2>الرسوم والمدد</h2><p>التغيير بيسري على الطلبات الجديدة بس؛ الطلبات القديمة محتفظة بالنسبة والمدة اللي اتحسبت بيها.</p></div></header>
+        <header><div><h2>الرسوم والمدد</h2><p>العميل والتاجر بيشوفوا المدة دي وهما بيطلبوا السحب.</p></div></header>
         <div class="sp-body">
             <h3 class="h6 fw-bold mb-3">العملاء</h3>
             <div class="sp-fields">

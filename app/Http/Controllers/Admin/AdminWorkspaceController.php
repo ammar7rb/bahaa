@@ -161,15 +161,19 @@ class AdminWorkspaceController extends Controller
     public function communication(Request $request, AdminWorkspaceService $workspace)
     {
         abort_unless(Helpers::module_permission_check('people'), 403);
-        $request->validate(['q' => 'nullable|string|max:100']);
+        $request->validate(['q' => 'nullable|string|max:100', 'kind' => 'nullable|in:contact,ticket,vendor,chat', 'unread' => 'nullable|boolean']);
         $q = $workspace->conversations();
         $unread = (int) (clone $q)->sum('unread');
+        // One support center: tickets, vendor chats, contact-form messages and customer chat.
+        $kindCounts = (clone $q)->selectRaw('kind, count(*) as total, sum(unread) as unread')->groupBy('kind')->get()->keyBy('kind');
+        $q->when($request->filled('kind'), fn ($q) => $q->where('kind', $request->query('kind')))
+            ->when($request->boolean('unread'), fn ($q) => $q->where('unread', '>', 0));
         if ($request->filled('q')) {
             $like = '%'.addcslashes($request->query('q'), '%_\\').'%';
             $q->where(fn ($q) => $q->where('subject', 'like', $like)->orWhere('sender', 'like', $like));
         }
         $conversations = $q->orderByDesc('updated_at')->paginate(25)->withQueryString();
-        return view('admin-views.system.communication', compact('conversations', 'unread', 'workspace'));
+        return view('admin-views.system.communication', compact('conversations', 'unread', 'workspace', 'kindCounts'));
     }
 
     public function conversation(string $kind, int $id, AdminWorkspaceService $workspace)

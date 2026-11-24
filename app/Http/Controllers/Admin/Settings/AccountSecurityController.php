@@ -12,6 +12,10 @@ class AccountSecurityController extends Controller
 {
     public function index(Request $request)
     {
+        // One place for passwords: the password recovery page (search, reset, recovery chats).
+        if (!$request->expectsJson()) {
+            return redirect()->route('admin.customer.password-recovery.index', array_filter($request->only('q', 'type')));
+        }
         abort_unless(Helpers::module_permission_check('customer_password_reset')
             || Helpers::module_permission_check('vendor_password_reset'), 403);
         $data = $request->validate(['q' => 'nullable|string|max:100', 'type' => 'nullable|in:customer,vendor']);

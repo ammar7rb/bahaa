@@ -6,7 +6,7 @@
     <a href="{{ route('wallet') }}">العودة للمحفظة</a>
     @if(session('withdrawal_message'))<p role="status" class="alert alert-success">{{ session('withdrawal_message') }}</p>@endif
     @if($errors->any())<p role="alert" class="alert alert-danger">{{ $errors->first() }}</p>@endif
-    <p>الرصيد المتاح {{ webCurrencyConverter($balance) }}. رسوم الإدارة والتشغيل {{ $feePercent }}% من مبلغ السحب. المهلة من 15 إلى 30 يومًا من اعتماد الإدارة.</p>
+    <p>الرصيد المتاح {{ webCurrencyConverter($balance) }}. رسوم الإدارة والتشغيل {{ $feePercent }}% من مبلغ السحب. المبلغ الصافي يتصرف لك خلال {{ $withdrawalDays ?? 30 }} يوم من اعتماد الإدارة للطلب.</p>
     <form class="card card-body my-3" method="post" action="{{ route('customer.withdrawals.store') }}">
         @csrf
         <input type="hidden" name="request_key" value="{{ \Illuminate\Support\Str::uuid() }}">
