@@ -7,11 +7,10 @@
         <div class="d-flex justify-content-between align-items-center gap-3 mb-3">
             <h2 class="h1 mb-1 text-capitalize d-flex align-items-center gap-2 flex-wrap">
                 <img width="20" src="{{ dynamicAsset(path: 'public/assets/new/back-end/img/banner.png') }}" alt="">
-                {{ translate('banner_Setup') }}
+                لافتات الموقع
                 <small>
                     <strong class="text-primary text-capitalize">
-                        ({{ str_replace("_", " ", (theme_root_path() == "theme_fashion" ? "theme_lifestyle" : theme_root_path())) }}
-                        )
+                        
                     </strong>
                 </small>
             </h2>
@@ -160,7 +159,7 @@
                                                 <label for="" class="form-label fw-semibold mb-1">
                                                     {{ translate('banner_image') }}  <span class="text-danger">*</span>
                                                 </label>
-                                                <h4 class="mb-0"><span class="text-info-dark" id="theme_ratio"> ( {{ translate('ratio') }} 4:1 )</span></h4>
+                                                <h4 class="mb-0"><span class="text-info-dark" id="theme_ratio"> (المقاس 4:1)</span></h4>
                                             </div>
                                             <div class="upload-file">
                                                 <input type="file" name="image" class="upload-file__input single_file_input"
@@ -230,7 +229,7 @@
                         <div class="row g-2 align-items-center">
                             <div class="col-xl-4 mb-2 mb-md-0">
                                 <h3 class="mb-0">
-                                    {{ translate('banner_table') }}
+                                    اللافتات الحالية
                                     <span
                                         class="badge text-dark bg-body-secondary fw-semibold rounded-50">{{ $banners->total() }}</span>
                                 </h3>
@@ -272,7 +271,7 @@
                                     <th>{{ translate('image') }}</th>
                                     <th>{{ translate('banner_type') }}</th>
                                     <th>{{ translate('resource_type') }}</th>
-                                    <th>{{ translate('published') }}</th>
+                                    <th>ظاهرة</th>
                                     <th class="text-center">{{ translate('action') }}</th>
                                 </tr>
                                 </thead>

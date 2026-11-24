@@ -26,6 +26,10 @@
             ['نسبة الشركة', 'fi fi-rr-percentage', 'info', [
                 ['نسب التجار والاستثناءات', 'fi-rr-percentage', 'admin.settings.rates.index', 'commission_manage'],
             ]],
+            ['مستحقات التجار والغرامات', 'fi fi-rr-calendar-clock', 'warning', [
+                ['مدد تسوية مستحقات التجار', 'fi-rr-calendar-clock', 'admin.business-settings.vendor-settings.settlement', 'business_settings'],
+                ['غرامة إلغاء التاجر بعد القبول', 'fi-rr-settings-sliders', 'admin.operations.variable-rates.index', 'business_settings'],
+            ]],
             ['باقات التجار والإعلانات', 'fi fi-rr-box', 'success', [
                 ['باقات التجار', 'fi-rr-box', 'admin.vendors.packages.index', 'package_pricing_manage'],
                 ['سعر الإعلان الإضافي', 'fi-rr-megaphone', 'admin.vendors.extra-ads.index', 'package_pricing_manage'],

@@ -39,7 +39,7 @@
         @if(\App\Utils\Helpers::module_permission_check('tax_manage'))
         <section class="col-12 col-lg-6"><div class="card h-100"><div class="card-body"><h2 class="h5">العملاء</h2>
             @foreach($customers as $customer)
-                @php($rule = $taxRules[$customer->id])
+                @php $rule = $taxRules[$customer->id]; @endphp
                 <div class="border rounded p-2 mb-2">
                     <div><strong>{{ $customer->f_name }} {{ $customer->l_name }}</strong> <small>#{{ $customer->id }} · {{ $customer->phone }} · {{ $customer->email }}</small></div>
                     <div class="small">الفعالة: {{ $rule['enabled'] ? '14٪' : 'معطلة' }} · المصدر: {{ $rule['source'] }}</div>
@@ -56,7 +56,7 @@
         @if(\App\Utils\Helpers::module_permission_check('commission_manage'))
         <section class="col-12 col-lg-6"><div class="card h-100"><div class="card-body"><h2 class="h5">التجار</h2>
             @foreach($vendors as $vendor)
-                @php($rule = $commissionRules[$vendor->id])
+                @php $rule = $commissionRules[$vendor->id]; @endphp
                 <div class="border rounded p-2 mb-2">
                     <div><strong>{{ $vendor->f_name }} {{ $vendor->l_name }}</strong> <small>#{{ $vendor->id }} · {{ $vendor->phone }} · {{ $vendor->email }}</small></div>
                     <div class="small">الفعالة: {{ $rule['effective_rate'] }}٪ · المصدر: {{ $rule['source'] }}</div>
@@ -86,8 +86,8 @@
         </form>
     </div></section>
     <section class="card mt-3"><div class="card-body"><h2 class="h5">سجل التغييرات الأخيرة</h2>
-        <div class="table-responsive"><table class="table table-sm"><thead><tr><th>الوقت</th><th>النوع</th><th>الحساب أو المجموعة</th><th>المسؤول</th><th>قبل</th><th>بعد</th></tr></thead><tbody>
-            @foreach($auditRows as $entry)<tr><td>{{ $entry->created_at }}</td><td>{{ $entry->kind }}</td><td>{{ $entry->subject_type }} #{{ $entry->subject_id }}</td><td>#{{ $entry->admin_id }}</td><td><code>{{ $entry->before }}</code></td><td><code>{{ $entry->after }}</code></td></tr>@endforeach
+        <div class="table-responsive"><table class="table table-sm"><thead><tr><th>الوقت</th><th>النوع</th><th>الحساب أو المجموعة</th><th>المسؤول</th><th>التغيير</th></tr></thead><tbody>
+            @php $auditAdmins = \App\Models\Admin::query()->whereIn('id', collect($auditRows)->pluck('admin_id')->filter()->unique())->pluck('name', 'id'); @endphp@foreach($auditRows as $entry)<tr><td>{{ \Carbon\Carbon::parse($entry->created_at)->format('Y/m/d H:i') }}</td><td>{{ \App\Support\SettingsAuditPresenter::kind($entry->kind) }}</td><td>{{ \App\Support\SettingsAuditPresenter::subject($entry) }}</td><td>{{ $auditAdmins[$entry->admin_id] ?? 'مسؤول' }}</td><td>@foreach(\App\Support\SettingsAuditPresenter::changes($entry) as $change)<div>{{ $change }}</div>@endforeach</td></tr>@endforeach
         </tbody></table></div>
     </div></section>
 </main>

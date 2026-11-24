@@ -33,7 +33,6 @@ class AdminOperationsRedistributionTest extends TestCase
             'orders' => ["admin.orders.logistics.index", "admin.payment-reviews.index"],
             'catalog' => ["admin.operations.medical-devices.index"],
             'customers' => ["guest_customers"],
-            'vendors' => ["seller-settlement-timing"]
         ];
         $source = $this->sidebar();
         foreach ($expected as $section => $needles) {
@@ -55,7 +54,7 @@ class AdminOperationsRedistributionTest extends TestCase
     {
         $hub = file_get_contents(dirname(__DIR__, 2).'/resources/views/admin-views/business-settings/hub.blade.php');
         $source = $this->sidebar();
-        foreach (['admin.operations.shipping.index', 'admin.operations.homepage-sections.index', 'admin.customer-withdrawals.index', 'admin.monthly-packages.index', 'admin.customer.password-recovery.index'] as $route) {
+        foreach (['admin.operations.shipping.index', 'admin.operations.homepage-sections.index', 'admin.customer-withdrawals.index', 'admin.monthly-packages.index', 'admin.customer.password-recovery.index', 'admin.business-settings.vendor-settings.settlement', 'admin.operations.variable-rates.index'] as $route) {
             $this->assertStringContainsString("'".$route."'", $hub, "$route should be a card in the settings page");
             $this->assertStringNotContainsString("route('".$route."')", $source, "$route must not be a separate sidebar entry");
         }

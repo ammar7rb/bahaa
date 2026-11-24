@@ -92,7 +92,7 @@
                                             <td>
                                                 <div class="d-flex flex-column gap-1">
                                                     @foreach ($method->method_fields as $item)
-                                                        <div>{{ ucwords(str_replace('_',' ',$item['input_name'])) }} : {{ $item['input_data'] }}</div>
+                                                        <div>{{ \App\Support\PaymentFieldLabels::label($item['input_name']) }}: <bdi>{{ $item['input_data'] }}</bdi></div>
                                                     @endforeach
                                                 </div>
                                             </td>
@@ -100,7 +100,7 @@
                                                 <div class="d-flex flex-column gap-1">
                                                     @foreach ($method->method_informations as $item)
                                                     <div>
-                                                        {{ ucwords(str_replace('_',' ',$item['customer_input'])) }}
+                                                        {{ \App\Support\PaymentFieldLabels::label($item['customer_input']) }}
                                                     </div>
                                                     @endforeach
                                                 </div>

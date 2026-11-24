@@ -277,14 +277,6 @@
                 <a class="v2-nav-item {{ request()->is('admin/vendors/accounts/'.$vendorPage) ? 'v2-is-active' : '' }}" data-item="vendor-accounts-{{ $vendorPage }}" href="{{ route('admin.vendors.accounts.index',array_filter(['page'=>$vendorPage,'seller_id'=>request()->is('admin/vendors/accounts*')?request('seller_id'):null])) }}"><span class="v2-nav-btn"><span class="v2-nav-icon" aria-hidden="true"><i class="fi fi-rr-{{ $vendorNav[1] }}"></i></span><span class="v2-nav-label">{{ $vendorNav[0] }}</span></span></a>
                 @endif
                 @endforeach
-                @if(Helpers::module_permission_check('business_settings'))
-                <a class="v2-nav-item {{ request()->routeIs('admin.business-settings.vendor-settings.settlement') ? 'v2-is-active' : '' }}" data-item="seller-settlement-timing" href="{{ route('admin.business-settings.vendor-settings.settlement') }}">
-                    <span class="v2-nav-btn"><span class="v2-nav-icon" aria-hidden="true"><i class="fi fi-rr-calendar-clock"></i></span><span class="v2-nav-label">مدد تسوية مستحقات التجار</span></span>
-                </a>
-                <a class="v2-nav-item {{ request()->routeIs('admin.operations.variable-rates.*') ? 'v2-is-active' : '' }}" data-item="vendor-cancellation-penalty" href="{{ route('admin.operations.variable-rates.index') }}">
-                    <span class="v2-nav-btn"><span class="v2-nav-icon" aria-hidden="true"><i class="fi fi-rr-settings-sliders"></i></span><span class="v2-nav-label">غرامة الإلغاء وسعر المساحات الإضافية</span></span>
-                </a>
-                @endif
             </div>
         </div>
     @endif
@@ -406,41 +398,8 @@
             @if (Helpers::module_permission_check('business_settings'))
                 <div class="v2-ctx-group">
                     <div class="v2-ctx-group-head"><span>الإعدادات</span></div>
-                    <a class="v2-nav-item {{ Request::routeIs('admin.settings.*', 'admin.operations.shipping.*', 'admin.operations.homepage-sections.*', 'admin.customer-withdrawals.*', 'admin.monthly-packages.*', 'admin.customer.password-recovery.*') ? 'v2-is-active' : '' }}" data-item="business-settings-hub" href="{{ route('admin.settings.index') }}">
+                    <a class="v2-nav-item {{ Request::routeIs('admin.settings.*', 'admin.business-settings.vendor-settings.settlement', 'admin.operations.variable-rates.*', 'admin.operations.shipping.*', 'admin.operations.homepage-sections.*', 'admin.customer-withdrawals.*', 'admin.monthly-packages.*', 'admin.customer.password-recovery.*') ? 'v2-is-active' : '' }}" data-item="business-settings-hub" href="{{ route('admin.settings.index') }}">
                         <span class="v2-nav-btn"><span class="v2-nav-icon" aria-hidden="true"><i class="fi fi-rr-settings"></i></span><span class="v2-nav-label">الإعدادات</span></span>
-                    </a>
-                    @if ($v2Tax && count($v2TaxRoutes))
-                        @php
-                            $v2TaxActive = false;
-                            foreach ($v2TaxRoutes as $v2TaxRow) {
-                                if (strstr(Request::url(), $v2TaxRow['path'])) { $v2TaxActive = true; break; }
-                            }
-                        @endphp
-                        <div class="v2-nav-item v2-has-children {{ $v2TaxActive ? 'v2-is-active' : '' }}" data-item="vat-setup">
-                            <a class="v2-nav-btn" href="{{ $v2TaxRoutes[0]['url'] }}">
-                                <span class="v2-nav-label">{{ translate('vat_tax_setup') }}</span>
-                            </a>
-                            <div class="v2-nav-right">
-                                <button class="v2-pin-btn" type="button" data-pin="vat-setup" aria-label="Pin"></button>
-                                <span class="v2-nav-chev">
-                                    <svg width="10" height="10" viewBox="0 0 20 20" fill="none" stroke="currentColor"
-                                         stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 5 5 5-5 5"/></svg>
-                                </span>
-                            </div>
-                        </div>
-                        <div class="v2-nav-children v2-is-collapsed" data-children-for="vat-setup">
-                            @foreach ($v2TaxRoutes as $v2TaxRow)
-                                <a class="v2-nav-child {{ strstr(Request::url(), $v2TaxRow['path']) ? 'v2-is-on' : '' }}" href="{{ $v2TaxRow['url'] }}">
-                                    <span class="v2-nav-child-dot" data-tone="primary"></span>
-                                    <span class="v2-nav-child-label">{{ translate($v2TaxRow['name']) }}</span>
-                                </a>
-                            @endforeach
-                        </div>
-                    @endif
-
-                    <a class="v2-nav-item {{ Request::is('admin/pages-and-media/vendor-registration-settings/*') ? 'v2-is-active' : '' }}" data-item="vendor-registration" href="{{ route('admin.pages-and-media.vendor-registration-settings.index') }}">
-                        <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('vendor_Registration') }}</span></span>
-                        <div class="v2-nav-right"><button class="v2-pin-btn" type="button" data-pin="vendor-registration" aria-label="Pin"></button></div>
                     </a>
                     <a class="v2-nav-item {{ (Request::is('admin/pages-and-media/list') || Request::is('admin/pages-and-media/page*') || Request::is('admin/pages-and-media/privacy-policy') || Request::is('admin/pages-and-media/about-us') || Request::is('admin/helpTopic/index') || Request::is('admin/pages-and-media/features-section') || Request::is('admin/pages-and-media/company-reliability')) ? 'v2-is-active' : '' }}" data-item="business-pages" href="{{ route('admin.pages-and-media.list') }}">
                         <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('business_Pages') }}</span></span>
@@ -461,6 +420,10 @@
                 <div class="v2-ctx-group">
                     <div class="v2-ctx-group-head"><span>أساسيات الموقع — للمطورين فقط</span><small class="d-block" lang="en" dir="ltr">Site Foundations — Developers Only</small></div>
                     <a class="v2-nav-item {{ Request::routeIs('admin.business-settings.web-config.*') ? 'v2-is-active' : '' }}" data-item="site-foundations" href="{{ route('admin.business-settings.web-config.index') }}"><span class="v2-nav-btn"><span class="v2-nav-label">أساسيات الموقع — للمطورين فقط</span></span></a>
+                    <a class="v2-nav-item {{ Request::is('admin/pages-and-media/vendor-registration-settings/*') ? 'v2-is-active' : '' }}" data-item="vendor-registration" href="{{ route('admin.pages-and-media.vendor-registration-settings.index') }}">
+                        <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('vendor_Registration') }}</span></span>
+                        <div class="v2-nav-right"><button class="v2-pin-btn" type="button" data-pin="vendor-registration" aria-label="Pin"></button></div>
+                    </a>
                     <a class="v2-nav-item {{ (Request::is('admin/system-setup/environment-setup') || Request::is('admin/system-setup/app-settings') || Request::is('admin/system-setup/app-deep-link') || Request::is('admin/system-setup/sitemap') || Request::is('admin/system-setup/currency/view') || Request::is('admin/system-setup/web-config/db-index') || Request::is('admin/system-setup/language*') || Request::is('admin/system-setup/software-update') || Request::is('admin/system-setup/web-config/app-settings') || Request::is('admin/system-setup/invoice-settings/') || Request::is('admin/system-setup/db-index')) ? 'v2-is-active' : '' }}" data-item="system-setup" href="{{ route('admin.system-setup.environment-setup') }}">
                         <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('System_Setup') }}</span></span>
                         <div class="v2-nav-right"><button class="v2-pin-btn" type="button" data-pin="system-setup" aria-label="Pin"></button></div>
