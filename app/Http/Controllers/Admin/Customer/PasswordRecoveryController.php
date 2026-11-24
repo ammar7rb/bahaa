@@ -35,8 +35,6 @@ class PasswordRecoveryController extends Controller {
         abort_unless(\App\Utils\Helpers::module_permission_check('people'),403);
         $data=$request->validate(['type'=>'required|in:customer,vendor','account_id'=>'required|integer|min:1',
             'password'=>'required|string|min:8|max:72|confirmed','must_change'=>'nullable|boolean']);
-        // Same rights as the old account-security page: resetting a password is its own permission.
-        abort_unless(\App\Utils\Helpers::module_permission_check($data['type']==='customer'?'customer_password_reset':'vendor_password_reset'),403);
         abort_unless(Helpers::module_permission_check($data['type'] === 'customer' ? 'customer_password_reset' : 'vendor_password_reset'), 403);
         $accounts->reset($data['type'],(int)$data['account_id'],$data['password'],(int)auth('admin')->id(),$data['type']==='customer'&&$request->boolean('must_change'));
         return back()->with('recovery_message','تم تغيير كلمة السر، وكل الأجهزة اللي كانت داخلة على الحساب اتعمل لها خروج. ابعت الكلمة الجديدة لصاحب الحساب بنفسك.');

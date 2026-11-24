@@ -54,7 +54,6 @@
                             </span>
                             <span class="sp-badge {{ $active ? 'is-ok' : 'is-bad' }} ms-auto">{{ $active ? 'شغّال' : ($type === 'vendor' ? 'مش متفعّل' : 'موقوف') }}</span>
                         </summary>
-                        @if(\App\Utils\Helpers::module_permission_check($type === 'vendor' ? 'vendor_password_reset' : 'customer_password_reset'))
                         <form method="post" action="{{ route('admin.customer.password-recovery.reset') }}" class="sp-body" data-reset-form>
                             @csrf
                             <input type="hidden" name="type" value="{{ $type }}">
@@ -78,9 +77,6 @@
                             <p class="sp-hint mt-2">بعد الحفظ، أي جهاز داخل على الحساب هيتعمل له خروج. ابعت الكلمة الجديدة لصاحب الحساب في محادثة الدعم.</p>
                             <div class="sp-actions"><button class="btn btn-primary" type="submit">تغيير كلمة سر {{ $name }}</button></div>
                         </form>
-                        @else
-                        <p class="sp-body sp-hint m-0">مش معاك صلاحية تغيير كلمة سر {{ $type === 'vendor' ? 'التجار' : 'العملاء' }}.</p>
-                        @endif
                     </details>
                 @empty
                     <div class="sp-empty"><i class="fi fi-rr-user-slash" aria-hidden="true"></i>مفيش {{ $type === 'vendor' ? 'تاجر' : 'عميل' }} بالبيانات دي. جرّب رقم الموبايل كامل أو الإيميل، أو غيّر نوع الحساب.</div>
