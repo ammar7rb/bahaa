@@ -60,7 +60,7 @@ class CustomerAPIAuthController extends Controller
         $validator = Validator::make($request->all(), [
             'f_name' => 'nullable|string|max:100',
             'l_name' => 'nullable|string|max:100',
-            'email' => 'nullable|email|max:255|unique:users',
+            'email' => ['nullable', 'email', 'max:255', \App\Rules\UniqueAccountEmail::customer()],
             'phone' => ['required', 'regex:/^01[0125][0-9]{8}$/', new \App\Rules\UniqueCustomerPhone],
             'password' => 'required|string|min:6|max:255',
             'policy_version_ids' => 'nullable|array',
@@ -129,7 +129,7 @@ class CustomerAPIAuthController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'email_or_phone' => 'required',
-            'password' => 'required|min:6',
+            'password' => 'required|string|max:255',
             'type' => 'required|in:phone,email'
         ]);
 

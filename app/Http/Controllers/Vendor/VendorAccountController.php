@@ -65,7 +65,7 @@ class VendorAccountController extends Controller
         }
         $data = $request->validate([
             'f_name' => 'required|string|max:100', 'l_name' => 'nullable|string|max:100',
-            'email' => ['nullable', 'email', 'max:191', Rule::unique('sellers')->ignore($seller->id)],
+            'email' => ['nullable', 'email', 'max:191', \App\Rules\UniqueAccountEmail::vendor((int) $seller->id)],
             'store_name' => 'nullable|string|max:191',
             'phone_numbers' => 'required|array|list|min:1|max:10',
             'phone_numbers.*' => ['required', 'string', 'distinct', 'regex:/^01[0125][0-9]{8}$/'],

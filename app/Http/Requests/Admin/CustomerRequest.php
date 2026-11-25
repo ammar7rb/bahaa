@@ -30,8 +30,8 @@ class CustomerRequest extends FormRequest
         return [
             'f_name' => 'required',
             'l_name' => 'required',
-            'email' => 'required|email|unique:users',
-            'phone' => 'unique:users|min:4|max:20',
+            'email' => ['required', 'email', \App\Rules\UniqueAccountEmail::customer()],
+            'phone' => ['min:4', 'max:20', new \App\Rules\UniqueCustomerPhone],
         ];
     }
 

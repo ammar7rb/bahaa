@@ -60,16 +60,12 @@
                             <input type="hidden" name="account_id" value="{{ $account->id }}">
                             <div class="sp-fields">
                                 <label class="sp-field">كلمة السر الجديدة
-                                    <input class="form-control" type="password" name="password" minlength="8" maxlength="72" autocomplete="new-password" required data-password>
-                                    <small>8 حروف على الأقل.</small>
-                                </label>
-                                <label class="sp-field">اكتبها تاني
-                                    <input class="form-control" type="password" name="password_confirmation" minlength="8" maxlength="72" autocomplete="new-password" required data-password-confirm>
+                                    <input class="form-control" type="text" name="password" maxlength="72" autocomplete="off" spellcheck="false" dir="ltr" required data-password>
+                                    <small>بتظهر وإنت بتكتبها. أي كلمة تنفع، حتى لو أرقام بس.</small>
                                 </label>
                             </div>
                             <div class="sp-actions">
-                                <button type="button" class="btn btn-outline-primary btn-sm" data-generate><i class="fi fi-rr-shuffle" aria-hidden="true"></i> اعمل كلمة سر عشوائية</button>
-                                <button type="button" class="btn btn-outline-secondary btn-sm" data-toggle-visibility>إظهار</button>
+                                <button type="button" class="btn btn-outline-primary btn-sm" data-generate><i class="fi fi-rr-shuffle" aria-hidden="true"></i> اقترح كلمة سر سهلة</button>
                                 @if($type === 'customer')
                                     <label class="sp-chip"><input type="checkbox" name="must_change" value="1" checked>يغيّرها بنفسه أول ما يدخل</label>
                                 @endif
@@ -123,7 +119,13 @@
                         </td>
                         <td class="text-nowrap"><bdi>{{ \Illuminate\Support\Carbon::parse($isRequest ? $chat->created_at : ($chat->updated_at ?? $chat->created_at))->format('Y-m-d H:i') }}</bdi></td>
                         <td style="min-width:260px">
-                            <a href="{{ route('admin.contact.view', $contactId) }}" class="btn btn-sm btn-outline-primary mb-2"><i class="fi fi-rr-comment" aria-hidden="true"></i> فتح المحادثة</a>
+                            @php $chatPhone = $isRequest ? $chat->identity : ($chat->mobile_number ?: $chat->email); @endphp
+                            <div class="d-flex flex-wrap gap-2 mb-2">
+                                <a href="{{ route('admin.contact.view', $contactId) }}" class="btn btn-sm btn-outline-primary"><i class="fi fi-rr-comment" aria-hidden="true"></i> فتح المحادثة</a>
+                                @if($chatPhone && (($isVendor && ($canResetVendor ?? false)) || (!$isVendor && ($canResetCustomer ?? false))))
+                                    <a href="{{ route('admin.customer.password-recovery.index', ['type' => $isVendor ? 'vendor' : 'customer', 'q' => $chatPhone]) }}#account-search-title" class="btn btn-sm btn-primary"><i class="fi fi-rr-key" aria-hidden="true"></i> غيّر كلمة السر</a>
+                                @endif
+                            </div>
                             @if($req && $req->customer_id && $req->status === 'pending')
                                 <details class="mt-1">
                                     <summary class="sp-cell-sub" style="cursor:pointer">تسجيل التحقق وإرسال كلمة مؤقتة</summary>
@@ -155,26 +157,16 @@
 (function () {
     var page = document.getElementById('recovery-page');
     if (!page) return;
-    var alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
     page.querySelectorAll('[data-reset-form]').forEach(function (form) {
-        var pass = form.querySelector('[data-password]'), confirm = form.querySelector('[data-password-confirm]');
+        var pass = form.querySelector('[data-password]');
+        // A short number is easy to read out to the account owner; they can change it later.
         form.querySelector('[data-generate]').addEventListener('click', function () {
-            var bytes = new Uint32Array(12), out = '';
+            var bytes = new Uint32Array(6), out = '';
             window.crypto.getRandomValues(bytes);
-            bytes.forEach(function (b) { out += alphabet[b % alphabet.length]; });
-            pass.value = confirm.value = out;
-            pass.type = confirm.type = 'text';
+            bytes.forEach(function (b) { out += String(b % 10); });
+            pass.value = out;
             pass.select();
         });
-        form.querySelector('[data-toggle-visibility]').addEventListener('click', function (e) {
-            var show = pass.type === 'password';
-            pass.type = confirm.type = show ? 'text' : 'password';
-            e.currentTarget.textContent = show ? 'إخفاء' : 'إظهار';
-        });
-        form.addEventListener('submit', function (e) {
-            if (pass.value !== confirm.value) { e.preventDefault(); confirm.setCustomValidity('الكلمتين مش زي بعض'); confirm.reportValidity(); }
-        });
-        confirm.addEventListener('input', function () { confirm.setCustomValidity(''); });
     });
 })();
 </script>

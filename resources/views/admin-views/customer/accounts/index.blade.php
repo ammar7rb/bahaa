@@ -98,8 +98,14 @@
                 <button type="button" class="btn {{ $op==='close'?'btn-outline-danger':'btn-outline-primary' }}" data-ca-open="ca-account-{{ $op }}"><i class="fi fi-rr-{{ ['suspend'=>'pause-circle','reactivate'=>'play-circle','password'=>'key','close'=>'trash'][$op] }}" aria-hidden="true"></i>{{ $label }}</button>
                 <dialog id="ca-account-{{ $op }}" class="ca-dialog" aria-labelledby="ca-account-title-{{ $op }}"><form method="post" action="{{ route('admin.customer.accounts.account') }}" data-ca-financial>@csrf
                     <h2 id="ca-account-title-{{ $op }}">{{ $label }}</h2><p>عميل: {{ trim($customer->f_name.' '.$customer->l_name) }} · <bdi>{{ $customer->administrative_reference }}</bdi></p><input type="hidden" name="operation" value="{{ $op }}">
-                    @include('admin-views.customer.accounts.confirmation')
-                    @if($op==='password')<label for="ca-password">كلمة المرور الجديدة</label><input id="ca-password" class="form-control" type="password" name="password" minlength="8" autocomplete="new-password" required><label for="ca-password-confirm">تأكيد كلمة المرور</label><input id="ca-password-confirm" class="form-control" type="password" name="password_confirmation" minlength="8" autocomplete="new-password" required>@endif
+                    @if($op==='close')
+                        @include('admin-views.customer.accounts.confirmation')
+                    @else
+                        <input type="hidden" name="customer_id" value="{{ $customer->id }}"><input type="hidden" name="request_key" value="{{ \Illuminate\Support\Str::uuid() }}">
+                    @endif
+                    @if($op==='suspend')<p>العميل هيقدر يسجّل دخول ويراسل الإدارة بس، ومش هيقدر يشتري أو يستخدم حسابه لحد ما تنشّطه.</p>@endif
+                    @if($op==='reactivate')<p>الحساب هيرجع يشتغل عادي.</p>@endif
+                    @if($op==='password')<label for="ca-password">كلمة السر الجديدة</label><input id="ca-password" class="form-control" type="text" name="password" maxlength="72" autocomplete="off" spellcheck="false" dir="ltr" required><small class="d-block text-muted mt-1">بتظهر وإنت بتكتبها. أي كلمة تنفع، حتى لو أرقام بس.</small>@endif
                     @if($op==='close')<p class="text-danger">إغلاق نهائي للدخول؛ لا تُمحى الأرصدة أو الديون أو المشتريات. الطلبات الجارية تمنع الإغلاق.</p>@endif
                     <footer><button type="button" class="btn btn-secondary" data-ca-close>رجوع</button><button class="btn {{ $op==='close'?'btn-danger':'btn-primary' }}" type="submit">تأكيد {{ $label }}</button></footer>
                 </form></dialog>

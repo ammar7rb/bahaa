@@ -22,7 +22,7 @@ class LoginController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'email' => 'required|string|max:191',
-            'password' => 'required|min:6'
+            'password' => 'required|string|max:255'
         ]);
 
         if ($validator->fails()) {

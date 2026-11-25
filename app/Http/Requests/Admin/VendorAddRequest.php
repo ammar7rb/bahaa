@@ -36,7 +36,7 @@ class VendorAddRequest extends FormRequest
             'f_name' => 'required',
             'l_name' => 'required',
             'phone' => ['required', 'regex:/^01[0125][0-9]{8}$/', new \App\Rules\UniqueSellerPhone],
-            'email' => 'required|unique:sellers',
+            'email' => ['required', \App\Rules\UniqueAccountEmail::vendor()],
             'image' => getRulesStringForImageValidation(
                 rules: ['nullable'],
                 skipMimes: ['.svg','.gif'],

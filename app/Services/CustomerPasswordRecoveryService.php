@@ -6,7 +6,8 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 class CustomerPasswordRecoveryService {
     public const MESSAGE='تم استلام طلبك. ستراجعه الإدارة وتتحقق من صاحب الحساب قبل إصدار كلمة مرور مؤقتة.';
-    public function request(string $identity,?string $conversationToken=null): object {
+    /** @param array{name?:string,email?:?string,phone?:string} $details what the requester typed on the form */
+    public function request(string $identity,?string $conversationToken=null,array $details=[]): object {
         $identity=trim($identity);
         $conversationToken??=bin2hex(random_bytes(32));
         if(!preg_match('/^[a-f0-9]{64}$/D',$conversationToken))abort(422);
@@ -16,10 +17,17 @@ class CustomerPasswordRecoveryService {
             ($phones->isValid($identity)?User::whereIn('phone',$phones->aliases($identity))->first():null);
         if($customer && (!$customer->is_active||$customer->account_deleted_at))$customer=null;
         // Ownership follows the random conversation token, never the supplied account identity.
-        return DB::transaction(function()use($customer,$identity,$hash){
+        $isEmail=filter_var($identity,FILTER_VALIDATE_EMAIL)!==false;
+        $name=trim((string)($details['name']??''));
+        $email=trim((string)($details['email']??''))?:($isEmail?$identity:'');
+        $phone=trim((string)($details['phone']??''))?:($isEmail?'':$identity);
+        $body=$name!==''
+            ? "أطلب استعادة كلمة السر لحساب عميل.\nالاسم: {$name}\nالموبايل: {$phone}".($email!==''?"\nالإيميل: {$email}":'')
+            : 'أطلب استعادة كلمة المرور للحساب المسجل: '.$identity;
+        return DB::transaction(function()use($customer,$identity,$hash,$name,$email,$phone,$body){
             $contact=\App\Models\Contact::firstOrCreate(['mobile_support_token_hash'=>$hash],['sender_type'=>'customer',
-                'name'=>'طلب استعادة كلمة مرور','email'=>filter_var($identity,FILTER_VALIDATE_EMAIL)?$identity:'',
-                'mobile_number'=>filter_var($identity,FILTER_VALIDATE_EMAIL)?'':$identity,'subject'=>'استعادة كلمة المرور — عميل',
+                'name'=>$name!==''?$name:'طلب استعادة كلمة مرور','email'=>$email,
+                'mobile_number'=>$phone,'subject'=>'استعادة كلمة المرور — عميل',
                 'message'=>'طلب مراجعة هوية صاحب الحساب وإصدار كلمة مرور مؤقتة.','seen'=>false]);
             $contact=\App\Models\Contact::lockForUpdate()->findOrFail($contact->id);
             if($contact){
@@ -33,7 +41,7 @@ class CustomerPasswordRecoveryService {
                 if($existing && in_array($existing->status,['pending','verified','issued'],true))return $existing;
             }
             $id=DB::table('customer_password_recovery_requests')->insertGetId(['customer_id'=>$customer?->id,'contact_id'=>$contact->id,'identity'=>$identity,'created_at'=>now(),'updated_at'=>now()]);
-            DB::table('contact_conversation_messages')->insert(['contact_id'=>$contact->id,'sender'=>'requester','body'=>'أطلب استعادة كلمة المرور للحساب المسجل: '.$identity,'created_at'=>now(),'updated_at'=>now()]);
+            DB::table('contact_conversation_messages')->insert(['contact_id'=>$contact->id,'sender'=>'requester','body'=>$body,'created_at'=>now(),'updated_at'=>now()]);
             return DB::table('customer_password_recovery_requests')->where('id',$id)->first();
         },3);
     }
@@ -65,7 +73,7 @@ class CustomerPasswordRecoveryService {
         });
     }
     public function change(int $customerId,string $current,string $password): void {
-        if(strlen($password)<8||strlen($password)>72)throw ValidationException::withMessages(['password'=>'كلمة المرور يجب أن تكون من 8 إلى 72 حرفًا.']);
+        if(strlen($password)<6||strlen($password)>72)throw ValidationException::withMessages(['password'=>'كلمة المرور يجب أن تكون من 6 إلى 72 حرفًا.']);
         DB::transaction(function()use($customerId,$current,$password){
             $user=User::lockForUpdate()->findOrFail($customerId);
             if(!$user->must_change_password || !$user->is_active || $user->account_deleted_at || !$user->temporary_password_expires_at || now()->gte(\Carbon\Carbon::parse($user->temporary_password_expires_at)))throw ValidationException::withMessages(['password'=>'انتهت صلاحية الكلمة المؤقتة أو تعذر التغيير. اطلب الاستعادة عبر الإدارة.']);

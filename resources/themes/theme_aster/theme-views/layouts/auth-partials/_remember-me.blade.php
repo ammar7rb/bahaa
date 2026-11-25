@@ -7,8 +7,8 @@
     </label>
 
     @if(isset($forgotPassword) && $forgotPassword)
-        <a href="{{route('customer.auth.recover-password')}}" class="text-capitalize">
-            {{ translate('forgot_password').'?' }}
+        <a href="{{ route('password-help', ['type' => 'customer']) }}" class="text-capitalize">
+            {{ rtrim(translate('forgot_password'), '?؟ ').'؟' }}
         </a>
     @endif
 </div>

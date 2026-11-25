@@ -81,6 +81,10 @@ Route::controller(\App\Http\Controllers\Customer\PasswordRecoveryController::cla
     Route::get('change','changeForm')->middleware('customer')->name('change-form');
     Route::post('change','change')->middleware(['customer','throttle:5,1,customer-recovery-change:'])->name('change');
 });
+// One "forgot password" page for customers and vendors; it opens a support conversation.
+Route::get('password-help', [\App\Http\Controllers\Web\PasswordHelpController::class, 'show'])->name('password-help');
+Route::post('password-help', [\App\Http\Controllers\Web\PasswordHelpController::class, 'store'])->middleware('throttle:5,1,password-help:')->name('password-help.store');
+Route::get('account-suspended', [\App\Http\Controllers\SuspendedAccountController::class, 'customer'])->middleware('customer')->name('customer.suspended');
 Route::group(['namespace' => 'Web', 'middleware' => ['maintenance_mode', 'guestCheck']], function () {
     Route::group(['prefix' => 'product-compare', 'as' => 'product-compare.'], function () {
         Route::controller(ProductCompareController::class)->group(function () {

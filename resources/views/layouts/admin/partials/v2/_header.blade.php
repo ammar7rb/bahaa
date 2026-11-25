@@ -76,6 +76,18 @@
                     </div>
                 </div>
         @endforeach
+        @if(Helpers::module_permission_check('people'))
+            @php
+                // Quick way to every conversation (support, vendors, contact form, password requests).
+                $v2UnreadMessages = \Illuminate\Support\Facades\Cache::remember('admin-unread-messages:'.auth('admin')->id(), 60,
+                    fn () => (int) app(\App\Services\AdminWorkspaceService::class)->conversations()->sum('unread'));
+            @endphp
+            <a class="v2-icon-btn admin-inbox-toggle" href="{{ route('admin.workspace.communication', $v2UnreadMessages ? ['unread' => 1] : []) }}"
+               aria-label="الرسائل ({{ $v2UnreadMessages }} مش مقروءة)" title="الرسائل">
+                <i class="fi fi-rr-comment-alt" aria-hidden="true"></i>
+                <span class="v2-badge-dot {{ $v2UnreadMessages ? '' : 'd-none' }}">{{ $v2UnreadMessages > 99 ? '99+' : $v2UnreadMessages }}</span>
+            </a>
+        @endif
         </div>
         {{-- Language switcher --}}
         <div class="v2-dropdown">

@@ -139,6 +139,6 @@ class CustomerAdminPasswordRecoveryTest extends \Tests\TestCase {
         $audit=DB::table('customer_profile_changes')->get()->toJson();
         $this->assertStringContainsString('admin_password_set',$audit);$this->assertStringNotContainsString('New-admin-pass-9',$audit);
         $this->expectException(ValidationException::class);
-        app(\App\Services\AdminAccountPasswordService::class)->reset('customer',1,'short',7);
+        app(\App\Services\AdminAccountPasswordService::class)->reset('customer',1,'',7); // any non-empty password is allowed
     }
 }

@@ -52,8 +52,8 @@ class AdminAccountPasswordService
     public function reset(string $type, int $accountId, string $password, int $adminId, bool $mustChange = false): void
     {
         abort_unless(in_array($type, self::TYPES, true) && $adminId > 0, 422);
-        if (strlen($password) < 8 || strlen($password) > 72) {
-            throw ValidationException::withMessages(['password' => 'كلمة السر لازم تكون من 8 لـ 72 حرف.']);
+        if ($password === '' || strlen($password) > 72) {
+            throw ValidationException::withMessages(['password' => 'اكتب كلمة السر الجديدة (لحد 72 حرف).']);
         }
 
         DB::transaction(function () use ($type, $accountId, $password, $adminId, $mustChange) {

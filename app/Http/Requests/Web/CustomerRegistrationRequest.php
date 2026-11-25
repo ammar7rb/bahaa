@@ -30,7 +30,7 @@ class CustomerRegistrationRequest extends FormRequest
         return [
             'f_name' => 'nullable|string|max:100',
             'l_name' => 'nullable|string|max:100',
-            'email' => 'nullable|email|max:255|unique:users',
+            'email' => ['nullable', 'email', 'max:255', \App\Rules\UniqueAccountEmail::customer()],
             'phone' => ['required', 'regex:/^01[0125][0-9]{8}$/', new \App\Rules\UniqueCustomerPhone],
             'password' => 'required|string|min:6|max:255',
             // The sign-up form of the active storefront theme carries the terms checkbox.

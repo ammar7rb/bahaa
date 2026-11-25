@@ -3,6 +3,6 @@
 @if($errors->any())<div role="alert">{{ $errors->first() }}</div>@endif
 <form method="post" action="{{ route('customer.password-recovery.change') }}">@csrf
 <label for="temporary-password">الكلمة المؤقتة</label><input id="temporary-password" name="current_password" type="password" autocomplete="current-password" required>
-<label for="new-password">كلمة المرور الجديدة</label><input id="new-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required>
-<label for="confirm-password">تأكيد كلمة المرور الجديدة</label><input id="confirm-password" name="password_confirmation" type="password" autocomplete="new-password" minlength="8" maxlength="72" required><button type="submit">حفظ كلمة المرور الجديدة</button></form>
+<label for="new-password">كلمة المرور الجديدة</label><input id="new-password" name="password" type="password" autocomplete="new-password" minlength="6" maxlength="72" required>
+<label for="confirm-password">تأكيد كلمة المرور الجديدة</label><input id="confirm-password" name="password_confirmation" type="password" autocomplete="new-password" minlength="6" maxlength="72" required><button type="submit">حفظ كلمة المرور الجديدة</button></form>
 <a href="{{ route('customer.password-recovery.form') }}">انتهت صلاحية الكلمة؟ اطلب الاستعادة مجددًا</a></section></main></body></html>

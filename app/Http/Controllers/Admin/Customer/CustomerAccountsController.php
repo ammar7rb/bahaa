@@ -88,12 +88,12 @@ class CustomerAccountsController extends Controller
         ]);
     }
 
-    private function identity(Request $request, string $permission, bool $optionalReason=false): array
+    private function identity(Request $request, string $permission, bool $optionalReason=false, bool $typedConfirmation=true): array
     {
         CustomerAccountAccess::authorize($permission);
-        $data=$request->validate(['customer_id'=>'required|integer|min:1|exists:users,id','confirmation'=>'required|string|max:50','reason'=>($optionalReason?'nullable':'required').'|string|max:2000','request_key'=>'required|uuid']);
+        $data=$request->validate(['customer_id'=>'required|integer|min:1|exists:users,id','confirmation'=>($typedConfirmation?'required':'nullable').'|string|max:50','reason'=>($optionalReason?'nullable':'required').'|string|max:2000','request_key'=>'required|uuid']);
         $customer=User::findOrFail($data['customer_id']);
-        if ($data['confirmation']!==$customer->administrative_reference) throw ValidationException::withMessages(['confirmation'=>'اكتب رقم حساب العميل كما يظهر لتأكيد العملية.']);
+        if ($typedConfirmation && $data['confirmation']!==$customer->administrative_reference) throw ValidationException::withMessages(['confirmation'=>'اكتب رقم حساب العميل كما يظهر لتأكيد العملية.']);
         $data['reason']=trim((string)($data['reason']??''));
         return [$customer,$data];
     }
@@ -135,8 +135,10 @@ class CustomerAccountsController extends Controller
     public function account(Request $request)
     {
         $operation=$request->validate(['operation'=>'required|in:suspend,reactivate,password,close'])['operation'];
-        [$customer,$data]=$this->identity($request,$operation==='password'?'password_reset':($operation==='close'?'account_close':'account_manage'),true);
-        if ($operation==='password') $request->validate(['password'=>'required|string|min:8|confirmed']);
+        // Suspending, reactivating and setting a password are one-click confirmations;
+        // closing an account still asks for the typed account number.
+        [$customer,$data]=$this->identity($request,$operation==='password'?'password_reset':($operation==='close'?'account_close':'account_manage'),true,$operation==='close');
+        if ($operation==='password') $request->validate(['password'=>'required|string|max:72'],['password.required'=>'اكتب كلمة السر الجديدة.']);
         return $this->perform(function () use ($request,$customer,$data,$operation) {
             DB::transaction(function () use ($request,$customer,$data,$operation) {
                 $customer=User::lockForUpdate()->findOrFail($customer->id);

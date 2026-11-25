@@ -233,15 +233,16 @@ class CustomerAuthController extends Controller
         $loginMedia = $user['phone'] ? 'phone' : 'email';
         if (auth('customer')->attempt([$loginMedia => $user[$loginMedia], 'password' => $request['password']], $remember)) {
             if (!$user['is_active']) {
-                auth()->guard('customer')->logout();
+                // Suspended: signed in, limited to messaging the administration.
+                $request->session()->regenerate();
                 if ($request->ajax()) {
                     return response()->json([
-                        'status' => 'error',
-                        'message' => translate('your_account_is_suspended'),
+                        'status' => 'success',
+                        'message' => \App\Http\Middleware\RestrictSuspendedAccounts::CUSTOMER_MESSAGE,
+                        'redirect_url' => route('customer.suspended'),
                     ]);
                 }
-                Toastr::error(translate('your_account_is_suspended'));
-                return back()->withInput();
+                return redirect()->route('customer.suspended');
             }
 
             CustomerManager::updateCustomerSessionData(userId: auth('customer')->id());

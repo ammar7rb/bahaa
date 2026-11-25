@@ -53,7 +53,7 @@ class ForgotPasswordController extends BaseController
      */
     public function index(?Request $request, ?string $type = null): View|Collection|LengthAwarePaginator|null|callable|RedirectResponse
     {
-        return $this->getForgotPasswordView();
+        return redirect()->route('password-help', ['type' => 'vendor']);
     }
 
     /**

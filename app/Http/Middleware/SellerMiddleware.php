@@ -28,6 +28,12 @@ class SellerMiddleware
             return app(\App\Http\Middleware\VendorOrderBoundary::class)->handle($request,
                     fn ($request) => app(\App\Http\Middleware\VendorProductWorkspaceBoundary::class)->handle($request, $next, (int) auth('seller')->id()), (int) auth('seller')->id());
         }
+        // A suspended vendor stays signed in to reach the support chat only.
+        if (RestrictSuspendedAccounts::vendorIsSuspended(auth('seller')->user())) {
+            return $request->routeIs(...RestrictSuspendedAccounts::VENDOR_ROUTES)
+                ? $next($request)
+                : redirect()->route('vendor.suspended');
+        }
         auth()->guard('seller')->logout();
 
         return redirect()->route('vendor.auth.login');

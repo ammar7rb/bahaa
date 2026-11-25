@@ -29,7 +29,7 @@ class CustomerProfileUpdateRequest extends FormRequest
             'email' => [
                 'required',
                 'max:50',
-                Rule::unique('users', 'email')->ignore($this->id, 'id'),
+                \App\Rules\UniqueAccountEmail::customer((int) $this->id),
             ],
             'image' => getRulesStringForImageValidation(
                 rules: ['nullable', 'image'],

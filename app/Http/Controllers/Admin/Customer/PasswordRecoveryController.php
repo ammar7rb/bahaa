@@ -7,11 +7,19 @@ use App\Utils\Helpers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 class PasswordRecoveryController extends Controller {
+    /**
+     * Whoever manages customers and vendors ("people") can reset both kinds of
+     * account here; the specific password permissions still grant it on their own.
+     */
+    public static function canReset(string $type): bool {
+        return Helpers::module_permission_check('people')
+            || Helpers::module_permission_check($type === 'customer' ? 'customer_password_reset' : 'vendor_password_reset');
+    }
     public function index(Request $request, AdminAccountPasswordService $accounts){
         abort_unless(\App\Utils\Helpers::module_permission_check('people'),403);
         $filters=$request->validate(['contact_id'=>'nullable|integer|min:1','type'=>'nullable|in:customer,vendor','q'=>'nullable|string|max:191']);
-        $canResetCustomer = Helpers::module_permission_check('customer_password_reset');
-        $canResetVendor = Helpers::module_permission_check('vendor_password_reset');
+        $canResetCustomer = self::canReset('customer');
+        $canResetVendor = self::canReset('vendor');
         $type = $filters['type'] ?? ($canResetCustomer || !$canResetVendor ? 'customer' : 'vendor');
         $canReset = $type === 'customer' ? $canResetCustomer : $canResetVendor;
         $term=trim((string)($filters['q']??''));
@@ -33,9 +41,11 @@ class PasswordRecoveryController extends Controller {
     }
     public function reset(Request $request, AdminAccountPasswordService $accounts){
         abort_unless(\App\Utils\Helpers::module_permission_check('people'),403);
+        // Any password the administration types is accepted (digits only is fine);
+        // the account owner can change it later.
         $data=$request->validate(['type'=>'required|in:customer,vendor','account_id'=>'required|integer|min:1',
-            'password'=>'required|string|min:8|max:72|confirmed','must_change'=>'nullable|boolean']);
-        abort_unless(Helpers::module_permission_check($data['type'] === 'customer' ? 'customer_password_reset' : 'vendor_password_reset'), 403);
+            'password'=>'required|string|max:72','must_change'=>'nullable|boolean'],['password.required'=>'اكتب كلمة السر الجديدة.']);
+        abort_unless(self::canReset($data['type']), 403);
         $accounts->reset($data['type'],(int)$data['account_id'],$data['password'],(int)auth('admin')->id(),$data['type']==='customer'&&$request->boolean('must_change'));
         return back()->with('recovery_message','تم تغيير كلمة السر، وكل الأجهزة اللي كانت داخلة على الحساب اتعمل لها خروج. ابعت الكلمة الجديدة لصاحب الحساب بنفسك.');
     }

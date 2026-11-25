@@ -50,6 +50,11 @@ class LoginController extends Controller
                 : ToastMagic::warning($otpResult['message']);
             return redirect()->route('vendor.auth.registration.verify-phone');
         }
+        if ($passwordCheck && $vendor['status'] === 'suspended'
+            && auth('seller')->attempt(['id' => $vendor->id, 'password' => $request->password], (bool) $request->remember)) {
+            // Suspended: signed in, limited to messaging the administration.
+            return redirect()->route('vendor.suspended');
+        }
         if ($passwordCheck && $vendor['status'] !== 'approved') {
             ToastMagic::error(match ($vendor['status']) {
                 'suspended' => translate('vendor_account_suspended'),

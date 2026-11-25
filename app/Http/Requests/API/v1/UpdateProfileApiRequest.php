@@ -45,7 +45,7 @@ class UpdateProfileApiRequest extends FormRequest
             'email' => [
                 'nullable',
                 'email',
-                Rule::unique('users', 'email')->ignore($userId),
+                \App\Rules\UniqueAccountEmail::customer((int) $userId),
             ],
             'password' => ['nullable', 'string', 'min:8','max:255'],
             'current_password' => ['required_with:password','nullable','string','max:255'],

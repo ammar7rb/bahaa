@@ -88,7 +88,7 @@
                             <label class="input-label" for="signingVendorPassword" tabindex="0">
                                 <span class="d-flex justify-content-between align-items-center">
                                     {{ translate('password') }}
-                                    <a href="{{ route('vendor.auth.forgot-password.index') }}" class="text--primary">
+                                    <a href="{{ route('password-help', ['type' => 'vendor']) }}" class="text--primary">
                                         {{ translate('forgot_password') }}
                                     </a>
                                 </span>

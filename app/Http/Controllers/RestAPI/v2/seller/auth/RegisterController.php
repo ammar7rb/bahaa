@@ -22,7 +22,7 @@ class RegisterController extends Controller
         ]);
 
         $validator = Validator::make($request->all(), [
-            'email'         => 'required|unique:sellers',
+            'email'         => ['required', \App\Rules\UniqueAccountEmail::vendor()],
             'shop_address'  => 'required',
             'f_name'        => 'required',
             'l_name'        => 'required',

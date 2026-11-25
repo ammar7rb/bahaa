@@ -4,7 +4,7 @@ use App\Http\Controllers\Controller;
 use App\Services\CustomerPasswordRecoveryService;
 use Illuminate\Http\Request;
 class PasswordRecoveryController extends Controller {
-    public function form(){return view('customer-account.password-recovery');}
+    public function form(){return redirect()->route('password-help',['type'=>'customer']);}
     public function request(Request $request,CustomerPasswordRecoveryService $service){
         $data=$request->validate(['identity'=>'required|string|max:191']);
         if($request->is('api/*')) {
@@ -34,7 +34,7 @@ class PasswordRecoveryController extends Controller {
     }
     public function changeForm(){return view('customer-account.password-change-required');}
     public function change(Request $request,CustomerPasswordRecoveryService $service){
-        $data=$request->validate(['current_password'=>'required|string|max:128','password'=>'required|string|min:8|max:72|confirmed']);
+        $data=$request->validate(['current_password'=>'required|string|max:128','password'=>'required|string|min:6|max:72|confirmed']);
         $api=$request->is('api/*');$user=$api?$request->user('api'):auth('customer')->user();
         $service->change((int)$user->id,$data['current_password'],$data['password']);
         if($api)return response()->json(['message'=>'تم تغيير كلمة المرور. سجّل الدخول بكلمتك الجديدة.','must_change_password'=>false,'login_required'=>true]);

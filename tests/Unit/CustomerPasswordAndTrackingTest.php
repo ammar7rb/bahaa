@@ -48,6 +48,6 @@ class CustomerPasswordAndTrackingTest extends TestCase
     {
         $controller=(new \ReflectionClass(\App\Http\Controllers\Customer\Auth\ForgotPasswordController::class))->newInstanceWithoutConstructor();
         $response=$controller->reset_password();
-        $this->assertStringContainsString('/customer/password-recovery',$response->getTargetUrl());
+        $this->assertStringContainsString('/password-help?type=customer',$response->getTargetUrl());
     }
 }

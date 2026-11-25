@@ -2,21 +2,22 @@
 
 namespace App\Rules;
 
-use App\Models\Seller;
+use App\Services\AccountIdentityService;
 use App\Services\EgyptPhoneService;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 
+/** The phone is not used by another vendor or by any customer. */
 class UniqueSellerPhone implements ValidationRule
 {
     public function __construct(private readonly ?int $ignoreSellerId = null) {}
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
-        $phones = app(EgyptPhoneService::class);
-        if (!$phones->isValid($value)) return;
-        $matches = Seller::query()->whereIn('phone', $phones->aliases($value));
-        if ($this->ignoreSellerId !== null) $matches->where('id', '!=', $this->ignoreSellerId);
-        if ($matches->exists()) $fail('هذا الرقم مسجل بالفعل لحساب تاجر آخر.');
+        if (!app(EgyptPhoneService::class)->isValid($value)) return;
+        $identity = app(AccountIdentityService::class);
+        if ($identity->unchanged(AccountIdentityService::VENDOR, $this->ignoreSellerId, 'phone', $value)) return;
+        $owner = $identity->phoneOwner($value, AccountIdentityService::VENDOR, $this->ignoreSellerId);
+        if ($owner) $fail($identity->phoneMessage($owner, AccountIdentityService::VENDOR));
     }
 }

@@ -29,7 +29,7 @@
                             <div class="form-group">
                                 <label for="signingVendorPassword">{{ translate('password') }}</label>
                                 <div class="position-relative">
-                                    <input type="password" class="form-control" name="password" id="signingVendorPassword" autocomplete="current-password" minlength="8" placeholder="{{ translate('enter_password') }}" required>
+                                    <input type="password" class="form-control" name="password" id="signingVendorPassword" autocomplete="current-password" placeholder="{{ translate('enter_password') }}" required>
                                     <button type="button" class="password-toggle" aria-label="{{ translate('show_password') }}" aria-pressed="false" aria-controls="signingVendorPassword" id="vendor-password-toggle"><i class="bi bi-eye-slash-fill" aria-hidden="true"></i></button>
                                 </div>
                             </div>

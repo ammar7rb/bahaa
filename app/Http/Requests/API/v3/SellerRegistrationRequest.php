@@ -31,9 +31,10 @@ class SellerRegistrationRequest extends FormRequest
     {
         return [
             'f_name' => 'nullable|string|max:100',
-            'email' => 'nullable|email|unique:sellers,email',
+            'email' => ['nullable', 'email', \App\Rules\UniqueAccountEmail::vendor()],
             'phone' => ['required', 'regex:/^01[0125][0-9]{8}$/', new \App\Rules\UniqueSellerPhone],
             'password' => 'required|string|min:6|max:255',
+            // The current vendor app sends shop details later, not at sign-up.
             'shop_name' => 'nullable|string|max:255',
             'shop_address' => 'nullable|string|max:1000',
             'image' => 'nullable|file|mimes:jpg,jpeg,png,webp,gif|extensions:jpg,jpeg,png,webp,gif|max:5120|dimensions:max_width=4096,max_height=4096',

@@ -55,6 +55,7 @@ return Application::configure(basePath: dirname(__DIR__))
             \Illuminate\Session\Middleware\StartSession::class,
             \App\Http\Middleware\EndDeletedCustomerSession::class,
             \App\Http\Middleware\RequireCustomerPasswordChange::class,
+            \App\Http\Middleware\RestrictSuspendedAccounts::class,
             \Illuminate\View\Middleware\ShareErrorsFromSession::class,
             \App\Http\Middleware\BlockRetiredPointOfSale::class,
             \App\Http\Middleware\VerifyCsrfToken::class,

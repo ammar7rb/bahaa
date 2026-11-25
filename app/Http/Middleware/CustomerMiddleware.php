@@ -18,7 +18,11 @@ class CustomerMiddleware
      */
     public function handle(Request $request, Closure $next): mixed
     {
-        if (Auth::guard('customer')->check() && auth('customer')->user()->is_active && !auth('customer')->user()->account_deleted_at) {
+        $customer = auth('customer')->user();
+        // A suspended customer stays signed in; RestrictSuspendedAccounts limits
+        // them to the support chat and notifications.
+        if ($customer && !$customer->account_deleted_at
+            && ($customer->is_active || \App\Http\Middleware\RestrictSuspendedAccounts::customerIsSuspended($customer))) {
             return $next($request);
         } elseif (Auth::guard('customer')->check()) {
             auth()->guard('customer')->logout();

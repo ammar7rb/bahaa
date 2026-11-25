@@ -45,7 +45,7 @@ class ForgotPasswordController extends Controller
 
     public function reset_password()
     {
-        return redirect()->route('customer.password-recovery.form');
+        return redirect()->route('password-help', ['type' => 'customer']);
     }
 
     public function resetPasswordRequest(Request $request): RedirectResponse|JsonResponse
@@ -305,7 +305,7 @@ class ForgotPasswordController extends Controller
 
     public function resetPasswordSubmit(Request $request): View|Redirector|RedirectResponse
     {
-        return redirect()->route('customer.password-recovery.form');
+        return redirect()->route('password-help', ['type' => 'customer']);
         $validator = Validator::make($request->all(), [
             'password' => 'required|same:confirm_password',
         ]);

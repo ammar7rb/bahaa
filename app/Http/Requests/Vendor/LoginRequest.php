@@ -35,7 +35,7 @@ class LoginRequest extends FormRequest
                     $fail(orderUiText('seller_login_identity'));
                 }
             }],
-            'password' => 'required|min:6',
+            'password' => 'required|string|max:255',
         ];
     }
 

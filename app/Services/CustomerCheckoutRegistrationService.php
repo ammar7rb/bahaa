@@ -32,6 +32,10 @@ class CustomerCheckoutRegistrationService
             if (User::query()->whereIn('phone', $phones->aliases($data['phone']))->orWhere('canonical_phone', $data['phone'])->exists()) {
                 throw ValidationException::withMessages(['phone' => 'هذا الرقم مسجل بالفعل. سجّل الدخول بكلمة المرور للحفاظ على حسابك وسلتك.']);
             }
+            $identity = app(AccountIdentityService::class);
+            if (($owner = $identity->phoneOwner($data['phone'])) === AccountIdentityService::VENDOR) {
+                throw ValidationException::withMessages(['phone' => $identity->phoneMessage($owner, AccountIdentityService::CUSTOMER)]);
+            }
             $user = User::query()->create([
                 'name' => trim($data['name']), 'f_name' => trim($data['name']), 'l_name' => '',
                 'phone' => $data['phone'], 'canonical_phone' => $data['phone'], 'email' => null,
