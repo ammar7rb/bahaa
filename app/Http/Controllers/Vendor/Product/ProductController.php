@@ -791,6 +791,8 @@ class ProductController extends BaseController
 
     public function updateStatus(Request $request): JsonResponse
     {
+        // An unchecked switch is not submitted at all, which means "turn it off".
+        $request->merge(['status' => $request->input('status', 0)]);
         $input = $request->validate(['id' => 'required|integer|min:1', 'status' => 'required|in:0,1']);
         $status = (int) $input['status'];
         $productId = $input['id'];
@@ -813,13 +815,16 @@ class ProductController extends BaseController
             ], 403);
         }
 
-        if ((int) $status === 1 && (int) $product['request_status'] === 0) {
-            // Still under administration review: shown to the vendor as published, and it
-            // reaches customers automatically once approved. Nothing to change now.
-            return response()->json(['success' => 1, 'message' => 'تم نشر المنتج بنجاح']);
+        if ((int) $product['request_status'] === 0) {
+            // Still under administration review: customers do not see it yet. The switch is
+            // remembered, so approval publishes it only if the vendor left it on.
+            if ($status === 0) app(SellerProductReviewService::class)->setSellerVisibility($product, false);
+            app(\App\Services\VendorProductWorkspaceService::class)->rememberVendorVisibility($product, $status === 1);
+            return response()->json(['success' => 1, 'message' => $status === 1 ? 'تم نشر المنتج بنجاح' : 'تم إيقاف ظهور المنتج']);
         }
         if ($status === 0 || ($product->no_production_expiry_dates || $product->expiry_date?->isFuture())) {
             $success = (int) app(SellerProductReviewService::class)->setSellerVisibility($product, $status === 1);
+            if ($success) app(\App\Services\VendorProductWorkspaceService::class)->rememberVendorVisibility($product, $status === 1);
         }
 
         return response()->json([

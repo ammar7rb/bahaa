@@ -118,6 +118,10 @@ class SellerProductReviewService
                 }
             }
         }
+        if ($status === self::APPROVED_PUBLISHED && config('vendor_product_workspace.enabled')) {
+            $workspaceService = app(VendorProductWorkspaceService::class);
+            if ($workspaceService->hiddenByVendor($workspaceService->state($product))) $data['status'] = 0;
+        }
         $data['seller_review_status'] = $status;
         if ($status === self::SUBMITTED) {
             $data['seller_submitted_at'] = $now;

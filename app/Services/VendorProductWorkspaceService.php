@@ -284,7 +284,23 @@ class VendorProductWorkspaceService
     {
         $product = Product::withoutGlobalScopes()->whereKey($state->product_id)->first(['id', 'status', 'request_status']);
         if (!$product) return false;
+        // Under review the vendor sees it as published, unless they turned it off themselves.
+        if ((int) $product->request_status === 0 && $this->hiddenByVendor($state)) return false;
         return !((int) $product->request_status === 1 && (int) $product->status === 0);
+    }
+
+    /** The vendor switched the product off; approval must not publish it behind their back. */
+    public function hiddenByVendor(?VendorProductWorkspace $state): bool
+    {
+        return (bool) ($state?->seller_content['vendor_hidden'] ?? false);
+    }
+
+    /** Remember the vendor's visibility switch (kept when the product is edited or reviewed). */
+    public function rememberVendorVisibility(Product $product, bool $visible): void
+    {
+        $state = $this->state($product);
+        if (!$state || $this->hiddenByVendor($state) === !$visible) return;
+        $state->update(['seller_content' => array_replace($state->seller_content ?: [], ['vendor_hidden' => !$visible])]);
     }
 
     /** Whether the product currently occupies a paid advertising slot (drives order visibility). */

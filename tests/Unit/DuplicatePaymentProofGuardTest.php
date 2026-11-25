@@ -21,10 +21,10 @@ class DuplicatePaymentProofGuardTest extends TestCase
         Storage::fake('local');
     }
 
-    private function submit(string $bytes, Closure $handler): int
+    private function submit(string $bytes, Closure $handler, string $name = 'IMG-20261126-0001.png'): int
     {
         $request = Request::create('/api/v1/customer/order/place-by-offline-payment', 'POST', [], [],
-            ['payment_proof' => UploadedFile::fake()->createWithContent('receipt.png', $bytes)],
+            ['payment_proof' => UploadedFile::fake()->createWithContent($name, $bytes)],
             ['HTTP_ACCEPT' => 'application/json']);
         try {
             return app(RejectDuplicatePaymentProof::class)->handle($request, function ($request) use ($handler) {
@@ -48,12 +48,19 @@ class DuplicatePaymentProofGuardTest extends TestCase
         return UploadedFile::fake()->image('receipt.png', $size, $size)->get();
     }
 
-    public function test_same_receipt_is_rejected_after_an_accepted_submission(): void
+    // Owner's rule (review 1, point 47): only the same file name is refused.
+    public function test_the_same_file_name_is_rejected_after_an_accepted_submission(): void
     {
-        $bytes = $this->image();
-        $this->assertSame(200, $this->submit($bytes, $this->accept(...)));
-        $this->assertSame(422, $this->submit($bytes, $this->accept(...)));
-        $this->assertSame(200, $this->submit($this->image(41), $this->accept(...)));
+        $this->assertSame(200, $this->submit($this->image(), $this->accept(...), 'Transfer-88.png'));
+        $this->assertSame(422, $this->submit($this->image(41), $this->accept(...), 'transfer-88.PNG'));
+        $this->assertSame(200, $this->submit($this->image(), $this->accept(...), 'transfer-89.png'));
+    }
+
+    public function test_the_automatic_phone_names_are_never_refused(): void
+    {
+        foreach (['image.jpg', 'image.jpg', 'photo.png', 'photo.png'] as $name) {
+            $this->assertSame(200, $this->submit($this->image(), $this->accept(...), $name));
+        }
     }
 
     public function test_failed_submissions_do_not_reserve_receipts_even_with_http_200(): void

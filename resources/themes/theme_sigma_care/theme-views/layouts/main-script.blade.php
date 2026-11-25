@@ -202,6 +202,6 @@
         });
     });
 </script>
-<script src="{{ theme_asset('assets/js/custom.js') }}?v=7"></script>
+<script src="{{ theme_asset('assets/js/custom.js') }}?v=8"></script>
 <script src="{{ theme_asset('assets/js/care-search.js') }}?v=5"></script>
 @include('customer-checkout.entry')

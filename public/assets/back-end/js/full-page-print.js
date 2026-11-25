@@ -262,7 +262,18 @@
         isRunning = false;
     }
 
-    async function printCompletePage() {
+    // A single table: the same document, holding only that table (all of its pages).
+    function singleTableScope(table) {
+        var wrapper = document.createElement('div');
+        var heading = table.closest('.card, .sp-surface, .ca-panel');
+        heading = heading && heading.querySelector('h1, h2, h3, h4, .card-title');
+        if (heading) wrapper.appendChild(heading.cloneNode(true));
+        wrapper.appendChild(table.cloneNode(true));
+        return wrapper;
+    }
+
+    async function printCompletePage(onlyTable) {
+        if (onlyTable && !(onlyTable instanceof HTMLTableElement)) onlyTable = null;
         if (isRunning) return;
         isRunning = true;
         showProgress(uiText('جارٍ تجهيز الطباعة الكاملة', 'Preparing full-page printing'), uiText('يتم الآن جمع جميع السجلات…', 'Collecting all records…'));
@@ -270,8 +281,14 @@
         try {
             var sourceRoot = contentRoot(document);
             if (!sourceRoot) throw new Error('Printable content was not found.');
-            var clone = sourceRoot.cloneNode(true);
-            copyAllClientRows(sourceRoot, clone);
+            var clone = onlyTable ? singleTableScope(onlyTable) : sourceRoot.cloneNode(true);
+            copyAllClientRows(onlyTable ? singleTableScope(onlyTable) : sourceRoot, clone);
+            if (onlyTable && window.jQuery && window.jQuery.fn.dataTable && window.jQuery.fn.dataTable.isDataTable(onlyTable)) {
+                var body = clone.querySelector('table tbody');
+                body.innerHTML = '';
+                window.jQuery(onlyTable).DataTable().rows({ search: 'applied' }).nodes().toArray()
+                    .forEach(function (row) { body.appendChild(row.cloneNode(true)); });
+            }
             var printMap = tableMap(clone);
             await fetchAllPages(collectPageRequests(), printMap);
             cleanPrintableClone(clone);
@@ -303,6 +320,47 @@
             window.alert(uiText('تعذر تجهيز الطباعة الكاملة. حاول مرة أخرى.', 'Could not prepare full-page printing. Please try again.'));
         }
     }
+
+    /* Admin panel: every data table gets its own «طباعة الجدول» button. */
+    function addTableButtons() {
+        if (!/\/admin(\/|$)/.test(window.location.pathname)) return;
+        var root = document.querySelector('.v2-main');
+        if (!root) return;
+        Array.from(root.querySelectorAll('table')).forEach(function (table) {
+            if (table.dataset.printReady || !table.tHead || !table.tBodies.length || !table.tBodies[0].rows.length) return;
+            if (table.closest('.modal, .offcanvas, dialog, .daterangepicker, .datepicker, .no-print, [data-print-hidden], #' + printRootId)) return;
+            if (table.parentElement.closest('table')) return;
+            table.dataset.printReady = '1';
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'btn btn-sm btn-outline-primary ba-table-print';
+            button.setAttribute('data-print-hidden', '');
+            button.innerHTML = '<i class="fi fi-rr-print" aria-hidden="true"></i> <span></span>';
+            button.querySelector('span').textContent = uiText('طباعة الجدول', 'Print table');
+            button.addEventListener('click', function () { printCompletePage(table); });
+            var bar = document.createElement('div');
+            bar.className = 'ba-table-print-bar';
+            bar.setAttribute('data-print-hidden', '');
+            bar.appendChild(button);
+            // Above the scrolling wrapper, so the button never scrolls away with the columns.
+            var anchor = table.closest('.table-responsive, .ca-table, .sp-table-wrap') || table;
+            if (anchor.previousElementSibling && anchor.previousElementSibling.classList.contains('ba-table-print-bar')) return;
+            anchor.parentNode.insertBefore(bar, anchor);
+        });
+    }
+    var tableTimer = null;
+    function scheduleTableButtons() {
+        window.clearTimeout(tableTimer);
+        tableTimer = window.setTimeout(addTableButtons, 200);
+    }
+    function watchTables() {
+        addTableButtons();
+        var main = document.querySelector('.v2-main');
+        // Pages and tables are swapped without a reload (pjax, ajax filters).
+        if (main && window.MutationObserver) new MutationObserver(scheduleTableButtons).observe(main, { childList: true, subtree: true });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchTables); else watchTables();
+    document.addEventListener('v2:page-loaded', scheduleTableButtons);
 
     window.addEventListener('afterprint', cleanup);
     window.baFullPagePrint = printCompletePage;

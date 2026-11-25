@@ -1,6 +1,8 @@
 {{-- Shared full-record printing for the admin and vendor workspaces. --}}
 <style id="ba-unified-print-styles">
     #ba-smart-print-root { display: none; }
+    .ba-table-print-bar { display: flex; justify-content: flex-end; padding: 6px 4px; }
+    .ba-table-print { display: inline-flex; align-items: center; gap: 6px; }
     .ba-print-progress {
         position: fixed; z-index: 100000; inset-inline-end: 22px; inset-block-end: 22px;
         min-width: 290px; max-width: calc(100vw - 32px); display: flex; align-items: center; gap: 13px;

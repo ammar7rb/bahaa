@@ -29,6 +29,16 @@
 (function () {
     var dialog = document.getElementById('checkout-register-dialog');
     var cartUrl = @json(route('customer.auth.checkout-register'));
+    // Used by «اشترِ الآن»: open the sign-up form (or the sign-up page without dialog support).
+    window.sigmaOpenCheckoutRegister = function () {
+        if (dialog && typeof dialog.showModal === 'function') {
+            if (!dialog.open) dialog.showModal();
+            var first = dialog.querySelector('input');
+            if (first) first.focus();
+            return;
+        }
+        window.location.assign(cartUrl);
+    };
     document.addEventListener('click', function (event) {
         if (!window.location.pathname.includes('shop-cart')) return;
         var button = event.target.closest('.action-checkout-function, #proceed-to-next-action');

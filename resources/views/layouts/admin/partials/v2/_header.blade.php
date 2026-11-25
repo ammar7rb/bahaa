@@ -89,6 +89,12 @@
             </a>
         @endif
         </div>
+        {{-- Print the current page, every table and every pagination page included. --}}
+        <button class="v2-icon-btn" type="button" onclick="window.baFullPagePrint()" aria-label="طباعة الصفحة" title="طباعة الصفحة" data-smart-print-trigger>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/>
+            </svg>
+        </button>
         {{-- Language switcher --}}
         <div class="v2-dropdown">
             <button class="v2-lang-btn" type="button" data-v2-dropdown-toggle

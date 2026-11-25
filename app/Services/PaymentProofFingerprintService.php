@@ -11,7 +11,13 @@ use RuntimeException;
 
 class PaymentProofFingerprintService
 {
-    public const DUPLICATE_MESSAGE = 'تم إرسال صورة الإيصال هذه من قبل لعملية دفع أخرى. أرفق صورة إيصال هذا التحويل تحديدًا.';
+    public const DUPLICATE_MESSAGE = 'فيه صورة بنفس الاسم اترفعت قبل كده. أرفق صورة إيصال التحويل ده (أو غيّر اسم الملف).';
+
+    /**
+     * Names phones and browsers give every picture (an iPhone upload is always
+     * "image.jpg"). Refusing them would block every later payment.
+     */
+    private const GENERIC_NAMES = ['image', 'photo', 'blob', 'file', 'receipt', 'screenshot', 'img', 'payment_screenshot'];
     private const CONTEXT = self::class;
 
     public function open(Request $request): void
@@ -27,10 +33,13 @@ class PaymentProofFingerprintService
             return;
         }
 
-        $hash = hash_file('sha256', $file->getRealPath());
-        if ($hash === false) {
-            throw new RuntimeException('Cannot read the uploaded payment receipt.');
+        // The owner's rule: only a repeated file name is refused, never the picture itself.
+        // getClientOriginalName() is already reduced to the base name by the upload layer.
+        $name = mb_strtolower(trim($file->getClientOriginalName()));
+        if ($name === '' || in_array(pathinfo($name, PATHINFO_FILENAME), self::GENERIC_NAMES, true)) {
+            return;
         }
+        $hash = hash('sha256', $name);
         if (isset($context['pending'][$hash])) {
             return;
         }
@@ -38,7 +47,7 @@ class PaymentProofFingerprintService
         $disk = Storage::disk('local');
         $stripe = substr($hash, 0, 2);
         if (!isset($context['locks'][$stripe])) {
-            $directory = $disk->path('payment-proof-fingerprints/.locks');
+            $directory = $disk->path('payment-proof-names/.locks');
             if (!is_dir($directory) && !@mkdir($directory, 0700, true) && !is_dir($directory)) {
                 throw new RuntimeException('Cannot create payment receipt lock directory.');
             }
@@ -54,7 +63,7 @@ class PaymentProofFingerprintService
             $request->attributes->set(self::CONTEXT, $context);
         }
 
-        $path = 'payment-proof-fingerprints/'.$stripe.'/'.$hash.'.json';
+        $path = 'payment-proof-names/'.$stripe.'/'.$hash.'.json';
         if ($disk->exists($path)) {
             $this->reject($request, self::DUPLICATE_MESSAGE, 422);
         }

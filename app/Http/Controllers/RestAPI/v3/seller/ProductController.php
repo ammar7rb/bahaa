@@ -1968,6 +1968,7 @@ class ProductController extends Controller
             && !app(\App\Services\SellerProductReviewService::class)->setSellerVisibility($product, (int) $request->status === 1)) {
             return response()->json(['message' => translate('product_must_be_approved_before_publication')], 403);
         }
+        app(\App\Services\VendorProductWorkspaceService::class)->rememberVendorVisibility($product, (int) $request->status === 1);
 
         return response()->json([
             'success' => translate('status_update_successfully'),

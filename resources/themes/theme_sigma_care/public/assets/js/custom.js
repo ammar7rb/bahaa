@@ -548,11 +548,15 @@ function buyNow() {
         let url = $(this).data("route");
         let parentElement = $(this).closest('.product-cart-option-container');
         let productCartForm = parentElement.find('.addToCartDynamicForm');
-        addToCart(productCartForm ?? $(".add-to-cart-details-form"), redirectStatus, url);
+        // A visitor without an account goes straight to the sign-up form once the product is in the cart.
+        let guestSignup = redirectStatus === false ? window.sigmaOpenCheckoutRegister : null;
+        addToCart(productCartForm ?? $(".add-to-cart-details-form"), redirectStatus, url, guestSignup);
         if (redirectStatus === false) {
             $("#quickViewModal").modal("hide");
-            $("#loginModal").modal("show");
-            toastr.warning($(".login-warning").data("login-warning-message"));
+            if (!guestSignup) {
+                $("#loginModal").modal("show");
+                toastr.warning($(".login-warning").data("login-warning-message"));
+            }
         }
     });
 }
@@ -564,7 +568,7 @@ function hideProductDetailsStickySection() {
     })
 }
 
-function addToCart(formSelector, redirectToCheckout = false, url = null) {
+function addToCart(formSelector, redirectToCheckout = false, url = null, onAdded = null) {
     if (checkValidityForVariantPrice(formSelector)) {
         $.ajaxSetup({
             headers: {
@@ -609,6 +613,7 @@ function addToCart(formSelector, redirectToCheckout = false, url = null) {
                         $('.product-exist-in-cart-list[name="key"]').val(response.in_cart_key);
                         actionAddToCartBtn.html(actionAddToCartBtn.data("update"));
                     }
+                    if (typeof onAdded === "function") onAdded();
 
                     if (redirectToCheckout?.toString() === 'true' && response.redirect_to_url) {
                         setTimeout(function () {
