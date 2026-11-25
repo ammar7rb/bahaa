@@ -24,13 +24,15 @@
     const row = (item, full) => {
         // A notice with its own action buttons is not itself a link (no nested links).
         const hasActions = full && Array.isArray(item.actions) && item.actions.length > 0;
-        const element = document.createElement(item.url && !hasActions ? 'a' : 'article');
+        const element = document.createElement((item.open_url || item.url) && !hasActions ? 'a' : 'article');
         element.className = full ? 'customer-communication-item' : 'customer-preview-row';
         if (item.current === false) element.classList.add('is-previous');
         if (item.current === true) element.classList.add('is-current');
         // All navigation comes from the authenticated, ownership-scoped server feed.
-        if (item.url) {
-            const url = new URL(item.url, location.origin);
+        // A notification opens its own full page (which also marks it read).
+        const link = item.open_url || item.url;
+        if (link) {
+            const url = new URL(link, location.origin);
             if (url.origin === location.origin) element.href = url.href;
         }
         const body = document.createElement('div');

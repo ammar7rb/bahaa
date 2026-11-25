@@ -122,3 +122,10 @@
   .cd-form-actions .btn{flex:1 1 0}
 }
 @media(prefers-reduced-motion:reduce){.cd-aside *,.cd-aside~* *{transition:none!important}}
+.cd-avatar-change{position:relative;cursor:pointer;display:block}
+.cd-avatar-change__badge{position:absolute;inset-inline-end:-2px;bottom:-2px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#1a428a;color:#fff;font-size:13px;border:2px solid #fff;box-shadow:0 1px 3px rgba(20,33,61,.2)}
+.cd-avatar-change:hover img,.cd-avatar-change:focus-within img{filter:brightness(.88)}
+.cd-avatar-change:focus-within{outline:3px solid #3268be;outline-offset:3px;border-radius:50%}
+.cd-avatar-change.is-busy img{opacity:.6}
+.cd-avatar-change__status{margin:6px 0 0;font-size:12px;color:#12805c}
+.cd-avatar-change__status.is-error{color:#b42318}

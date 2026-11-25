@@ -156,7 +156,7 @@ class PostPurchaseInvoiceController extends Controller
         }
         $validator = Validator::make($request->all(), [
             'method_id' => 'required|integer',
-            'sender_name' => 'required|string|min:5|max:150',
+            'sender_name' => 'nullable|string|max:150',
             'sender_identifier' => 'required|string|min:3|max:150',
             'payment_proof' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
             'payment_note' => 'nullable|string|max:1000',

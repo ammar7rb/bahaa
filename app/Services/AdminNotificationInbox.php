@@ -63,6 +63,10 @@ class AdminNotificationInbox
             ];
             $conversations = $workspace->conversations()->get()->keyBy(fn ($r) => "$r->kind:$r->id");
             $inquiries = Schema::hasTable('medical_device_inquiries') ? DB::table('medical_device_inquiries')->get()->keyBy('support_ticket_id') : collect();
+            // Conversations the administration started (order page, customer account):
+            // the opening text is ours, the customer's answers are what matters.
+            $adminStarted = Schema::hasTable('support_tickets') && Schema::hasColumn('support_tickets', 'type')
+                ? DB::table('support_tickets')->where('type', 'admin_message')->where('updated_at', '>=', $since)->pluck('id')->flip() : collect();
             foreach ($sources as [$table, $kind, $body, $foreign, $filters]) {
                 if (!Schema::hasTable($table)) continue;
                 $q = DB::table($table)->whereNotNull($body)->where('created_at', '>=', $since);
@@ -73,6 +77,8 @@ class AdminNotificationInbox
                 if ($table === 'support_ticket_convs') $q->whereNotExists(fn ($q) => $q->selectRaw('1')->from('support_tickets as original')->whereColumn('original.id', 'support_ticket_convs.support_ticket_id')->whereColumn('original.description', 'support_ticket_convs.customer_message')->whereRaw('support_ticket_convs.id = (SELECT MIN(first_message.id) FROM support_ticket_convs first_message WHERE first_message.support_ticket_id = original.id AND first_message.customer_message IS NOT NULL)'));
                 foreach ($q->get() as $message) {
                     $id = $foreign ? $message->$foreign : $message->id;
+                    if ($table === 'support_tickets' && $adminStarted->has($id)) continue;
+                    $customerReply = $table === 'support_ticket_convs' && $adminStarted->has($id);
                     $conversation = $conversations->get("$kind:$id");
                     if (!$conversation) continue; // excludes activation conversations
                     $inquiry = $kind === 'ticket' ? $inquiries->get($id) : null;
@@ -80,6 +86,11 @@ class AdminNotificationInbox
                     if (!$inquiry && !Helpers::module_permission_check('people')) continue;
                     $category = $inquiry ? 'medical' : ($kind === 'contact' || $kind === 'ticket' ? 'support' : $conversation->audience.'_messages');
                     if (!$inquiry && $conversation->audience === 'vendor') $category = 'vendor_messages';
+                    if ($customerReply) {
+                        $items->push($this->item("$table:$message->id", 'customer_messages', 'رد العميل: '.($conversation->subject ?: translate('messages')),
+                            $conversation->sender.' · '.translate('customer'), $message->$body, $message->created_at ?? $conversation->updated_at, $workspace->conversationUrl($conversation), 'comment'));
+                        continue;
+                    }
                     $url = $inquiry ? route('admin.operations.medical-devices.inquiry', $inquiry->id) : $workspace->conversationUrl($conversation);
                     $items->push($this->item("$table:$message->id", $category, $inquiry ? $inquiry->device_name.' #'.$inquiry->device_id : ($conversation->subject ?: translate('messages')), $conversation->sender.' · '.translate($conversation->audience).($inquiry ? ' #'.$inquiry->customer_id : ''), $message->$body, $message->created_at ?? $conversation->updated_at, $url, $inquiry ? 'stethoscope' : 'comment'));
                 }
@@ -252,14 +263,32 @@ class AdminNotificationInbox
         return $category ? $items->whereIn('category', self::CHANNELS[$category] ?? [$category])->values() : $items;
     }
 
-    public function headerSnapshots(): array
+    public function headerSnapshots(?string $openedUrl = null): array
     {
-        $items = $this->items();
+        $items = $this->markOpenedPage($this->items(), $openedUrl);
         $channels = ['inbox' => $this->preview($items)];
         foreach (self::CHANNELS as $channel => $categories) {
             $channels['inbox_'.$channel] = $this->preview($items->whereIn('category', $categories));
         }
         return $channels;
+    }
+
+    /**
+     * Opening the page a notification points to reads it, however the admin got
+     * there (the bell, a link, the address bar), so the counter goes down.
+     */
+    public function markOpenedPage(\Illuminate\Support\Collection $items, ?string $url = null): \Illuminate\Support\Collection
+    {
+        if (!Schema::hasTable('admin_notification_reads') || !auth('admin')->check()) return $items;
+        $normalize = fn (string $u) => rtrim(strtok($u, '#'), '/');
+        $current = $normalize($url ?? request()->fullUrl());
+        $opened = $items->filter(fn ($item) => !empty($item['unread']) && $normalize((string) $item['url']) === $current);
+        if ($opened->isEmpty()) return $items;
+        DB::table('admin_notification_reads')->insertOrIgnore($opened->map(fn ($item) => [
+            'admin_id' => auth('admin')->id(), 'event_key' => $item['key'], 'read_at' => now(),
+        ])->values()->all());
+        $keys = $opened->pluck('key')->flip();
+        return $items->map(fn ($item) => $keys->has($item['key']) ? ['unread' => false] + $item : $item);
     }
 
     private function preview(\Illuminate\Support\Collection $filtered): array

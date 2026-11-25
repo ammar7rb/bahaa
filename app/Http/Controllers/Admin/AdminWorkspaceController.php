@@ -17,7 +17,10 @@ class AdminWorkspaceController extends Controller
         $snapshot = $workspace->snapshot();
         request()->validate(['category'=>'nullable|in:'.implode(',', [...\App\Services\AdminNotificationInbox::CATEGORIES, ...array_keys(\App\Services\AdminNotificationInbox::CHANNELS)])]);
         $inbox = app(\App\Services\AdminNotificationInbox::class);
-        $snapshot['categories'] += $inbox->headerSnapshots();
+        // The page the admin is on (sent by the header script) counts as opened.
+        $page = request()->query('page_url');
+        $page = is_string($page) && str_starts_with($page, url('/')) ? $page : '';
+        $snapshot['categories'] += $inbox->headerSnapshots($page);
         if (request()->filled('category')) $snapshot['categories']['inbox'] = $inbox->snapshot(request('category'));
         return response()->json($snapshot)->header('Cache-Control', 'private, no-store');
     }

@@ -33,7 +33,7 @@
             <input type="hidden" name="transfer_schema" value="sender_v2">
             <label for="retry-amount-{{ $order->id }}">{{ orderUiText('order_total') }}</label><input id="retry-amount-{{ $order->id }}" class="form-control fs-16 mb-3" readonly value="{{ webCurrencyConverter($order->order_amount) }}">
             <label for="retry-phone-{{ $order->id }}">{{ orderUiText('payment_fields.sender_phone') }}</label><input id="retry-phone-{{ $order->id }}" class="form-control fs-16 mb-3" name="sender_phone" type="tel" dir="ltr" required maxlength="40" value="{{ old('sender_phone') }}">
-            <label for="retry-name-{{ $order->id }}">{{ orderUiText('payment_fields.sender_name') }}</label><input id="retry-name-{{ $order->id }}" class="form-control fs-16 mb-3" name="sender_name" required maxlength="150" value="{{ old('sender_name') }}">
+            <label for="retry-name-{{ $order->id }}">{{ orderUiText('payment_fields.sender_name') }} <span class="text-muted">(اختياري)</span></label><input id="retry-name-{{ $order->id }}" class="form-control fs-16 mb-3" name="sender_name" maxlength="150" value="{{ old('sender_name') }}">
             <label for="retry-proof-{{ $order->id }}">{{ orderUiText('payment_fields.payment_screenshot') }}</label><input class="form-control fs-16 mb-3" type="file" id="retry-proof-{{ $order->id }}" name="payment_proof" required accept="image/jpeg,image/png,image/webp">
             <button class="btn btn-primary" type="submit" data-loading-label="{{ orderUiText('retry_sending') }}">{{ orderUiText('retry_submit') }}</button>
             <p class="small mt-2 mb-0" data-checkout-form-status role="status" aria-live="polite"></p>

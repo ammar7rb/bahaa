@@ -139,7 +139,7 @@
             $vendorWelcomeName = trim((string) (auth('seller')->user()->f_name ?? ''));
         @endphp
         @include('partials._welcome-dialog', [
-            'welcomeTitle' => 'أهلاً بك'.($vendorWelcomeName !== '' ? ' يا '.$vendorWelcomeName : '').' في سيجما كير',
+            'welcomeTitle' => 'أهلاً بك'.($vendorWelcomeName !== '' ? ' يا '.$vendorWelcomeName : '').' في سيجما',
             'welcomeSubtitle' => 'تم إنشاء حسابك بنجاح',
             'welcomeBody' => 'أضف منتجك الأول الآن، وخلّيه قدام العملاء اللي بيدوّروا على المستلزمات والأجهزة الطبية، وابدأ تستقبل طلباتك.',
             'welcomeSteps' => [],

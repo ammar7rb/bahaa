@@ -260,6 +260,33 @@
                 @if($coFullRefund > 0 && $coShipped)<small class="text-muted">إلغاء الطلب كله مش متاح لأن فيه منتج اتشحن أو اتسلّم.</small>@endif
             </footer>
         @endif
+        @if($coCanContact && $coHasCustomer)
+            @php
+                // The administration sees the customer's replies right here, without
+                // going through Settings → support.
+                $coChats = \App\Models\SupportTicket::query()->where('customer_id', $coLead->customer_id)
+                    ->where(fn ($q) => $q->whereNull('purpose')->orWhere('purpose', '!=', 'account_activation'))
+                    ->with(['conversations' => fn ($q) => $q->latest('id')->limit(1)])
+                    ->latest('updated_at')->limit(3)->get();
+            @endphp
+            @if($coChats->isNotEmpty())
+                <section class="co-chats" aria-labelledby="co-chats-title">
+                    <h4 id="co-chats-title">محادثات العميل</h4>
+                    @foreach($coChats as $chat)
+                        @php
+                            $last = $chat->conversations->first();
+                            $fromCustomer = $last && !$last->admin_id;
+                            $unread = $fromCustomer && (int) $last->id > (int) ($chat->admin_read_message_id ?? 0);
+                        @endphp
+                        <a class="co-chat {{ $unread ? 'is-unread' : '' }}" href="{{ route('admin.support-ticket.singleTicket', $chat->id) }}">
+                            <span class="co-chat-subject">{{ $chat->subject }} @if($unread)<span class="badge bg-danger">رد جديد</span>@endif</span>
+                            <span class="co-chat-last">{{ $last ? ($fromCustomer ? 'العميل: ' : 'إنت: ').\Illuminate\Support\Str::limit($last->customer_message ?: $last->admin_message, 90) : '' }}</span>
+                            <span class="co-chat-time"><bdi>{{ optional($last?->created_at ?? $chat->updated_at)->format('Y-m-d H:i') }}</bdi></span>
+                        </a>
+                    @endforeach
+                </section>
+            @endif
+        @endif
     </div>
 </form>
 @if($coHasCustomer && $coFullRefund > 0 && !$coShipped)
@@ -329,6 +356,14 @@
 .co-alert-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .co-flag{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;padding:6px 10px;border-radius:12px;background:rgba(234,88,12,.08)}
 .co-flag-text{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:13px;color:#9a3412}
+.co-overview .co-chats{margin-top:14px;padding-top:12px;border-top:1px solid var(--bs-border-color,#e3eaf4)}
+.co-overview .co-chats h4{margin:0 0 8px;font-size:14px;font-weight:700}
+.co-overview .co-chat{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:9px 12px;border-radius:10px;border:1px solid var(--bs-border-color,#e3eaf4);margin-bottom:6px;color:inherit;text-decoration:none}
+.co-overview .co-chat:hover{border-color:#1a428a}
+.co-overview .co-chat.is-unread{background:#fff7e8;border-color:#f0c36d}
+.co-overview .co-chat-subject{font-weight:700}
+.co-overview .co-chat-last{grid-column:1;color:#5b6b82;font-size:13px}
+.co-overview .co-chat-time{grid-row:1/3;grid-column:2;align-self:center;color:#7a879a;font-size:12px}
 .co-overview .co-footer{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--bs-border-color,#e3eaf4)}
 .co-overview .co-refund-fields{margin-top:0;padding-top:0;border-top:0;margin-bottom:10px}
 .co-flag-mark{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#f97316;color:#fff;font-weight:900;cursor:help}

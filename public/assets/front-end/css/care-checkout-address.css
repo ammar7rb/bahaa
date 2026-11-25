@@ -2,3 +2,6 @@
 
 .care-address-form textarea#address{min-height:96px;resize:vertical}.care-address-form #collapseThree>.row>.col-12>.row{align-items:start}.care-address-form .care-shipping-options legend{margin-bottom:12px}
 @media(max-width:767px){.care-address-form :is(input.form-control,select.form-control,select.form-select,textarea.form-control){font-size:16px}}
+/* Lists always show their dropdown arrow (the field background above would hide it). */
+.care-address-form select:is(.form-control,.form-select){appearance:none;-webkit-appearance:none;background-color:#fff;background-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Cpath fill=%27none%27 stroke=%27%231a428a%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27 stroke-width=%272%27 d=%27m2 5 6 6 6-6%27/%3E%3C/svg%3E");background-repeat:no-repeat;background-size:14px 14px;background-position:left 14px center;padding-inline-end:14px;padding-inline-start:14px;padding-left:40px}
+[dir=ltr] .care-address-form select:is(.form-control,.form-select){background-position:right 14px center;padding-left:14px;padding-right:40px}

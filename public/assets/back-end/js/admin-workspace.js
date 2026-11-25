@@ -104,6 +104,7 @@
         refreshing = true;
         try {
             const snapshotUrl = new URL(config.snapshot, window.location.origin);
+            snapshotUrl.searchParams.set('page_url', window.location.href);
             const response = await fetch(snapshotUrl, {credentials:'same-origin', headers:{Accept:'application/json'}});
             if (!response.ok) throw new Error('snapshot');
             const data = await response.json();

@@ -69,18 +69,17 @@
                              <div class="form-group mb-4">
                                  <label class="mb-2 text-capitalize" for="shop_name">
                                      {{ translate('Shop_Name') }}
-                                     <span class="text-danger">*</span>
+                                     <span class="text-muted fs-12">({{ translate('optional') }})</span>
                                  </label>
-                                 <input class="form-control" type="text" name="shop_name"
-                                     placeholder="{{ translate('ex') . ': XYZ Shop' }}" required>
+                                 <input class="form-control" type="text" name="shop_name" id="shop_name" maxlength="255"
+                                     placeholder="{{ translate('ex') . ': XYZ Shop' }}">
                              </div>
                              <div class="form-group mb-4">
                                  <label class="mb-2 text-capitalize" for="shop_address">
                                      {{ translate('Shop_Address') }}
-                                     <span class="text-danger">*</span>
+                                     <span class="text-muted fs-12">({{ translate('optional') }})</span>
                                  </label>
-                                 <textarea class="form-control" name="shop_address" rows="4" placeholder="{{ translate('Shop_Address') }}"
-                                     required></textarea>
+                                 <textarea class="form-control" name="shop_address" id="shop_address" rows="4" maxlength="1000" placeholder="{{ translate('Shop_Address') }}"></textarea>
                              </div>
                          </div>
                          <div class="d-flex justify-content-end mt-4 mb-2 gap-2">

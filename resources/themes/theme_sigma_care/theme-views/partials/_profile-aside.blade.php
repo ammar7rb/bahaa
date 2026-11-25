@@ -10,15 +10,19 @@
     ];
 @endphp
 @once
-    @push('css_or_js')<link rel="stylesheet" href="{{ asset('assets/front-end/css/customer-dashboard.css') }}?v=20261122">@endpush
+    @push('css_or_js')<link rel="stylesheet" href="{{ asset('assets/front-end/css/customer-dashboard.css') }}?v=20261125">@endpush
 @endonce
 <div class="col-lg-3 cd-aside">
     <div class="card profile-sidebar-sticky cd-aside__card">
         <div class="cd-aside__head">
             <button type="button" class="d-lg-none cd-aside__toggle profile-menu-toggle" aria-label="القائمة"><i class="bi bi-list" aria-hidden="true"></i></button>
-            <div class="cd-aside__avatar">
-                <img class="img-fit dark-support" src="{{ getStorageImages(path: $customer_info->image_full_url, type:'avatar') }}" alt="">
-            </div>
+            {{-- Clicking the photo changes it. --}}
+            <label class="cd-aside__avatar cd-avatar-change" title="تغيير الصورة" data-avatar-upload="{{ route('customer.profile-image') }}">
+                <img class="img-fit dark-support" src="{{ getStorageImages(path: $customer_info->image_full_url, type:'avatar') }}" alt="صورتك الشخصية" data-avatar-image>
+                <span class="cd-avatar-change__badge" aria-hidden="true"><i class="bi bi-camera"></i></span>
+                <input type="file" class="visually-hidden" accept="image/jpeg,image/png,image/webp" aria-label="تغيير الصورة الشخصية" data-avatar-input>
+            </label>
+            <p class="cd-avatar-change__status" role="status" aria-live="polite" data-avatar-status hidden></p>
             <div class="cd-aside__who">
                 <h5 class="cd-aside__name">{{ $customer_info->f_name }} {{ $customer_info->l_name }}</h5>
                 <div class="cd-aside__tags">
@@ -45,3 +49,36 @@
         <div class="aside-overlay"></div>
     </div>
 </div>
+@once
+@push('script')
+<script>
+(() => {
+    const box = document.querySelector('[data-avatar-upload]');
+    if (!box) return;
+    const input = box.querySelector('[data-avatar-input]'), image = box.querySelector('[data-avatar-image]');
+    const status = document.querySelector('[data-avatar-status]');
+    const say = (text, bad) => { status.hidden = !text; status.textContent = text; status.classList.toggle('is-error', !!bad); };
+    input.addEventListener('change', async () => {
+        const file = input.files[0];
+        if (!file) return;
+        if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return say('اختار صورة JPG أو PNG أو WEBP.', true);
+        if (file.size > 5 * 1024 * 1024) return say('الصورة أكبر من 5 ميجا. اختار صورة أصغر.', true);
+        const previous = image.src;
+        image.src = URL.createObjectURL(file);
+        box.classList.add('is-busy'); say('جاري حفظ الصورة…');
+        const data = new FormData(); data.append('image', file);
+        try {
+            const token = document.querySelector('meta[name="csrf-token"]')?.content || document.querySelector('meta[name="_token"]')?.content || '';
+            const response = await fetch(box.dataset.avatarUpload, {method: 'POST', body: data, credentials: 'same-origin', headers: {'X-CSRF-TOKEN': token, Accept: 'application/json'}});
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(result?.errors?.image?.[0] || result?.message || 'تعذر حفظ الصورة. حاول تاني.');
+            if (result.image_full_url?.path) image.src = result.image_full_url.path;
+            say('اتغيّرت الصورة.');
+            setTimeout(() => say(''), 2500);
+        } catch (error) { image.src = previous; say(error.message, true); }
+        finally { box.classList.remove('is-busy'); input.value = ''; }
+    });
+})();
+</script>
+@endpush
+@endonce

@@ -16,7 +16,7 @@ class RestrictSuspendedAccounts
     public const CUSTOMER_ROUTES = [
         'customer.suspended', 'customer.auth.logout',
         'account-tickets', 'customer.messages.index', 'support-ticket.*', 'ticket-submit',
-        'customer.communication.index', 'customer.notifications.index', 'customer.support.report',
+        'customer.communication.index', 'customer.notifications.index', 'customer.notifications.show','customer.support.report',
         'contact.*', 'contacts', 'account-photos.show', 'change-language', 'currency.change',
     ];
 

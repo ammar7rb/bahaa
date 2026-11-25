@@ -98,15 +98,15 @@ class AccountReviewRound1Test extends TestCase
         app(CustomerCheckoutRegistrationService::class)->register(['name' => 'عميل', 'phone' => '01198765432', 'password' => '123456']);
     }
 
-    // 4. Shop name and address are required for vendor sign-up on the website.
+    // 4. The owner's decision: vendors sign up without a shop name or address.
 
-    public function test_vendor_sign_up_needs_shop_name_and_address(): void
+    public function test_vendor_sign_up_never_requires_shop_name_or_address(): void
     {
-        $rules = (new \App\Http\Requests\Vendor\VendorAddRequest)->rules();
-        $this->assertContains('required', explode('|', $rules['shop_name']));
-        $this->assertContains('required', explode('|', $rules['shop_address']));
-        // The current vendor app does not send shop details at sign-up yet.
-        $this->assertContains('nullable', explode('|', (new \App\Http\Requests\API\v3\SellerRegistrationRequest)->rules()['shop_name']));
+        foreach ([new \App\Http\Requests\Vendor\VendorAddRequest, new \App\Http\Requests\API\v3\SellerRegistrationRequest] as $request) {
+            $rules = $request->rules();
+            $this->assertContains('nullable', explode('|', $rules['shop_name']));
+            $this->assertContains('nullable', explode('|', $rules['shop_address']));
+        }
     }
 
     // 2. A suspended account signs in but can only message the administration.

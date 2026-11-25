@@ -24,7 +24,7 @@ class CustomerBalanceDepositController extends Controller
             $selection = $request->validate(['method_id' => 'required|integer']);
             $channel = OfflinePaymentMethod::where('status', 1)->whereIn('payment_channel', ['wallet', 'instapay'])
                 ->whereKey($selection['method_id'])->value('payment_channel');
-            $sender = app(\App\Services\CustomerTransferInformationService::class)->sender($request->all(), $channel !== 'instapay');
+            $sender = app(\App\Services\CustomerTransferInformationService::class)->sender($request->all());
             $request->merge(['payment_reference' => 'deposit-transfer-'.$customerId.':'.$request->input('request_key'), 'method_information' => $sender]);
         }
         $data = $request->validate([
@@ -44,7 +44,7 @@ class CustomerBalanceDepositController extends Controller
         $information = $modern ? $data['method_information'] : [];
         foreach ($modern ? [] : ($method->method_informations ?? []) as $field) {
             $key = $field['customer_input'] ?? '';
-            if ($key === '' || $key === 'payment_screenshot' || ($method->payment_channel === 'instapay' && $key === 'sender_name')) continue;
+            if ($key === '' || $key === 'payment_screenshot' || $key === 'sender_name') continue; // the sender's name is optional
             $value = trim($data['method_information'][$key] ?? '');
             if (($field['is_required'] ?? false) && $value === '') {
                 throw \Illuminate\Validation\ValidationException::withMessages(['method_information' => translate('required_offline_payment_information_is_missing')]);

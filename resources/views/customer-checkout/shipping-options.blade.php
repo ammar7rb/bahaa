@@ -10,11 +10,11 @@
             <input type="radio" name="preferred_shipping_option" value="{{ $key }}" @checked(session('checkout_shipping_option') === $key)>
             @if($checkoutTheme === 'default')
                 <strong>{{ $title }}</strong>
-                <small class="d-block mt-2">{{ $key === 'sigma' ? 'موثّق من سيجما، وتُضاف تكلفته إلى الفاتورة.' : 'التوصيل بالطريقة العادية المتاحة لعنوانك.' }}</small>
+                <small class="d-block mt-2">@if($key === 'sigma')موثّق من سيجما، وتُضاف تكلفته إلى الفاتورة.@endif</small>
             @else
             <span class="care-shipping-option-body">
                 <span class="care-shipping-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 6h11v11H3zM14 10h4l3 4v3h-7"/><circle cx="6.5" cy="17.5" r="2"/><circle cx="18.5" cy="17.5" r="2"/></svg></span>
-                <span class="care-shipping-copy"><strong>{{ $title }}</strong><small>{{ $key === 'sigma' ? 'موثّق من سيجما، وتُضاف تكلفته إلى الفاتورة.' : 'التوصيل بالطريقة العادية المتاحة لعنوانك.' }}</small></span>
+                <span class="care-shipping-copy"><strong>{{ $title }}</strong>@if($key === 'sigma')<small>موثّق من سيجما، وتُضاف تكلفته إلى الفاتورة.</small>@endif</span>
                 <span class="care-shipping-radio" aria-hidden="true"></span>
             </span>
             @endif

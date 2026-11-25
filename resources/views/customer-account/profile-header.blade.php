@@ -27,5 +27,5 @@
         <button type="button" class="cib-toast__close" data-toast-close aria-label="إغلاق">&times;</button>
     </div>
 </header>
-@push('script')<script src="{{ asset('assets/front-end/js/customer-profile-communication.js') }}?v=20261122" defer></script>@endpush
+@push('script')<script src="{{ asset('assets/front-end/js/customer-profile-communication.js') }}?v=20261125" defer></script>@endpush
 @endif

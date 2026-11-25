@@ -252,6 +252,7 @@ Route::group(['namespace' => 'Web', 'middleware' => ['maintenance_mode', 'guestC
         Route::post('refund-store', 'store_refund')->middleware('customer')->name('refund-store');
         Route::get('account-tickets', [\App\Http\Controllers\Customer\SupportConversationController::class, 'index'])->middleware('customer')->name('account-tickets');
         Route::get('account-notifications', [\App\Http\Controllers\Customer\NotificationCenterController::class, 'index'])->middleware('customer')->name('customer.notifications.index');
+        Route::get('account-notifications/{notification}', [\App\Http\Controllers\Customer\NotificationCenterController::class, 'show'])->whereNumber('notification')->middleware('customer')->name('customer.notifications.show');
         Route::get('account-order-tracking', [\App\Http\Controllers\Customer\OrderTrackingController::class, 'index'])->middleware('customer')->name('customer.tracking.index');
         Route::get('account-messages', [\App\Http\Controllers\Customer\SupportConversationController::class, 'index'])->middleware('customer')->name('customer.messages.index');
         Route::get('order-cancel/{id}', fn (int $id) => redirect()->route('account-order-details', ['id' => $id]))

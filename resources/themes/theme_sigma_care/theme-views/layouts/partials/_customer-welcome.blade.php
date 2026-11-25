@@ -3,7 +3,7 @@
         $welcomeName = trim((string) (auth('customer')->user()->f_name ?? ''));
     @endphp
     @include('partials._welcome-dialog', [
-        'welcomeTitle' => 'أهلاً بك'.($welcomeName !== '' ? ' يا '.$welcomeName : '').' في سيجما كير',
+        'welcomeTitle' => 'أهلاً بك'.($welcomeName !== '' ? ' يا '.$welcomeName : '').' في سيجما',
         'welcomeSubtitle' => 'تم إنشاء حسابك بنجاح',
         'welcomeBody' => 'سعداء بانضمامك إلينا. تصفّح المستلزمات والأجهزة الطبية من تجار موثوقين، وتابع طلباتك ومحفظتك من حسابك في أي وقت.',
         'welcomeSteps' => [],

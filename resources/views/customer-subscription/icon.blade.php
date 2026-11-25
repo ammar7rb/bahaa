@@ -9,6 +9,9 @@ $paths = [
     'card' => '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h3"/>',
     'history' => '<path d="M3 11a9 9 0 1 1 2.6 7.4M3 4v7h7M12 7v5l3 2"/>',
     'arrow' => '<path d="M5 12h14m-6-6 6 6-6 6"/>',
+    // Send points left: in Arabic the message travels in the reading direction.
+    'send' => '<path d="M21 3 3 10.5l7.5 2.6L13 21l8-18Z" transform="matrix(-1 0 0 1 24 0)"/><path d="m10.5 13.1 4-4" transform="matrix(-1 0 0 1 24 0)"/>',
+    'attachment' => '<path d="m21 11.5-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/>',
     'check' => '<path d="m5 12 4 4 10-10"/>',
     'clock' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     'orders' => '<path d="m3 7 9-4 9 4v10l-9 4-9-4V7Z"/><path d="m3 7 9 4 9-4M12 11v10"/>',

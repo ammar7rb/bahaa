@@ -7,7 +7,11 @@ use Illuminate\Validation\ValidationException;
 /** Customer transfer data; never changes vendor payment method configuration. */
 class CustomerTransferInformationService
 {
-    public function sender(array $data, bool $requireName = true): array
+    /**
+     * The sender's number is required; the sender's name is optional and never
+     * blocks a payment (the owner's decision). A name is kept as typed.
+     */
+    public function sender(array $data, bool $requireName = false): array
     {
         $phone = app(EgyptPhoneService::class);
         $number = $data['sender_phone'] ?? $data['sender_identifier'] ?? '';
@@ -19,12 +23,10 @@ class CustomerTransferInformationService
         if (!$phone->isValid($number)) {
             throw ValidationException::withMessages(['sender_phone' => 'أدخل رقم موبايل مصري من 11 رقمًا يبدأ بـ 010 أو 011 أو 012 أو 015']);
         }
-        if ($requireName && ($name === '' || mb_strlen($name) > 150)) {
-            throw ValidationException::withMessages(['sender_name' => 'أدخل اسم المحوّل كما يظهر في التحويل، بحد أقصى 150 حرفًا.']);
+        if ($requireName && $name === '') {
+            throw ValidationException::withMessages(['sender_name' => 'أدخل اسم المحوّل كما يظهر في التحويل.']);
         }
-        if ($name !== '' && (mb_strlen($name) > 150 || !preg_match('/\A\p{L}[\p{L}\p{M} ]*\p{L}\p{M}*\z/u', $name))) {
-            throw ValidationException::withMessages(['sender_name' => 'اكتب اسم المحوّل بالحروف (مثال: محمد أحمد)، وليس رقم الموبايل.']);
-        }
+        $name = mb_substr(strip_tags($name), 0, 150);
         return ['sender_phone' => $phone->normalizeLocal($number)] + ($name !== '' ? ['sender_name' => $name] : []);
     }
 

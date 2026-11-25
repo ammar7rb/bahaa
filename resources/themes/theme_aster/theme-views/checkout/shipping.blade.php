@@ -2,7 +2,7 @@
 
 @section('title', translate('shopping_Details').' | '.$web_config['company_name'].' '.translate('ecommerce'))
 
-@push('css_or_js')<link rel="stylesheet" href="{{ asset('assets/front-end/css/care-checkout-address.css') }}?v=20261027.2">@endpush
+@push('css_or_js')<link rel="stylesheet" href="{{ asset('assets/front-end/css/care-checkout-address.css') }}?v=20261125">@endpush
 @section('content')
     <main class="main-content d-flex flex-column gap-3 py-3 mb-5">
         <div class="container">
@@ -192,7 +192,7 @@
                                                         <div class="col-sm-6">
                                                             <div class="form-group mb-4">
                                                                 <label for="state">{{ translate('governorate') }} <span class="text-danger">*</span></label>
-                                                                <select name="state" id="state" class="form-control" required>
+                                                                <select name="state" id="state" class="form-select" required>
                                                                     <option value="" selected disabled>{{ translate('select') }} {{ translate('governorate') }}</option>
                                                                     @foreach(config('egypt.governorates') as $governorate)
                                                                         <option value="{{ $governorate }}">{{ $governorate }}</option>
@@ -243,7 +243,7 @@
                                                             <div class="form-group mb-4">
                                                                 <label for="zip">الرمز البريدي <span class="care-field-optional">(اختياري)</span></label>
                                                                 @if($zip_restrict_status == 1)
-                                                                    <select name="zip" id="zip" class="form-control select2 select_picker" data-live-search="true"><option value="">بدون رمز بريدي</option>@foreach($zip_codes as $code)<option value="{{ $code->zipcode }}">{{ $code->zipcode }}</option>@endforeach</select>
+                                                                    <select name="zip" id="zip" class="form-select select2 select_picker" data-live-search="true"><option value="">بدون رمز بريدي</option>@foreach($zip_codes as $code)<option value="{{ $code->zipcode }}">{{ $code->zipcode }}</option>@endforeach</select>
                                                                 @else
                                                                     <input type="text" class="form-control" id="zip" name="zip" maxlength="20" placeholder="الرمز البريدي إن وجد" autocomplete="postal-code">
                                                                 @endif
@@ -251,9 +251,8 @@
                                                         </div>
                                                          <div class="col-sm-12">
                                                              <div class="form-group mb-4">
-                                                                 <label for="address" class="mb-2">تفاصيل إضافية للعنوان <span class="text-danger">*</span></label>
-                                                                 
-                                                                 <textarea name="address" id="address" class="form-control" rows="3" placeholder="اكتب أي تفاصيل تساعد المندوب في الوصول" required></textarea>
+                                                                 <label for="address" class="mb-2">تفاصيل إضافية للعنوان <span class="care-field-optional">(اختياري)</span></label>
+                                                                 <textarea name="address" id="address" class="form-control" rows="3" maxlength="2000" placeholder="اكتب أي تفاصيل تساعد المندوب في الوصول"></textarea>
                                                              </div>
                                                          </div>
                                                         @if($physical_product_view)

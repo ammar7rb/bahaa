@@ -828,7 +828,8 @@ class WebController extends Controller
                     continue;
                 }
 
-                if (($field['is_required'] ?? 0) && empty($values[$inputName])) {
+                // The sender's name never blocks a payment.
+                if (($field['is_required'] ?? 0) && empty($values[$inputName]) && $inputName !== 'sender_name') {
                     $missingFields[] = $inputName;
                     continue;
                 }

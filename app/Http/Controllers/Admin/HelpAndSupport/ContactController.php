@@ -66,6 +66,9 @@ class ContactController extends BaseController
     public function getView($id): View
     {
         $contact = $this->contactRepo->getFirstWhere(params: ['id'=>$id]);
+        abort_unless($contact, 404);
+        // Opening the conversation reads it, so the messages counter goes down.
+        if (!$contact->seen) $this->contactRepo->update(id: $id, data: ['seen' => 1]);
         return view('admin-views.contacts.view', compact('contact'));
     }
 
@@ -106,6 +109,7 @@ class ContactController extends BaseController
             'contact_id' => $contact->id, 'sender' => 'admin', 'body' => $request->input('mail_body'),
             'created_at' => now(), 'updated_at' => now(),
         ]);
+        $this->contactRepo->update(id: $id, data: ['seen' => 1]);
         ToastMagic::success(translate('conversation_reply_saved'));
         $data = array('body' => $request['mail_body']);
 

@@ -452,7 +452,7 @@ class OrderController extends Controller
             $modern = ($values['transfer_schema'] ?? null) === 'sender_v2';
             if ($modern) {
                 $sender = app(\App\Services\CustomerTransferInformationService::class)->sender($values);
-                $values['sender_name'] = $sender['sender_name'];
+                $values['sender_name'] = $sender['sender_name'] ?? '';
                 $values['sender_identifier'] = $sender['sender_phone'];
                 $offlinePaymentInfo = $sender;
                 $request->validate(['payment_proof' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120']);
@@ -460,16 +460,14 @@ class OrderController extends Controller
             $missingFields = [];
             $offlinePaymentInfo['method_id'] = $request['method_id'];
             $offlinePaymentInfo['method_name'] = $method->method_name;
-            if (empty($values['sender_name']) || empty($values['sender_identifier'])) {
+            // Only the number the customer paid from is required; the name is optional.
+            if (empty($values['sender_identifier'])) {
                 return response()->json([
                     'message' => translate('required_offline_payment_information_is_missing'),
-                    'missing_fields' => array_values(array_filter([
-                        empty($values['sender_name']) ? 'sender_name' : null,
-                        empty($values['sender_identifier']) ? 'sender_identifier' : null,
-                    ])),
+                    'missing_fields' => ['sender_identifier'],
                 ], 422);
             }
-            $offlinePaymentInfo['sender_name'] = mb_substr(strip_tags((string) $values['sender_name']), 0, 150);
+            if (!empty($values['sender_name'])) $offlinePaymentInfo['sender_name'] = mb_substr(strip_tags((string) $values['sender_name']), 0, 150);
             $offlinePaymentInfo['sender_identifier'] = mb_substr(strip_tags((string) $values['sender_identifier']), 0, 150);
             foreach (($modern ? [] : ($method->method_informations ?? [])) as $field) {
                 $inputName = $field['customer_input'] ?? null;
@@ -1093,7 +1091,7 @@ class OrderController extends Controller
     {
         $data = OfflinePaymentMethod::where('status', 1)->get()->map(function (OfflinePaymentMethod $method) {
             $method->method_informations = [
-                ['customer_input'=>'sender_name','customer_placeholder'=>$method->payment_channel === 'instapay' ? 'اسم الحساب الخاص بك' : 'اسم المحفظة الخاصة بك','is_required'=>1,'input_type'=>'text'],
+                ['customer_input'=>'sender_name','customer_placeholder'=>$method->payment_channel === 'instapay' ? 'اسم الحساب الخاص بك' : 'اسم المحفظة الخاصة بك','is_required'=>0,'input_type'=>'text'],
                 ['customer_input'=>'sender_identifier','customer_placeholder'=>'الرقم الذي حولت منه','is_required'=>1,'input_type'=>'text'],
                 ['customer_input'=>'payment_screenshot','customer_placeholder'=>'صورة إيصال التحويل','is_required'=>1,'input_type'=>'image'],
             ];

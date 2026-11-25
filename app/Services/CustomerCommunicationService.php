@@ -41,6 +41,19 @@ class CustomerCommunicationService
             ->whereHas('conversations', fn ($query) => $query->whereNotNull('admin_id')->where('admin_id', '>', 0))->count();
     }
 
+    /** Marks the customer's own notifications as seen; returns the ids that were unread. */
+    public function markNotificationsSeen(int $customerId, array $ids): array
+    {
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        if (!$ids) return [];
+        $unread = $this->unreadNotifications($customerId)->whereIn('id', $ids)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        foreach ($unread as $id) {
+            \App\Models\NotificationSeen::updateOrInsert(['user_id' => $customerId, 'notification_id' => $id],
+                ['created_at' => now(), 'updated_at' => now()]);
+        }
+        return $unread;
+    }
+
     public function markSupportRepliesRead(SupportTicket $ticket, int $customerId): void
     {
         if ((int) $ticket->customer_id !== $customerId || $ticket->hidden_from_subject_at) return;
@@ -77,7 +90,7 @@ class CustomerCommunicationService
                 : 'تحديث سابق: '.$status.' — تغيّرت حالة الطلب بعدها، راجع آخر تحديث بالأعلى.';
             return ['id' => $notice->id, 'title' => $notice->title, 'description' => $description,
                 'created_at' => $notice->created_at?->toIso8601String(), 'target' => $target, 'url' => $url,
-                'current' => $latestId === (int) $notice->id];
+                'current' => $latestId === (int) $notice->id, 'open_url' => $this->openUrl($notice)];
         } elseif (preg_match('/^order-refund-(\d+)-/', $key, $match)
             && Order::whereKey($match[1])->where('customer_id', $customerId)->where('is_guest', 0)->exists()) {
             $target = ['type' => 'order', 'id' => (int) $match[1]];
@@ -92,7 +105,15 @@ class CustomerCommunicationService
             ['label' => 'الباقات', 'url' => route('customer.subscription.index'), 'style' => 'primary', 'icon' => 'bi-box-seam'],
         ] : [];
         return ['id' => $notice->id, 'title' => $notice->title, 'description' => $notice->description,
-            'created_at' => $notice->created_at?->toIso8601String(), 'target' => $target, 'url' => $url, 'actions' => $actions];
+            'created_at' => $notice->created_at?->toIso8601String(), 'target' => $target, 'url' => $url, 'actions' => $actions,
+            'open_url' => $this->openUrl($notice)];
+    }
+
+    /** The website page that shows one notification in full (and marks it seen). */
+    private function openUrl(Notification $notice): ?string
+    {
+        return $notice->id && \Illuminate\Support\Facades\Route::has('customer.notifications.show')
+            ? route('customer.notifications.show', $notice->id) : null;
     }
 
     /** @var array<string, int|null> */
