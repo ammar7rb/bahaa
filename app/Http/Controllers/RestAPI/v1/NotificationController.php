@@ -12,15 +12,18 @@ class NotificationController extends Controller
 {
     public function list(Request $request): array
     {
-        $notification_data = Notification::active()->forCustomer(auth('api')->id())->where(['sent_to' => 'customer']);
-        $notification = $notification_data->with('notificationSeenBy')
+        // "Seen" is per customer: one customer opening a shared notice does not read it for others.
+        $customerId = (int) auth('api')->id();
+        $seenByMe = fn ($query) => $query->where('user_id', $customerId);
+        $notification_data = Notification::active()->forCustomer($customerId)->where(['sent_to' => 'customer']);
+        $notification = (clone $notification_data)->with(['notificationSeenBy' => $seenByMe])
             ->latest()->paginate($request['limit'], ['*'], 'page', $request['offset']);
 
         return [
             'total_size' => $notification->total(),
             'limit' => (int)$request['limit'],
             'offset' => (int)$request['offset'],
-            'new_notification' => $notification_data->whereDoesntHave('notificationSeenBy')->count(),
+            'new_notification' => (clone $notification_data)->whereDoesntHave('notificationSeenBy', $seenByMe)->count(),
             'notification' => $notification->items()
         ];
     }
@@ -36,7 +39,7 @@ class NotificationController extends Controller
         $notification_count = Notification::active()
             ->forCustomer($user->id)
             ->where('sent_to', 'customer')
-            ->whereDoesntHave('notificationSeenBy')
+            ->whereDoesntHave('notificationSeenBy', fn ($query) => $query->where('user_id', $user->id))
             ->count();
 
         return [

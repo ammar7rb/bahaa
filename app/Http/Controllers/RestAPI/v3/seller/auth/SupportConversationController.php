@@ -21,15 +21,22 @@ class SupportConversationController extends Controller
     public function create(Request $request)
     {
         $hash = $this->tokenHash($request);
+        // Same request as the website's «نسيت كلمة السر؟»: name, phone, optional email.
+        $request->merge(['mobile_number' => app(\App\Services\EgyptPhoneService::class)->normalizeLocal($request->input('mobile_number')),
+            'email' => ($email = strtolower(trim((string) $request->input('email')))) !== '' ? $email : null]);
         $data = $request->validate([
-            'name' => 'required|string|max:100', 'email' => 'required|email|max:255', 'mobile_number' => 'required|string|max:30',
+            'name' => 'required|string|max:100', 'email' => 'nullable|email|max:255', 'mobile_number' => ['required', 'regex:/^01[0125][0-9]{8}$/'],
             'message' => 'nullable|string|max:5000|required_without:attachments',
             'attachments' => 'nullable|array|max:5|required_without:message',
             'attachments.*' => 'file|mimes:jpg,jpeg,png,webp,pdf|max:6144',
         ]);
         // The token identifies this conversation, never an account by email.
         // Repeated submissions with the same device token reuse its ticket.
-        $contact = Contact::firstOrCreate(['mobile_support_token_hash' => $hash], collect($data)->except('attachments')->all() + ['sender_type' => 'vendor', 'message' => $data['message'] ?? '', 'subject' => 'طلب إعادة تعيين كلمة المرور - تاجر', 'seen' => false]);
+        $details = "أطلب استعادة كلمة السر لحساب تاجر.
+الاسم: {$data['name']}
+الموبايل: {$data['mobile_number']}".(!empty($data['email']) ? "
+الإيميل: {$data['email']}" : '');
+        $contact = Contact::firstOrCreate(['mobile_support_token_hash' => $hash], ['email' => $data['email'] ?? '', 'sender_type' => 'vendor', 'message' => $details, 'subject' => 'استعادة كلمة المرور — تاجر', 'seen' => false] + collect($data)->except(['attachments', 'message'])->all());
         if ($contact->wasRecentlyCreated && $request->hasFile('attachments')) {
             $attachments = $this->storeAttachments($request);
             $message = ['contact_id' => $contact->id, 'sender' => 'requester', 'body' => '', 'created_at' => now(), 'updated_at' => now()];

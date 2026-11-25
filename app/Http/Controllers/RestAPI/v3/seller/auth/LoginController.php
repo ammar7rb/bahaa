@@ -47,6 +47,13 @@ class LoginController extends Controller
             ], 401);
         }
 
+        if ($passwordMatches && $seller['status'] === 'suspended') {
+            // Suspended: the app signs in but only reaches the support chat.
+            $token = Str::random(50);
+            Seller::where(['id' => $seller->id])->update(['auth_token' => hash('sha256', $token)]);
+            return response()->json(['token' => $token, 'registration_reference' => $seller->registration_reference,
+                'account_suspended' => true, 'message' => \App\Http\Middleware\RestrictSuspendedAccounts::VENDOR_MESSAGE], 200);
+        }
         if ($passwordMatches && in_array($seller['status'], ['approved', 'pending'], true) && auth('seller')->attempt($data)) {
             if (isset($seller->shop) && empty($seller->shop->setup_guide_app)) {
                 Shop::where(['seller_id' => $seller['id']])->update([

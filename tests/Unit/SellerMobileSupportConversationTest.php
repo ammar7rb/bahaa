@@ -11,7 +11,7 @@ class SellerMobileSupportConversationTest extends TestCase
 {
     protected function setUp(): void {
         parent::setUp();
-        Schema::create('contacts', function (Blueprint $t) { $t->id(); $t->string('mobile_support_token_hash')->nullable()->unique(); $t->string('name'); $t->string('email'); $t->string('mobile_number'); $t->string('subject'); $t->text('message'); $t->boolean('seen'); $t->timestamps(); });
+        Schema::create('contacts', function (Blueprint $t) { $t->id(); $t->string('mobile_support_token_hash')->nullable()->unique(); $t->string('name'); $t->string('email'); $t->string('mobile_number'); $t->string('subject'); $t->text('message'); $t->string('sender_type')->nullable(); $t->boolean('seen'); $t->timestamps(); });
         Schema::create('contact_conversation_messages', function (Blueprint $t) { $t->id(); $t->integer('contact_id'); $t->string('sender'); $t->text('body'); $t->timestamps(); });
     }
     protected function tearDown(): void { Schema::dropIfExists('contact_conversation_messages'); Schema::dropIfExists('contacts'); parent::tearDown(); }
@@ -28,7 +28,7 @@ class SellerMobileSupportConversationTest extends TestCase
     }
     public function test_another_device_cannot_read_ticket_by_knowing_email(): void {
         $controller = new SupportConversationController();
-        $controller->create($this->request(str_repeat('a',64), ['name'=>'Seller','email'=>'test@example.com','mobile_number'=>'12345','message'=>'Help']));
+        $controller->create($this->request(str_repeat('a',64), ['name'=>'Seller','email'=>'test@example.com','mobile_number'=>'01012345678','message'=>'Help']));
         $this->expectException(\Illuminate\Database\Eloquent\ModelNotFoundException::class);
         $controller->show($this->request(str_repeat('b',64), ['email'=>'test@example.com']));
     }

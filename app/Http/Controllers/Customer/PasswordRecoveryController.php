@@ -6,13 +6,19 @@ use Illuminate\Http\Request;
 class PasswordRecoveryController extends Controller {
     public function form(){return redirect()->route('password-help',['type'=>'customer']);}
     public function request(Request $request,CustomerPasswordRecoveryService $service){
-        $data=$request->validate(['identity'=>'required|string|max:191']);
+        // The app sends the website's form (name, phone, optional email); older builds send one identity.
+        if($request->filled('phone'))$request->merge(['phone'=>app(\App\Services\EgyptPhoneService::class)->normalizeLocal($request->input('phone'))]);
+        $data=$request->validate(['identity'=>'required_without:phone|nullable|string|max:191','name'=>'nullable|string|max:100',
+            'phone'=>['nullable','regex:/^01[0125][0-9]{8}$/'],'email'=>'nullable|email|max:191'],
+            ['phone.regex'=>'اكتب رقم موبايل مصري من 11 رقم يبدأ بـ 010 أو 011 أو 012 أو 015.']);
+        $details=array_filter(['name'=>$data['name']??null,'phone'=>$data['phone']??null,'email'=>$data['email']??null]);
+        $data['identity']=$data['phone']??$data['identity'];
         if($request->is('api/*')) {
             $token=$request->header('X-Support-Token','');abort_unless(preg_match('/^[a-f0-9]{64}$/D',$token),401);
         } else {
             $token=$request->session()->get('customer_recovery_token')??bin2hex(random_bytes(32));$request->session()->put('customer_recovery_token',$token);
         }
-        $record=$service->request($data['identity'],$token);
+        $record=$service->request($data['identity'],$token,$details);
         if($request->is('api/*'))return response()->json(['message'=>$service::MESSAGE,'support_required'=>true,'conversation_created'=>true]);
         $ids=$request->session()->get('contact_conversation_ids',[]);$ids[]=(int)$record->contact_id;$request->session()->put('contact_conversation_ids',array_values(array_unique($ids)));
         return redirect()->route('contact.conversation',$record->contact_id)->with('recovery_message',$service::MESSAGE);

@@ -185,13 +185,19 @@ class CustomerAPIAuthController extends Controller
                     ], 200);
                 }
 
-                if ($user['is_active'] != 1) {
+                $suspended = \App\Http\Middleware\RestrictSuspendedAccounts::customerIsSuspended($user);
+                if ($user['is_active'] != 1 && !$suspended) {
                     return response()->json(['errors' => [
                         ['code' => 'active', 'message' => translate('This_user_is_not_active!')]
                     ]], 403);
                 }
 
                 $token = auth()->user()->createToken('LaravelAuthApp')->accessToken;
+                if ($suspended) {
+                    // Suspended: the app signs in but only reaches the support chat.
+                    return response()->json(['token' => $token, 'status' => true, 'must_change_password' => false,
+                        'account_suspended' => true, 'message' => \App\Http\Middleware\RestrictSuspendedAccounts::CUSTOMER_MESSAGE], 200);
+                }
 
                 $this->customerRepo->updateWhere(params: ['id' => $user['id']], data: [
                     'login_hit_count' => 0,

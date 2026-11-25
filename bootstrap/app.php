@@ -70,6 +70,7 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\BlockRetiredPointOfSale::class,
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
             \App\Http\Middleware\RequireCustomerPasswordChange::class,
+            \App\Http\Middleware\RestrictSuspendedAccounts::class,
             \App\Http\Middleware\RecordPrivacySafePlatformMetric::class,
             \App\Http\Middleware\RejectDuplicatePaymentProof::class,
         ]);

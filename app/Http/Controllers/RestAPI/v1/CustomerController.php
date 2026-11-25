@@ -284,6 +284,11 @@ class CustomerController extends Controller
 
     public function add_new_address(Request $request):JsonResponse
     {
+        // Extra address details are optional (same as the website): fall back to the structured parts.
+        if (trim((string) $request->input('address')) === '') {
+            $request->merge(['address' => implode('، ', array_filter(array_map(fn ($f) => trim((string) $request->input($f)),
+                ['street', 'building_number', 'area', 'district', 'city', 'state']))) ?: (string) $request->input('city')]);
+        }
         $validator = Validator::make($request->all(), [
             'contact_person_name' => 'required',
             'address_type' => 'required',
@@ -344,6 +349,11 @@ class CustomerController extends Controller
 
     public function update_address(Request $request): JsonResponse
     {
+        // Extra address details are optional (same as the website): fall back to the structured parts.
+        if (trim((string) $request->input('address')) === '') {
+            $request->merge(['address' => implode('، ', array_filter(array_map(fn ($f) => trim((string) $request->input($f)),
+                ['street', 'building_number', 'area', 'district', 'city', 'state']))) ?: (string) $request->input('city')]);
+        }
         $validator = Validator::make($request->all(), [
             'id' => 'required',
             'contact_person_name' => 'required',

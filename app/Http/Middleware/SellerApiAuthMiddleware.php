@@ -29,6 +29,18 @@ class SellerApiAuthMiddleware
         if (count($token) > 1 && strlen($token[1]) > 30) {
             $seller = Seller::where(['auth_token' => hash('sha256', $token['1'])])->first();
             if (isset($seller)) {
+                // A suspended vendor stays signed in to the app, but only the support
+                // chat (and the basics the app loads to show it) answer.
+                if (RestrictSuspendedAccounts::vendorIsSuspended($seller)) {
+                    if (!$request->is(...RestrictSuspendedAccounts::VENDOR_API_PATHS)) {
+                        return response()->json([
+                            'errors' => [['code' => 'account_suspended', 'message' => RestrictSuspendedAccounts::VENDOR_MESSAGE]],
+                            'message' => RestrictSuspendedAccounts::VENDOR_MESSAGE, 'account_suspended' => true,
+                        ], 403);
+                    }
+                    $request['seller'] = $seller;
+                    return $next($request);
+                }
                 if (!in_array($seller->status, ['approved', 'pending'], true)) {
                     return response()->json([
                         'errors' => [[
