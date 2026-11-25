@@ -88,3 +88,13 @@
 .vf-danger-zone>summary.vf-danger-btn:hover,.vf-danger-zone[open]>summary.vf-danger-btn{background:#fef2f2}
 .vf-danger-zone[open]>form{margin-top:12px;padding:14px;border:1px solid #fecaca;border-radius:14px;background:#fffafa}
 @media(max-width:575px){.vc-band,.vc-facts,.vc-products{padding-inline:16px}.vc-foot{padding:0 16px 16px}.vc-band a strong,.vc-band__amount strong{font-size:18px}.vf-page .vf-hero h1{font-size:20px}}
+
+/* Review 1, point 32: products first and order data in a clearer, larger type. */
+.vf-page .vf-products{border-color:#c9d8ee}
+.vf-page .vf-products .vf-table{font-size:16px}
+.vf-page .vf-products .vf-table th{font-size:13px;color:#52627a;font-weight:600}
+.vf-page .vf-products .vf-table td{color:#14213d;font-weight:600;padding-block:12px}
+.vf-page .vf-products .vf-quantity{font-size:17px;font-weight:800;color:#1a428a}
+.vf-page .vf-contact dt{font-size:13px;color:#52627a}
+.vf-page .vf-contact dd{font-size:15px;font-weight:600;color:#14213d;line-height:1.7}
+.vf-page .vf-decisions{margin-top:0}

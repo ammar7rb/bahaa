@@ -1,7 +1,7 @@
 @extends('layouts.admin.app')
 @section('title', 'العملاء')
 @push('css_or_js')
-<link rel="stylesheet" href="{{ dynamicAsset(path:'public/assets/back-end/css/customer-accounts.css') }}?v=20261107.5">
+<link rel="stylesheet" href="{{ dynamicAsset(path:'public/assets/back-end/css/customer-accounts.css') }}?v=20261125">
 @endpush
 @push('css_or_js')
 <style>

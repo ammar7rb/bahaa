@@ -532,10 +532,7 @@ function vendorProductMissingFields() {
     if (price && !(parseFloat(price.value) > 0)) {
         missing.push({ field: price, message: "اكتب سعر المنتج (أكبر من صفر)." });
     }
-    const stock = form.querySelector('[name="current_stock"]');
-    if (stock && stock.offsetParent !== null && stock.value.trim() === "") {
-        missing.push({ field: stock, message: "اكتب الكمية المتاحة في المخزون." });
-    }
+    // Stock is optional: an empty quantity publishes the product as available.
     return missing;
 }
 

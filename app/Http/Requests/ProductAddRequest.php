@@ -17,6 +17,8 @@ class ProductAddRequest extends Request
 
     protected function prepareForValidation(): void
     {
+        // An empty stock never blocks publishing.
+        \App\Support\ProductStock::fill($this);
         $this->merge(['discount' => 0, 'discount_type' => 'flat']);
         // The marketplace sells physical products only.  Keep the submitted
         // payload deterministic for both the admin and seller entry points.

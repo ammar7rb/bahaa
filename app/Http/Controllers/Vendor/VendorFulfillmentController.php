@@ -64,15 +64,19 @@ class VendorFulfillmentController extends Controller
         }catch(\Throwable $e){if($path)Storage::disk('local')->delete($path);if($e instanceof DomainException)return $this->failure($request,$e);throw $e;}
     }
 
-    /** One clear confirmation per step; the API returns the same text for the app. */
+    /**
+     * One short confirmation per step; the API returns the same text for the app.
+     * The owner's rule: no internal explanations (penalties, "the administration
+     * was told") in what the vendor reads.
+     */
     private const SUCCESS = [
         'accept' => 'تم قبول الطلب وبدأ تجهيزه تلقائيًا. جهّز المنتجات ثم اضغط «جاهز للتسليم».',
-        'reject' => 'تم رفض الجزء قبل القبول دون أي غرامة، وتم إبلاغ الإدارة.',
+        'reject' => 'تم رفض الطلب.',
         'preparing' => 'بدأ تجهيز الطلب.',
         'ready' => 'تم تسجيل أن الطلب جاهز للتسليم للشحن.',
-        'shipping' => 'تم تسجيل بدء الشحن وإبلاغ العميل.',
-        'delivered' => 'تم تأكيد التسليم وإرفاق الإثبات. ستتم مراجعته من الإدارة.',
-        'cancel' => 'تم إلغاء الجزء بعد القبول وتسجيل الغرامة. تم إبلاغ الإدارة لرد المبلغ للعميل.',
+        'shipping' => 'تم تسجيل بدء الشحن.',
+        'delivered' => 'تم تأكيد التسليم.',
+        'cancel' => 'تم إلغاء الطلب.',
         'separate' => 'تم فصل المنتج؛ يمكنك الآن اتخاذ قرار مستقل له.',
         'unlock' => 'تم تخصيص المساحة وإتاحة التفاصيل. راجعها ثم اضغط «قبول الطلب» أو ارفضه.',
     ];

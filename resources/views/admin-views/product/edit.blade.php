@@ -365,7 +365,7 @@
                                         <i class="fi fi-sr-info"></i>
                                     </span>
                                 </label>
-                                <input type="number" min="0" value={{ $product->current_stock }} step="1"
+                                <input type="number" min="0" value="{{ \App\Support\ProductStock::formValue($product->current_stock) }}" step="1"
                                        placeholder="{{ translate('quantity') }}"
                                        name="current_stock" id="current_stock" class="form-control" required>
                             </div>

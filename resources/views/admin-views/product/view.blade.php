@@ -91,7 +91,7 @@
                         <div class="col-md-3"><span class="text-muted d-block">{{ translate('phone') }}</span><strong>{{ $product->seller?->phone ?? '—' }}</strong></div>
                         <div class="col-md-3"><span class="text-muted d-block">{{ translate('account_status') }}</span><strong>{{ translate($product->seller?->status ?? 'unknown') }}</strong></div>
                         <div class="col-md-3"><span class="text-muted d-block">سعر التاجر الأصلي</span><strong>{{ webCurrencyConverter($sigmaWorkspace?->seller_content['unit_price'] ?? $product->unit_price) }}</strong></div>
-                        <div class="col-md-3"><span class="text-muted d-block">{{ translate('quantity') }}</span><strong>{{ $product->current_stock }}</strong></div>
+                        <div class="col-md-3"><span class="text-muted d-block">{{ translate('quantity') }}</span><strong>{{ \App\Support\ProductStock::label($product->current_stock) }}</strong></div>
                         <div class="col-md-3"><span class="text-muted d-block">سعر البيع للعميل</span><strong>{{ webCurrencyConverter($product->unit_price) }}</strong></div>
                         @if($product->production_date)<div class="col-md-3"><span class="text-muted d-block">{{ translate('production_date') }}</span><strong>{{ optional($product->production_date)->format('Y-m-d') ?? '—' }}</strong></div>@endif
                         @if($product->expiry_date)<div class="col-md-3"><span class="text-muted d-block">{{ translate('expiry_date') }}</span><strong>{{ optional($product->expiry_date)->format('Y-m-d') ?? '—' }}</strong></div>@endif
@@ -506,7 +506,7 @@
                                             <div>
                                                 <span class="key">{{ translate('current_Stock') }}</span>
                                                 <span>:</span>
-                                                <span class="value">{{ $product->current_stock }}</span>
+                                                <span class="value">{{ \App\Support\ProductStock::label($product->current_stock) }}</span>
                                             </div>
                                         @endif
                                         <div>

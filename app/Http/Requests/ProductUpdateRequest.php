@@ -20,6 +20,8 @@ class ProductUpdateRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        // An empty stock never blocks publishing.
+        \App\Support\ProductStock::fill($this);
         $this->merge(['discount' => 0, 'discount_type' => 'flat']);
         // Company products follow the vendor rule: dates are optional; leaving both empty means "no dates".
         $this->merge(['no_production_expiry_dates' => ($this->boolean('no_production_expiry_dates') || (!$this->filled('production_date') && !$this->filled('expiry_date'))) ? 1 : 0]);

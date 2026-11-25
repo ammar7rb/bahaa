@@ -54,9 +54,10 @@
                 @endif
             @endif
 
+            {{-- Order the vendor fills in: images, name, unit (piece/package), pieces, price, then category and brand. --}}
             @include('vendor-views.product.add._basic-setup')
-            @include("vendor-views.product.add._pricing-others")
             @include('vendor-views.product.partials._seller-product-specification', ['specPart' => 'sale'])
+            @include("vendor-views.product.add._pricing-others")
             @include("vendor-views.product.add._general-setup")
             @include('vendor-views.product.partials._seller-product-specification', ['specPart' => 'measurements'])
             <input type="hidden" name="product_type" value="physical">
@@ -122,6 +123,7 @@
 @endsection
 
 @push('script')
+    <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/vendor-product-other-choice.js') }}?v={{ filemtime(public_path('assets/back-end/js/vendor-product-other-choice.js')) }}" defer></script>
     <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/vendor-product-entry.js') }}?v={{ filemtime(public_path('assets/back-end/js/vendor-product-entry.js')) }}" defer></script>
     <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/tags-input.min.js') }}"></script>
     <script src="{{ dynamicAsset(path: 'public/assets/new/back-end/libs/spartan-multi-image-picker/spartan-multi-image-picker-min.js') }}"></script>

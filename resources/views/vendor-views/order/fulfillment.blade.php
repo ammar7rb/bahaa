@@ -28,7 +28,6 @@
     @include('vendor-views.order._order-cards')
     @else
     @foreach($orders as $row)
-    @if(!$document && !($row['details_locked'] ?? false)) @include('vendor-views.order._fulfillment-portions') @endif
     @if($row['details_locked'] ?? false)
         <article class="vf-order"><header class="vf-order-heading"><h2>طلب #{{ $row['id'] }}</h2></header><div class="vf-order-body">@include('vendor-views.order.eligibility-lock') @if(!$document) @include('vendor-views.order._fulfillment-portions') @endif</div></article>
         @continue
@@ -45,6 +44,10 @@
         <header class="vf-order-heading"><div class="vf-order-reference"><span class="vf-icon"><i class="fi fi-rr-clipboard-list-check" aria-hidden="true"></i></span><div><h2 id="vf-order-{{ $row['id'] }}"><a href="{{ route('vendor.orders.details', $row['id']) }}">طلب #{{ $row['id'] }}</a></h2><span>{{ count($row['order_details']) }} منتج في الطلب</span></div></div><span class="vf-status">{{ translate($row['order_status']) }}</span></header>
         <div class="vf-order-body">
             @if($row['partially_locked'] ?? false)@include('vendor-views.order.eligibility-lock')@endif
+            {{-- Order the vendor reads: the products and quantities, then accept/reject and the
+                 order status, then the delivery stages, then delivery details and dues. --}}
+                    <section class="vf-section vf-products"><h3><i class="fi fi-rr-box-open" aria-hidden="true"></i> المنتجات المطلوبة</h3><div class="table-responsive"><table class="vf-table"><thead><tr><th scope="col">منتجك</th><th scope="col">الكمية</th><th scope="col">سعر التوريد للوحدة</th></tr></thead><tbody>@foreach($row['order_details'] as $line)<tr><td>{{ $line['product_details']['name'] }}</td><td><span class="vf-quantity">{{ $line['qty'] }}</span></td><td>{{ $line['price_available'] ? webCurrencyConverter($line['price']) : 'غير محفوظ' }}</td></tr>@endforeach</tbody></table></div></section>
+            @if(!$document) @include('vendor-views.order._fulfillment-portions') @endif
             <div class="vf-progress" aria-label="مراحل تنفيذ الطلب">
                 @foreach($stageLabels as $state => $label)
                 <div class="vf-stage {{ $stageIndex !== false && ($loop->index < $stageIndex || ($state === 'delivered' && $row['order_status'] === 'delivered')) ? 'is-done' : '' }} {{ $row['order_status'] === $state && $state !== 'delivered' ? 'is-current' : '' }}" @if($row['order_status'] === $state) aria-current="step" @endif><span><i class="fi fi-rr-{{ $stageIndex !== false && ($loop->index < $stageIndex || ($state === 'delivered' && $row['order_status'] === 'delivered')) ? 'check' : $stageIcons[$state] }}" aria-hidden="true"></i></span><strong>{{ $label }}</strong>
@@ -59,7 +62,6 @@
             </div>
             <div class="vf-layout">
                 <div class="vf-main">
-                    <section class="vf-section"><h3><i class="fi fi-rr-box-open" aria-hidden="true"></i> المنتجات المطلوبة</h3><div class="table-responsive"><table class="vf-table"><thead><tr><th scope="col">منتجك</th><th scope="col">الكمية</th><th scope="col">سعر التوريد للوحدة</th></tr></thead><tbody>@foreach($row['order_details'] as $line)<tr><td>{{ $line['product_details']['name'] }}</td><td><span class="vf-quantity">{{ $line['qty'] }}</span></td><td>{{ $line['price_available'] ? webCurrencyConverter($line['price']) : 'غير محفوظ' }}</td></tr>@endforeach</tbody></table></div></section>
                     <section class="vf-section"><h3><i class="fi fi-rr-marker" aria-hidden="true"></i> بيانات التسليم</h3><dl class="vf-contact"><div><dt><i class="fi fi-rr-user" aria-hidden="true"></i> المستلم</dt><dd>{{ $row['shipping_address_data']['contact_person_name'] ?? 'غير متاح' }}</dd></div><div><dt><i class="fi fi-rr-phone-call" aria-hidden="true"></i> رقم الهاتف</dt><dd>@if($phone)<a href="tel:{{ $phone }}"><bdi>{{ $row['shipping_address_data']['phone'] }}</bdi></a>@else غير متاح @endif</dd></div>@php $vfAddr = $row['shipping_address_data'] ?? []; @endphp
 <div class="vf-address"><dt><i class="fi fi-rr-marker" aria-hidden="true"></i> العنوان</dt><dd>{{ $vfAddr['address'] ?? 'غير متاح' }}</dd></div>
 @foreach(['state' => 'المحافظة', 'city' => 'المدينة', 'district' => 'الحي', 'area' => 'المنطقة', 'street' => 'الشارع', 'building_number' => 'رقم العقار', 'floor' => 'الدور', 'unit_number' => 'الشقة', 'landmark' => 'علامة مميزة', 'address_type' => 'نوع العنوان', 'zip' => 'الرمز البريدي'] as $vfKey => $vfLabel)

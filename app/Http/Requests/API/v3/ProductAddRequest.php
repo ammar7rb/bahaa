@@ -16,6 +16,8 @@ class ProductAddRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        // An empty stock never blocks publishing.
+        \App\Support\ProductStock::fill($this);
         $this->merge([
             'product_type' => 'physical',
             'shipping_cost' => 0,

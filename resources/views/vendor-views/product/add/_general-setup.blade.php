@@ -25,7 +25,9 @@
                                     <option value="">{{ translate('select_category') }}</option>
                                     @foreach ($categories as $category)
                                         <option value="{{ $category['id'] }}" {{ old('category_id') == $category['id'] ? 'selected' : '' }}>{{ $category['defaultName'] }}</option>
-                                    @endforeach</select>
+                                    @endforeach
+                                    <option value="other" @selected(old('category_id') === 'other')>أخرى</option></select>
+                                <small class="text-muted d-block mt-1" data-other-hint="category_id" hidden>الإدارة هتختار الفئة المناسبة للمنتج.</small>
                             </div>
                         </div>
                         @if($brandSetting)
@@ -37,9 +39,9 @@
                                         @foreach ($brands as $brand)
                                             <option value="{{ $brand['id'] }}">{{ $brand['defaultName'] }}</option>
                                         @endforeach
+                                        <option value="other" @selected(old('brand_id') === 'other')>أخرى</option>
                                     </select>
-                                    <input type="text" name="brand_name" class="form-control mt-2" placeholder="{{ translate('enter_brand_name_if_not_listed') }}">
-                                    <small class="text-muted d-block mt-1">{{ translate('choose_an_existing_brand_or_enter_a_new_name') }}</small>
+                                    <input type="text" name="brand_name" class="form-control mt-2" maxlength="100" value="{{ old('brand_name') }}" placeholder="اكتب اسم العلامة التجارية" data-other-field="brand_id" hidden>
                                 </div>
                             </div>
                         @endif

@@ -109,7 +109,7 @@
                                     <td>
                                         <div class="d-flex justify-content-center mx-auto w-80px gap-3 align-items-center lh-1">
                                             @if ($product['product_type'] === 'physical')
-                                                <span>{{ $product->current_stock }}</span>
+                                                <span>{{ \App\Support\ProductStock::label($product->current_stock) }}</span>
                                                 @if ($product->current_stock <= 0)
                                                     <span class="text-danger-dark fs-18"
                                                           data-toggle="tooltip" data-placement="right"

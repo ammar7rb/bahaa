@@ -442,6 +442,6 @@ return [
     'seller_product_pieces_per_unit_required' => 'أدخل عدد القطع داخل العبوة المختارة',
     'current_stock_qty' => 'المخزون المتاح',
     'available_stock_is_required' => 'أدخل المخزون المتاح للمنتج',
-    'available_stock_placeholder' => 'مثال: 50',
+    'available_stock_placeholder' => 'سيبها فاضية لو مش محدد',
     'available_stock_hint' => 'الكمية المتاحة حاليًا من المنتج للبيع، وتقل تلقائيًا مع كل طلب.',
 ];

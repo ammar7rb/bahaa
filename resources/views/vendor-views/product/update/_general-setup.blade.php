@@ -38,9 +38,9 @@
                                         @foreach($brands as $brand)
                                             <option value="{{ $brand['id'] }}" {{ $brand['id'] == $product['brand_id'] ? 'selected' : '' }}>{{ $brand['defaultName'] }}</option>
                                         @endforeach
+                                        <option value="other">أخرى</option>
                                     </select>
-                                    <input type="text" name="brand_name" class="form-control mt-2" placeholder="{{ translate('enter_brand_name_if_not_listed') }}">
-                                    <small class="text-muted d-block mt-1">{{ translate('choose_an_existing_brand_or_enter_a_new_name') }}</small>
+                                    <input type="text" name="brand_name" class="form-control mt-2" maxlength="100" placeholder="اكتب اسم العلامة التجارية" data-other-field="brand_id" hidden>
                                 </div>
                             </div>
                         @endif

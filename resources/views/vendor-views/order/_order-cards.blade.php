@@ -37,10 +37,6 @@
             @if(!$vcLocked && !empty($row['shipping_address_data']['city'] ?? $row['shipping_address_data']['state'] ?? null))<div><dt>التسليم إلى</dt><dd>{{ implode('، ', array_filter([$row['shipping_address_data']['state'] ?? '', $row['shipping_address_data']['city'] ?? ''])) }}</dd></div>@endif
         </dl>
         @if($vcLocked)
-            <div class="vc-locked">
-                <i class="fi fi-rr-lock" aria-hidden="true"></i>
-                <span>تفاصيل الطلب مخفية — المنتج لازم يكون في مساحة إعلانية.</span>
-            </div>
         @else
             <div class="vc-products">
                 @foreach($vcLines->take(3) as $line)

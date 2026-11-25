@@ -88,7 +88,7 @@
                 </div>
                 @endif
 
-                @if($sellerProduct)<input type="hidden" name="tags" value="{{ $sellerProduct->tags->pluck('tag')->implode(', ') }}">@endif
+                @if($sellerProduct && ($specPart ?? 'all') !== 'sale')<input type="hidden" name="tags" value="{{ $sellerProduct->tags->pluck('tag')->implode(', ') }}">@endif
             </div>
         </div>
     </div>

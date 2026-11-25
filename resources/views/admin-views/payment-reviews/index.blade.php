@@ -1,7 +1,7 @@
 @extends('layouts.admin.app')
 
 @section('title', isset($customer)?'مدفوعات العميل '.$customer->administrative_reference:translate('unified_payment_reviews'))
-@push('css_or_js')<link rel="stylesheet" href="{{ dynamicAsset(path:'public/assets/back-end/css/customer-accounts.css') }}?v=20261107.5">@endpush
+@push('css_or_js')<link rel="stylesheet" href="{{ dynamicAsset(path:'public/assets/back-end/css/customer-accounts.css') }}?v=20261125">@endpush
 
 @section('content')
     <div class="content container-fluid {{ isset($customer)?'customer-payment-reviews':'' }}">

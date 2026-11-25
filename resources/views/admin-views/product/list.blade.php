@@ -159,7 +159,7 @@
                                     </td>
                                     <td>
                                         <div class="d-flex justify-content-center gap-2 align-items-center lh-1">
-                                            <span>{{ $product->current_stock }}</span>
+                                            <span>{{ \App\Support\ProductStock::label($product->current_stock) }}</span>
                                             @if ($product->current_stock <= 0)
                                                 <span class="text-danger-dark fs-18"
                                                       data-bs-toggle="tooltip"

@@ -70,7 +70,7 @@
                                 <div class="d-flex gap-2 mb-2">
                                     <label class="title-color mb-0" for="current_stock">
                                         <span data-stock-text>{{ translate('current_stock_qty') }}</span>
-                                        <span class="input-required-icon">*</span>
+                                        <span class="text-muted fs-12">(اختياري)</span>
                                     </label>
 
                                     <span class="input-label-secondary cursor-pointer" data-toggle="tooltip"
@@ -83,7 +83,7 @@
                                     <svg class="vpf-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg>
                                     <input type="number" min="0" value="{{ old('current_stock') }}" step="1" inputmode="numeric"
                                             placeholder="{{ translate('available_stock_placeholder') }}" name="current_stock" id="current_stock"
-                                            class="form-control only-number-input" data-required-msg="{{ translate('available_stock_is_required') }}" required>
+                                            class="form-control only-number-input">
                                 </div>
                             </div>
                         </div>

@@ -34,10 +34,12 @@
               enctype="multipart/form-data" id="product_form">
             @csrf
 
+            {{-- Same order as adding: images, name, unit, pieces, price, then category and brand. --}}
             @include('vendor-views.product.update._basic-setup')
-            @include("vendor-views.product.update._general-setup")
-            @include('vendor-views.product.partials._seller-product-specification', ['product' => $product])
+            @include('vendor-views.product.partials._seller-product-specification', ['product' => $product, 'specPart' => 'sale'])
             @include("vendor-views.product.update._pricing-others")
+            @include("vendor-views.product.update._general-setup")
+            @include('vendor-views.product.partials._seller-product-specification', ['product' => $product, 'specPart' => 'measurements'])
             @include("vendor-views.product.update._product-variation-setup")
             <input type="hidden" name="product_type" value="physical">
 
@@ -102,6 +104,7 @@
 @endsection
 
 @push('script')
+    <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/vendor-product-other-choice.js') }}?v={{ filemtime(public_path('assets/back-end/js/vendor-product-other-choice.js')) }}" defer></script>
     <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/tags-input.min.js') }}"></script>
     <script src="{{ dynamicAsset(path: 'public/assets/new/back-end/libs/spartan-multi-image-picker/spartan-multi-image-picker-min.js') }}"></script>
     <script src="{{ dynamicAsset(path: 'public/assets/back-end/plugins/summernote/summernote.min.js') }}"></script>

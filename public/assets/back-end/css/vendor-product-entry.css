@@ -52,3 +52,7 @@
 .vendor-image-remove:hover{background:#b42318}
 
 .vendor-image-note{margin:12px 0 0;padding:10px 14px;border-radius:10px;background:#fff7e6;border:1px solid #f5d48b;color:#7a4b00;font-size:13px;line-height:1.7}
+/* The main image is shown as the first place, with its own badge. */
+.vendor-product-image-slot.is-main{border-style:solid;border-color:#1a428a}
+.vendor-image-main-badge{position:absolute;inset-inline-start:6px;bottom:6px;z-index:3;padding:1px 8px;border-radius:999px;background:#1a428a;color:#fff;font-size:11px;font-weight:700}
+.vendor-product-image-slot.is-main:not(.is-filled) .vendor-image-main-badge{display:none}

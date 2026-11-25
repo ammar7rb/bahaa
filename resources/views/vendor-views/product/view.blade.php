@@ -119,7 +119,7 @@
             <div class="vp-stat"><span><i class="fi fi-rr-shopping-cart" aria-hidden="true"></i> الكمية المباعة</span><strong>{{ number_format((int) $product['total_qty_sold']) }}</strong></div>
             <div class="vp-stat"><span><i class="fi fi-rr-money" aria-hidden="true"></i> إجمالي المبيعات</span><strong>{{ $money($product['priceSum'] - $product['discountSum']) }}</strong></div>
             @if($product->product_type === 'physical')
-                <div class="vp-stat"><span><i class="fi fi-rr-box" aria-hidden="true"></i> المخزون الحالي</span><strong class="{{ $product->current_stock <= 0 ? 'text-danger' : '' }}">{{ number_format((int) $product->current_stock) }}</strong></div>
+                <div class="vp-stat"><span><i class="fi fi-rr-box" aria-hidden="true"></i> المخزون الحالي</span><strong class="{{ $product->current_stock <= 0 ? 'text-danger' : '' }}">{{ \App\Support\ProductStock::label($product->current_stock) }}</strong></div>
             @endif
         </div>
 
