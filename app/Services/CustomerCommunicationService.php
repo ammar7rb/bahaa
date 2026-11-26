@@ -163,8 +163,23 @@ class CustomerCommunicationService
     public function silentForCustomer(object|array $order): bool
     {
         if ($this->canceledByVendor($order)) return true;
+        // While the administration forces the visible status, the vendor's own steps stay quiet.
+        if ($this->hasForcedStatus((int) data_get($order, 'id'), (string) data_get($order, 'order_status'))) return true;
         return in_array((string) data_get($order, 'order_status'), ['pending', 'confirmed', 'processing', 'canceled'], true)
             && $this->isRedirectedPart((int) data_get($order, 'id'));
+    }
+
+    private function hasForcedStatus(int $orderId, string $realStatus): bool
+    {
+        return $orderId > 0 && !in_array($realStatus, CustomerStatusOverrideService::FINAL, true)
+            && isset(app(CustomerStatusOverrideService::class)->activeFor([$orderId])[$orderId]);
+    }
+
+    /** The one notice sent when the administration changes the status the customer sees. */
+    public function recordForcedStatus(int $customerId, int $orderId, int $eventId, string $text): void
+    {
+        // Same key family as status updates so the feed labels the latest one as current.
+        $this->record($customerId, 'order-status-'.$orderId.'-admin-'.$eventId, 'تحديث الطلب #'.$orderId, $text);
     }
 
     private function isRedirectedPart(int $orderId): bool
@@ -230,6 +245,7 @@ class CustomerCommunicationService
             'ready' => 'طلبك جاهز وسيتم تسليمه للشحن قريبًا.',
         ][$stage] ?? null;
         if (!$text) return;
+        if ($stage === 'ready' && $this->hasForcedStatus((int) data_get($order, 'id'), (string) data_get($order, 'order_status'))) return;
         // Same key family as status updates so the feed labels the latest one as current.
         $this->record($customerId, 'order-status-'.$orderId.'-stage-'.$stage, 'تحديث الطلب #'.$orderId, 'حالة طلبك: '.$text);
     }

@@ -4,12 +4,12 @@ namespace App\Http\Controllers\Admin\Order;
 
 use App\Http\Controllers\BaseController;
 use App\Models\Order;
-use App\Models\ShippingMethod;
+use App\Services\CustomerStatusOverrideService;
 use App\Services\OrderLogisticsService;
+use App\Services\ShipmentTrackingBoardService;
 use App\Services\OrderShippingDecisionService;
 use App\Services\OrderWorkflowService;
 use App\Models\BusinessSetting;
-use App\Models\OrderOperationalAlert;
 use Devrabiul\ToastMagic\Facades\ToastMagic;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
@@ -23,46 +23,33 @@ class LogisticsController extends BaseController
     public function index(?Request $request, ?string $type = null): View|Collection|LengthAwarePaginator|RedirectResponse|JsonResponse|callable|null
     {
         $request ??= request();
-        $query = Order::query()
-            ->with(['customer:id,f_name,l_name,phone', 'seller:id,f_name,l_name,phone'])
-            ->when($request->filled('q'), function ($query) use ($request) {
-                $value = trim((string) $request->q);
-                $query->where(function ($query) use ($value) {
-                    $query->where('id', $value)
-                        ->orWhere('order_group_id', 'like', "%{$value}%")
-                        ->orWhere('shipment_reference', 'like', "%{$value}%")
-                        ->orWhere('third_party_delivery_tracking_id', 'like', "%{$value}%")
-                        ->orWhere('return_tracking_number', 'like', "%{$value}%")
-                        ->orWhere('delivery_service_name', 'like', "%{$value}%")
-                        ->orWhereHas('customer', fn ($customer) => $customer->where('phone', 'like', "%{$value}%"))
-                        ->orWhereHas('seller', fn ($seller) => $seller->where('phone', 'like', "%{$value}%"));
-                });
-            })
-            ->when($request->filled('shipping_status'), fn ($query) => $query->where('shipping_operational_status', $request->shipping_status))
-            ->when($request->filled('responsible_party'), fn ($query) => $query->where('shipping_responsible_party', $request->responsible_party));
+        $board = app(ShipmentTrackingBoardService::class)->paginate(
+            search: trim((string) $request->input('q')),
+            tab: (string) $request->input('status'),
+            forcedOnly: $request->boolean('forced'),
+            perPage: (int) (getWebConfig('pagination_limit') ?: 25),
+        );
 
-        $summaryBase = Order::query();
-        $summary = [
-            'pending_assignment' => (clone $summaryBase)->where('shipping_operational_status', 'pending_assignment')->count(),
-            'in_transit' => (clone $summaryBase)->where('shipping_operational_status', 'in_transit')->count(),
-            'delivered' => (clone $summaryBase)->where('shipping_operational_status', 'delivered')->count(),
-            'returns' => (clone $summaryBase)->whereIn('shipping_operational_status', ['return_in_transit', 'returned'])->count(),
-            'seller_delay_alerts' => OrderOperationalAlert::query()->where('alert_type', 'seller_delay')->whereNull('resolved_at')->count(),
-        ];
+        return view('admin-views.order.logistics.index', $board + ['statuses' => CustomerStatusOverrideService::STATUSES]);
+    }
 
-        return view('admin-views.order.logistics.index', [
-            'orders' => $query->latest('id')->paginate(getWebConfig('pagination_limit'))->appends($request->query()),
-            'summary' => $summary,
-            'statuses' => ['pending_assignment', 'assigned', 'preparing', 'in_transit', 'delivered', 'return_in_transit', 'returned', 'closed'],
-            'responsibleParties' => OrderLogisticsService::RESPONSIBLE_PARTIES,
-            'adminShippingMethods' => ShippingMethod::query()
-                ->where('creator_type', 'admin')
-                ->where('status', 1)
-                ->orderBy('title')
-                ->get(['id', 'title', 'cost']),
-            'delaySettings' => $this->delaySettings(),
-            'soundEnabled' => filter_var(BusinessSetting::query()->where('type', 'seller_order_sound_alert_enabled')->value('value') ?? true, FILTER_VALIDATE_BOOLEAN),
+    /** Forces (or releases) the status the customer sees, and notifies the customer. */
+    public function changeCustomerStatus(Request $request, string|int $id, CustomerStatusOverrideService $service): RedirectResponse
+    {
+        $data = $request->validate([
+            'status' => ['required', 'in:auto,'.implode(',', array_keys(CustomerStatusOverrideService::STATUSES))],
+            'note' => ['nullable', 'string', 'max:1000'],
         ]);
+        try {
+            $shown = $service->change(Order::query()->findOrFail($id), $data['status'] === 'auto' ? null : $data['status'],
+                (int) auth('admin')->id(), $data['note'] ?? null);
+        } catch (\DomainException $exception) {
+            ToastMagic::error($exception->getMessage());
+            return back();
+        }
+        $label = CustomerStatusOverrideService::STATUSES[$shown] ?? orderUiLabel('states', $shown);
+        ToastMagic::success('العميل بقى شايف: '.$label);
+        return back();
     }
 
     public function quickAssign(Request $request, string|int $id, OrderShippingDecisionService $service): RedirectResponse
@@ -137,10 +124,5 @@ class LogisticsController extends BaseController
         return back();
     }
 
-    private function delaySettings(): array
-    {
-        $value = BusinessSetting::query()->where('type', 'seller_order_delay_minutes')->value('value');
-        $value = is_string($value) ? json_decode($value, true) : $value;
-        return array_merge(['pending' => 30, 'confirmed' => 60, 'processing' => 180, 'out_for_delivery' => 1440], is_array($value) ? $value : []);
-    }
+
 }

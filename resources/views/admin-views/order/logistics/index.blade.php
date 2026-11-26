@@ -1,99 +1,187 @@
 @extends('layouts.admin.app')
 
-@section('title', translate('logistics_center'))
+@section('title', 'تتبع طلبات الشحن')
 
 @section('content')
-    <div class="content container-fluid">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
-            <div>
-                <h2 class="h1 mb-1">{{ translate('logistics_center') }}</h2>
-                <p class="text-muted mb-0">{{ translate('logistics_center_subtitle') }}</p>
-            </div>
-            <a class="btn btn-outline-primary" href="{{ route('admin.orders.list', ['all']) }}">{{ translate('all_Orders') }}</a>
+<?php
+    $steps = array_keys($statuses);
+    $realLabels = $statuses + ['canceled' => 'ملغي', 'returned' => 'مرتجع', 'failed' => 'تعذّر التسليم'];
+    $tabs = ['' => ['كل الطلبات', $counts['all']]];
+    foreach ($statuses as $value => $label) $tabs[$value] = [$label, $counts[$value]];
+    $tabs['closed'] = ['ملغي / مرتجع', $counts['closed']];
+    $activeTab = (string) request('status');
+?>
+<div class="content container-fluid shipment-board" dir="rtl">
+    <header class="sb-head">
+        <div>
+            <h2 class="h1 mb-1">تتبع طلبات الشحن</h2>
+            <p class="text-muted mb-0">حالة كل طلب، واللي العميل شايفه، وتقدر تغيّرها ويوصله إشعار.</p>
         </div>
+        <a class="btn btn-outline-primary" href="{{ route('admin.orders.list', ['all']) }}">{{ translate('all_Orders') }}</a>
+    </header>
 
-        <div class="row g-3 mb-3">
-            @foreach(['pending_assignment' => 'warning', 'in_transit' => 'primary', 'delivered' => 'success', 'returns' => 'danger'] as $key => $color)
-                <div class="col-sm-6 col-xl-3"><div class="card card-body border-start border-4 border-{{ $color }}"><small class="text-muted">{{ translate($key === 'returns' ? 'return_shipments' : $key) }}</small><h3 class="mb-0">{{ $summary[$key] }}</h3></div></div>
-            @endforeach
-            <div class="col-sm-6 col-xl-3"><div class="card card-body border-start border-4 border-danger"><small class="text-muted">{{ translate('seller_delay_alerts') }}</small><h3 class="mb-0">{{ $summary['seller_delay_alerts'] }}</h3></div></div>
+    <nav class="sb-tabs" aria-label="تصفية حسب الحالة الظاهرة للعميل">
+        @foreach($tabs as $value => [$label, $total])
+            <a href="{{ route('admin.orders.logistics.index', array_filter(['status' => $value, 'q' => request('q'), 'forced' => request('forced')])) }}"
+               @class(['sb-tab', 'is-active' => $activeTab === (string) $value]) @if($activeTab === (string) $value) aria-current="page" @endif>
+                <span>{{ $label }}</span><strong>{{ $total }}</strong>
+            </a>
+        @endforeach
+    </nav>
+
+    <form class="sb-filters" method="get" action="{{ route('admin.orders.logistics.index') }}">
+        @if($activeTab !== '')<input type="hidden" name="status" value="{{ $activeTab }}">@endif
+        <input class="form-control" type="search" name="q" value="{{ request('q') }}" placeholder="رقم الطلب، اسم العميل أو موبايله، رقم الشحنة" aria-label="بحث في الشحنات">
+        <label class="sb-check"><input type="checkbox" name="forced" value="1" @checked(request()->boolean('forced'))> المثبتة يدويًا بس ({{ $forcedCount }})</label>
+        <button class="btn btn-primary" type="submit">بحث</button>
+        @if(request('q') || request('forced'))<a class="btn btn-outline-secondary" href="{{ route('admin.orders.logistics.index', array_filter(['status' => $activeTab])) }}">مسح</a>@endif
+    </form>
+
+    @if($errors->any())<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
+
+    <div class="sb-table" role="table" aria-label="طلبات الشحن">
+        <div class="sb-row sb-row--head" role="row">
+            <span role="columnheader">الطلب والعميل</span>
+            <span role="columnheader">المنتجات والتنفيذ الفعلي</span>
+            <span role="columnheader">العميل شايف</span>
+            <span role="columnheader">تغيير الحالة</span>
         </div>
-
-        <details class="card card-body mb-3">
-            <summary class="fw-bold cursor-pointer">{{ translate('order_operations_settings') }}</summary>
-            <form class="row g-3 align-items-end mt-1" method="post" action="{{ route('admin.orders.logistics.settings') }}">@csrf
-                @foreach(['pending', 'confirmed', 'processing', 'out_for_delivery'] as $state)
-                    <div class="col-md-3"><label class="form-label">{{ translate($state) }} — {{ translate('delay_minutes') }}</label><input class="form-control" type="number" min="0" max="10080" name="{{ $state }}_minutes" value="{{ $delaySettings[$state] }}" required></div>
-                @endforeach
-                <div class="col-md-4"><label class="form-check"><input class="form-check-input" type="checkbox" name="sound_enabled" value="1" @checked($soundEnabled)> <span class="form-check-label">{{ translate('seller_order_sound_alert') }}</span></label></div>
-                <div class="col-md-3 d-grid"><button class="btn btn-primary" type="submit">{{ translate('save_changes') }}</button></div>
-            </form>
-        </details>
-
-        <form class="card card-body mb-3" method="get">
-            <div class="row g-3 align-items-end">
-                <div class="col-lg-5"><label class="form-label">{{ translate('search_shipping_or_order') }}</label><input class="form-control" name="q" value="{{ request('q') }}" placeholder="{{ translate('order_ID') }} / {{ translate('tracking_number') }} / {{ translate('phone') }}"></div>
-                <div class="col-lg-3"><label class="form-label">{{ translate('shipping_status') }}</label><select class="form-select" name="shipping_status"><option value="">{{ translate('all') }}</option>@foreach($statuses as $status)<option value="{{ $status }}" @selected(request('shipping_status') === $status)>{{ translate($status) }}</option>@endforeach</select></div>
-                <div class="col-lg-2"><label class="form-label">{{ translate('shipping_party') }}</label><select class="form-select" name="responsible_party"><option value="">{{ translate('all') }}</option>@foreach($responsibleParties as $party)<option value="{{ $party }}" @selected(request('responsible_party') === $party)>{{ translate($party) }}</option>@endforeach</select></div>
-                <div class="col-lg-2 d-grid"><button class="btn btn-primary" type="submit">{{ translate('filter') }}</button></div>
-            </div>
-        </form>
-
-        <div class="card"><div class="table-responsive"><table class="table table-hover align-middle mb-0">
-            <thead><tr><th>{{ translate('order_ID') }}</th><th>{{ translate('customer') }}</th><th>{{ translate('shipping_status') }}</th><th>{{ translate('seller_queue') }}</th><th>{{ translate('shipping_party') }}</th><th>{{ translate('tracking_number') }}</th><th>{{ translate('shipping_financial_split') }}</th><th>{{ translate('return_logistics') }}</th><th></th></tr></thead>
-            <tbody>@forelse($orders as $order)
-                <tr>
-                    <td><a class="fw-bold text-dark text-hover-primary" href="{{ route('admin.orders.details', $order->id) }}">#{{ $order->id }}</a><br><small>{{ $order->shipment_reference ?: '-' }}</small><br><small>{{ $order->delivery_service_name ?: '-' }}</small></td>
-                    <td>{{ trim(($order->customer?->f_name ?? '').' '.($order->customer?->l_name ?? '')) ?: '-' }}<br><small>{{ $order->customer?->phone ?: '-' }}</small></td>
-                    <td><span class="badge bg-info text-dark">{{ translate($order->shipping_operational_status ?: 'pending_assignment') }}</span></td>
-                    <td>
-                        <strong>{{ $order->seller_queue_position ? '#'.$order->seller_queue_position : '-' }}</strong>
-                        @if($order->seller_is === 'seller' && in_array($order->order_status, \App\Services\OrderWorkflowService::ACTIVE_QUEUE_STATUSES, true))
-                            <form method="post" action="{{ route('admin.orders.logistics.queue-override', $order->id) }}" class="d-grid gap-1 mt-1">@csrf
-                                <input class="form-control form-control-sm" type="number" min="1" max="9999" name="priority" value="{{ $order->seller_queue_priority ?: 1000 }}" required>
-                                <input class="form-control form-control-sm" name="reason" placeholder="{{ translate('override_reason') }}" required>
-                                <button class="btn btn-outline-warning btn-sm" type="submit">{{ translate('override_queue') }}</button>
-                            </form>
-                        @endif
-                    </td>
-                    <td style="min-width: 245px">
-                        <div class="mb-2">{{ translate($order->shipping_responsible_party ?: 'not_assigned') }}</div>
-                        <form method="post" action="{{ route('admin.orders.logistics.quick-assign', $order->id) }}" class="d-flex gap-1 align-items-center">
+        @forelse($shipments as $shipment)
+            <?php
+                $lead = $shipment->lead;
+                $shown = $shipment->shownStatus;
+                $position = array_search($shown, $steps, true);
+                $customerName = trim(($lead->customer?->f_name ?? '').' '.($lead->customer?->l_name ?? '')) ?: 'زائر';
+            ?>
+            <div class="sb-row" role="row">
+                <div role="cell" class="sb-order">
+                    <a href="{{ route('admin.orders.details', $lead->id) }}">طلب <bdi dir="ltr">#{{ $lead->id }}</bdi></a>
+                    <time datetime="{{ $lead->created_at?->toIso8601String() }}">{{ $lead->created_at?->format('Y/m/d · H:i') }}</time>
+                    <strong>{{ $customerName }}</strong>
+                    @if($lead->customer?->phone)<bdi dir="ltr">{{ $lead->customer->phone }}</bdi>@endif
+                </div>
+                <ul role="cell" class="sb-parts">
+                    @foreach($shipment->parts as $part)
+                        <?php
+                            $real = $shipment->realStatuses[(int) $part->id] ?? $part->order_status;
+                            $names = $part->details->map(fn ($line) => data_get(json_decode($line->getRawOriginal('product_details') ?: '{}', true), 'name', 'منتج'));
+                        ?>
+                        <li>
+                            <div>
+                                <span class="sb-products" title="{{ $names->implode('، ') }}">{{ $names->take(2)->implode('، ') ?: 'منتجات الطلب' }}@if($names->count() > 2) و{{ $names->count() - 2 }} غيرها@endif</span>
+                                <small>{{ $part->seller_is === 'seller' ? ($part->seller?->shop?->name ?: trim(($part->seller?->f_name ?? '').' '.($part->seller?->l_name ?? '')) ?: 'تاجر') : 'سيجما' }} · <a href="{{ route('admin.orders.details', $part->id) }}"><bdi dir="ltr">#{{ $part->id }}</bdi></a></small>
+                            </div>
+                            <span class="sb-chip sb-chip--{{ $real }}">{{ $realLabels[$real] ?? $real }}</span>
+                        </li>
+                    @endforeach
+                </ul>
+                <div role="cell" class="sb-shown">
+                    <span class="sb-badge sb-chip--{{ $shown }}">{{ $realLabels[$shown] ?? $shown }}</span>
+                    @if($position !== false)
+                        <ol class="sb-steps" aria-hidden="true">@foreach($steps as $index => $step)<li @class(['is-done' => $index <= $position])></li>@endforeach</ol>
+                    @endif
+                    @if($shipment->isForced)
+                        <small class="sb-forced">مثبتة يدويًا · {{ \Illuminate\Support\Carbon::parse($shipment->forcedAt)->format('m/d H:i') }}</small>
+                    @else
+                        <small>تلقائي حسب التنفيذ</small>
+                    @endif
+                </div>
+                <div role="cell">
+                    @if($shipment->canChange)
+                        <form class="sb-change" method="post" action="{{ route('admin.orders.logistics.customer-status', $lead->id) }}" data-order="{{ $lead->id }}">
                             @csrf
-                            <select name="assignment" class="form-select form-select-sm" required aria-label="{{ translate('quick_shipping_assignment') }}">
-                                <option value="">{{ translate('choose_shipping_party') }}</option>
-                                <option value="seller_shipping">{{ translate('shipping_by_seller') }}</option>
-                                @foreach($adminShippingMethods as $method)
-                                    <option value="admin_method:{{ $method->id }}">
-                                        {{ translate('shipping_by_company') }} — {{ $method->title }} ({{ webCurrencyConverter(amount: $method->cost) }})
-                                    </option>
+                            <select class="form-control" name="status" required aria-label="الحالة الجديدة للطلب {{ $lead->id }}">
+                                <option value="">اختر الحالة</option>
+                                @foreach($statuses as $value => $label)
+                                    <option value="{{ $value }}" @disabled($value === $shown)>{{ $label }}</option>
                                 @endforeach
+                                @if($shipment->isForced)<option value="auto">رجّعها تلقائية حسب التنفيذ</option>@endif
                             </select>
-                            <button class="btn btn-primary btn-sm text-nowrap" type="submit" title="{{ translate('assign_shipping_now') }}">
-                                {{ translate('assign') }}
-                            </button>
+                            <button class="btn btn-primary" type="submit">تحديث وإشعار</button>
+                            <input class="form-control sb-note" name="note" maxlength="1000" placeholder="ملاحظة داخلية (اختياري)" aria-label="ملاحظة داخلية">
                         </form>
-                        <small class="text-muted">{{ translate('quick_assignment_uses_the_selected_company_default_cost') }}</small>
-                    </td>
-                    <td>{{ $order->third_party_delivery_tracking_id ?: '-' }}</td>
-                    <td><small>{{ translate('customer') }}: {{ webCurrencyConverter(amount: $order->shipping_customer_cost ?? $order->shipping_cost) }}</small><br><small>{{ translate('seller') }}: {{ webCurrencyConverter(amount: $order->shipping_seller_cost ?? 0) }}</small></td>
-                    <td>
-                        @if($order->return_started_at)<small>{{ translate($order->return_responsible_party ?: 'not_assigned') }} · {{ $order->return_tracking_number ?: '-' }}<br>{{ webCurrencyConverter(amount: $order->return_shipping_cost ?? 0) }}</small>
-                        @else
-                            <form method="post" action="{{ route('admin.orders.logistics.return', $order->id) }}" class="d-grid gap-1">@csrf
-                                <select name="return_responsible_party" class="form-select form-select-sm" required><option value="">{{ translate('return_responsibility') }}</option>@foreach($responsibleParties as $party)<option value="{{ $party }}">{{ translate($party) }}</option>@endforeach</select>
-                                <input class="form-control form-control-sm" type="number" min="0" step="0.001" name="return_shipping_cost" placeholder="{{ translate('return_shipping_cost') }}">
-                                <input class="form-control form-control-sm" name="return_tracking_number" placeholder="{{ translate('return_tracking_number') }}">
-                                <input class="form-control form-control-sm" name="return_reason" required placeholder="{{ translate('return_reason') }}">
-                                <button class="btn btn-outline-danger btn-sm" type="submit">{{ translate('register_return') }}</button>
-                            </form>
-                        @endif
-                    </td>
-                    <td><a class="btn btn-outline-primary btn-sm" href="{{ route('admin.orders.details', $order->id) }}">{{ translate('details') }}</a></td>
-                </tr>
-            @empty<tr><td colspan="9" class="text-center py-5">{{ translate('no_data_found') }}</td></tr>@endforelse</tbody>
-        </table></div>
-        @if($orders->hasPages())<div class="card-footer">{{ $orders->links() }}</div>@endif
-        </div>
+                    @else
+                        <p class="sb-closed">الطلب اتقفل، مفيش تغيير للحالة.</p>
+                    @endif
+                </div>
+            </div>
+        @empty
+            <div class="sb-empty">مفيش طلبات مطابقة.</div>
+        @endforelse
     </div>
+    @if($shipments->hasPages())<div class="mt-3">{{ $shipments->links() }}</div>@endif
+
+    <p class="sb-help">التغيير من هنا بيغيّر اللي العميل شايفه بس، من غير أي تأثير على تنفيذ التاجر أو المخزون أو الحسابات. الحالة المثبتة بتفضل لحد ما ترجّعها تلقائية، أو لحد ما الطلب يتسلّم أو يتلغى فعليًا.</p>
+</div>
 @endsection
+
+@push('css_or_js')
+<style>
+.shipment-board .sb-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+.shipment-board .sb-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.shipment-board .sb-tab{display:flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid #dbe4f0;border-radius:50px;background:#fff;color:#33475f;font-weight:600;text-decoration:none}
+.shipment-board .sb-tab strong{min-width:26px;padding:1px 7px;border-radius:50px;background:#edf2fa;color:#173556;text-align:center;font-size:12px}
+.shipment-board .sb-tab:hover{border-color:#1a428a}
+.shipment-board .sb-tab.is-active{background:#1a428a;border-color:#1a428a;color:#fff}
+.shipment-board .sb-tab.is-active strong{background:#fff;color:#1a428a}
+.shipment-board .sb-filters{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:14px}
+.shipment-board .sb-filters input[type=search]{flex:1 1 280px;max-width:460px}
+.shipment-board .sb-check{display:flex;align-items:center;gap:6px;margin:0;font-weight:600;color:#33475f}
+.shipment-board .sb-table{border:1px solid #dbe4f0;border-radius:16px;background:#fff;overflow:hidden}
+.shipment-board .sb-row{display:grid;grid-template-columns:minmax(140px,1fr) minmax(220px,2fr) minmax(150px,1fr) minmax(250px,1.5fr);gap:18px;align-items:center;padding:16px 18px;border-top:1px solid #e8eef6}
+.shipment-board .sb-row:not(.sb-row--head):hover{background:#fafcff}
+.shipment-board .sb-row--head{border-top:0;padding-block:12px;background:#eef4fd;font-weight:700;color:#172942}
+.shipment-board .sb-order,.shipment-board .sb-shown{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+.shipment-board .sb-order>a{font-size:16px;font-weight:800;color:#172942}
+.shipment-board .sb-order time,.shipment-board small{font-size:12px;color:#5a6b82}
+.shipment-board .sb-order bdi{color:#33475f}
+.shipment-board .sb-parts{list-style:none;margin:0;padding:0;display:grid;gap:10px;min-width:0}
+.shipment-board .sb-parts li{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.shipment-board .sb-parts li>div{display:flex;flex-direction:column;min-width:0}
+.shipment-board .sb-products{font-weight:600;color:#172942;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shipment-board .sb-chip,.shipment-board .sb-badge{flex:none;padding:3px 10px;border-radius:50px;font-size:12px;font-weight:700;background:#edf2fa;color:#33475f;white-space:nowrap}
+.shipment-board .sb-badge{padding:6px 14px;font-size:14px}
+.shipment-board .sb-chip--pending{background:#fff3dd;color:#7a4b00}
+.shipment-board .sb-chip--confirmed{background:#e8f0fe;color:#1a428a}
+.shipment-board .sb-chip--processing{background:#ece9fd;color:#4a36a8}
+.shipment-board .sb-chip--out_for_delivery{background:#ddf2f8;color:#075e75}
+.shipment-board .sb-chip--delivered{background:#e1f4e8;color:#14603a}
+.shipment-board .sb-chip--canceled,.shipment-board .sb-chip--failed,.shipment-board .sb-chip--returned{background:#fdeceb;color:#a4231a}
+.shipment-board .sb-steps{display:flex;gap:4px;list-style:none;margin:2px 0;padding:0;width:100%;max-width:150px}
+.shipment-board .sb-steps li{flex:1;height:5px;border-radius:5px;background:#dfe6f0}
+.shipment-board .sb-steps li.is-done{background:#1a428a}
+.shipment-board .sb-forced{font-weight:700;color:#8a5300!important}
+.shipment-board .sb-change{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:0}
+.shipment-board .sb-change .btn{white-space:nowrap}
+.shipment-board .sb-note{grid-column:1/-1;height:34px;font-size:13px}
+.shipment-board .sb-closed{margin:0;color:#5a6b82;font-size:13px}
+.shipment-board .sb-empty{padding:48px;text-align:center;color:#5a6b82}
+.shipment-board .sb-help{margin:12px 4px 0;font-size:13px;color:#5a6b82}
+@media(max-width:1199px){.shipment-board .sb-row{grid-template-columns:1fr 1fr}.shipment-board .sb-row--head{display:none}.shipment-board .sb-row:nth-child(2){border-top:0}}
+@media(max-width:700px){.shipment-board .sb-row{grid-template-columns:1fr}.shipment-board .sb-parts li{flex-wrap:wrap}}
+</style>
+@endpush
+
+@push('script')
+<script>
+    document.querySelectorAll('.shipment-board .sb-change').forEach(function (form) {
+        form.addEventListener('submit', function (event) {
+            if (form.dataset.confirmed === '1') return;
+            event.preventDefault();
+            var option = form.querySelector('select').selectedOptions[0];
+            var text = option.value === 'auto'
+                ? 'الطلب #' + form.dataset.order + ' هيرجع يمشي على حالة التنفيذ الفعلية، والعميل هيوصله إشعار.'
+                : 'العميل هيشوف الطلب #' + form.dataset.order + ' بحالة «' + option.text.trim() + '» وهيوصله إشعار.';
+            var send = function () {
+                form.dataset.confirmed = '1';
+                form.querySelector('button').disabled = true;
+                form.submit();
+            };
+            if (!window.Swal) { if (window.confirm(text)) send(); return; }
+            Swal.fire({title: 'تأكيد تغيير الحالة', text: text, icon: 'question', showCancelButton: true,
+                confirmButtonText: 'تأكيد', cancelButtonText: 'إلغاء'})
+                .then(function (result) { if (result.isConfirmed || result.value) send(); });
+        });
+    });
+</script>
+@endpush

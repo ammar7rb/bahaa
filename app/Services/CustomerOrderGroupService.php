@@ -103,7 +103,7 @@ class CustomerOrderGroupService
      * prepared, a part redirected to a new vendor looks like the same part, and a part whose products all
      * moved to another vendor is no separate shipment. Only in-memory attributes change; nothing is saved.
      */
-    public function forCustomer(Collection $orders): Collection
+    public function forCustomer(Collection $orders, bool $withForced = true): Collection
     {
         $ids = $orders->pluck('id')->map(fn ($id) => (int) $id)->all();
         if (!$ids) return $orders;
@@ -124,7 +124,8 @@ class CustomerOrderGroupService
             }
             $part->setAttribute('customer_moved_away', $this->movedAway($part));
         }
-        return $orders;
+        // A status the administration forced from shipment tracking wins over the vendor's progress.
+        return $withForced ? app(CustomerStatusOverrideService::class)->apply($orders) : $orders;
     }
 
     /** The parts the customer sees as shipments: a part whose products all moved to another vendor is not one. */

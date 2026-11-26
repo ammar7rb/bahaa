@@ -20,6 +20,26 @@ class CustomerVendorTrackingService
 
     public function forOrder(Order $order): array
     {
+        $portions = $this->actualProgress($order);
+        $forced = app(CustomerStatusOverrideService::class)->effective([(int) $order->id])[(int) $order->id] ?? null;
+        if (!$forced) return $portions;
+
+        $target = ['pending' => 'review', 'confirmed' => 'review', 'processing' => 'preparing',
+            'out_for_delivery' => 'shipping', 'delivered' => 'delivered'][$forced['status']];
+        $rank = array_search($target, self::STAGES, true);
+        return array_map(function (array $portion) use ($target, $rank, $forced) {
+            $steps = [];
+            foreach ($portion['steps'] as $step) {
+                $index = array_search($step['stage'], self::STAGES, true);
+                $steps[] = ['stage' => $step['stage'], 'done' => $index <= $rank, 'current' => $step['stage'] === $target,
+                    'date' => $step['stage'] === $target ? (string) $forced['at'] : ($index < $rank ? $step['date'] : null)];
+            }
+            return ['stage' => $target, 'steps' => $steps];
+        }, $portions ?: [$this->progress(collect())]);
+    }
+
+    private function actualProgress(Order $order): array
+    {
         if ($order->seller_is !== 'seller') return [];
 
         if (Schema::hasTable('vendor_fulfillment_requests') && Schema::hasTable('vendor_fulfillment_events')) {

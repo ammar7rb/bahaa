@@ -32,6 +32,8 @@ class CustomerOrderTrackingBoundary
         if (in_array($method, ['order_cancel', 'getOrderById', 'get_order_details', 'getOrderInvoice'], true)) abort_unless($owner,404);
         else abort_unless($owner || $phoneMatch,404);
         if ($customer) $request->merge(['user'=>$customer]);
+        // Everything below reports the status the customer sees.
+        app(\App\Services\CustomerStatusOverrideService::class)->apply(collect([$order]));
         if (!$request->is('api/*') && !$owner) {
             return response()->view('customer-account.public-tracking', ['tracking'=>[
                 'id'=>$order->id,'status'=>$order->order_status,

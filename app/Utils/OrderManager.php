@@ -2613,7 +2613,22 @@ class OrderManager
             ->unique('status')
             ->keyBy('status');
 
-        $order = Order::where('id', $orderId)->select('created_at', 'updated_at', 'order_status')->first();
+        $order = Order::where('id', $orderId)->select('id', 'created_at', 'updated_at', 'order_status')->first();
+
+        // A status forced by the administration replaces the recorded steps for the customer.
+        $overrides = app(\App\Services\CustomerStatusOverrideService::class);
+        $forced = $overrides->effective([$orderId])[$orderId] ?? null;
+        if ($forced) {
+            $ladder = array_keys($overrides::STATUSES);
+            $reached = array_slice($ladder, 0, array_search($forced['status'], $ladder, true) + 1);
+            $statusHistory = $statusHistory->only($reached);
+            foreach ($reached as $step) {
+                if ($step === $forced['status'] || !isset($statusHistory[$step])) {
+                    $statusHistory[$step] = (object) ['created_at' => $step === $forced['status'] ? $forced['at'] : $order->created_at];
+                }
+            }
+            $order->order_status = $forced['status'];
+        }
 
         if (!$isOrderOnlyDigital) {
             $orderTracking = [

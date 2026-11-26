@@ -548,6 +548,7 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
 
         Route::controller(LogisticsController::class)->prefix('logistics')->name('logistics.')->group(function () {
             Route::get('/', 'index')->name('index');
+            Route::post('{id}/customer-status', 'changeCustomerStatus')->name('customer-status');
             Route::post('{id}/quick-assign', 'quickAssign')->name('quick-assign');
             Route::post('{id}/return', 'registerReturn')->name('return');
             Route::post('{id}/queue-override', 'overrideQueue')->name('queue-override');

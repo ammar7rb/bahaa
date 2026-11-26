@@ -198,6 +198,7 @@ class OrderController extends Controller
             return $query->latest();
         }])->where(['id' => $request['order_id']])->first();
 
+        if ($data) app(\App\Services\CustomerStatusOverrideService::class)->apply(collect([$data]));
         $data = json_decode(json_encode($data), true);
         return response()->json($data, 200);
     }
@@ -1164,6 +1165,7 @@ class OrderController extends Controller
             $details = OrderDetail::with(['order.deliveryMan', 'order.latestEditHistory', 'order.orderEditHistory', 'verificationImages', 'seller.shop', 'product', 'latestEditHistory'])
                 ->where(['order_id' => $orderExist['id']])
                 ->get();
+            app(\App\Services\CustomerStatusOverrideService::class)->apply(collect($details->pluck('order')->filter()->all()));
 
             $details->map(function ($query) {
                 $query['variation'] = is_array($query['variation']) ? $query['variation'] : json_decode($query['variation'], true);

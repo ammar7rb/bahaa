@@ -14,6 +14,8 @@ class OrderTrackingController extends Controller
             $query->whereKey($request->integer('order_id'));
             abort_unless((clone $query)->exists(),404);
         }
-        return view('customer-account.tracking',['orders'=>$query->latest('id')->paginate(12)->withQueryString()]);
+        $orders=$query->latest('id')->paginate(12)->withQueryString();
+        app(\App\Services\CustomerOrderGroupService::class)->forCustomer($orders->getCollection());
+        return view('customer-account.tracking',['orders'=>$orders]);
     }
 }

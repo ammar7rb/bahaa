@@ -509,6 +509,7 @@ class CustomerController extends Controller
             })
             ->whereIn('order_id', $this->checkoutOrderIds($request, $user))
             ->get();
+        app(\App\Services\CustomerStatusOverrideService::class)->apply(collect($detailsList->pluck('order')->filter()->all()));
 
         $detailsList->map(function ($query) use ($user) {
             $query['variation'] = is_array($query['variation']) ? $query['variation'] : json_decode($query['variation'], true);

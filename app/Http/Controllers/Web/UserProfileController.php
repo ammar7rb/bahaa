@@ -878,6 +878,7 @@ class UserProfileController extends Controller
             }
 
             $isOrderOnlyDigital = self::getCheckIsOrderOnlyDigital($orderDetails);
+            app(\App\Services\CustomerStatusOverrideService::class)->apply(collect([$orderDetails]));
             return view(VIEW_FILE_NAMES['track_order_wise_result'], compact('orderDetails', 'isOrderOnlyDigital', 'paymentGatewayList', 'cashOnDeliveryStatus', 'offlinePaymentMethods', 'offlinePaymentStatus'));
         }
         return back();
@@ -987,6 +988,7 @@ class UserProfileController extends Controller
             }
             $isOrderOnlyDigital = self::getCheckIsOrderOnlyDigital($orderExist);
             $orderDetails = $orderExist;
+            app(\App\Services\CustomerStatusOverrideService::class)->apply(collect([$orderDetails]));
             return view(VIEW_FILE_NAMES['track_order'], compact(
                 'orderDetails',
                 'user_phone',
@@ -1018,6 +1020,7 @@ class UserProfileController extends Controller
         }])->where(['id' => $order_id])->first();
 
         if ($orderDetails != null) {
+            app(\App\Services\CustomerStatusOverrideService::class)->apply(collect([$orderDetails]));
             return view('web-views.order.tracking', compact('orderDetails'));
         } else {
             return redirect()->route('track-order.index')->with('Error', translate('invalid_Order_Id_or_phone_Number'));

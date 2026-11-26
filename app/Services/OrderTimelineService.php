@@ -188,8 +188,10 @@ class OrderTimelineService
         $priority = ['جزء التنفيذ' => 0, 'قرار الطلب' => 1, 'التنفيذ والشحن' => 2, 'حصة المنتج' => 3];
         $rows = []; $index = [];
         foreach ($events as $event) {
-            $step = $this->stepOf($event['type'] ?? null) ?? $this->stepOf($event['after'] ?? null);
-            $event['label'] = $step ? self::STEPS[$step] : $this->label($event['type'] ?? null);
+            // A forced customer status is not a real execution step; keep it on its own row.
+            $forced = ($event['type'] ?? null) === CustomerStatusOverrideService::EVENT;
+            $step = $forced ? null : ($this->stepOf($event['type'] ?? null) ?? $this->stepOf($event['after'] ?? null));
+            $event['label'] = $forced ? 'تغيير الحالة الظاهرة للعميل' : ($step ? self::STEPS[$step] : $this->label($event['type'] ?? null));
             if ($event['source'] === 'تدقيق مالي' && $event['at']) {
                 $key = 'audit|'.substr((string) $event['at'], 0, 19);
             } elseif ($step && in_array($event['source'], $process, true)) {
