@@ -106,6 +106,7 @@ class VendorInboxService
     {
         $reads = DB::table('vendor_inbox_reads')->where('seller_id', $seller->id)->get();
         $readMessages = $reads->where('kind', 'support_message')->pluck('record_id')->all();
+        $openedOrders = $reads->where('kind', 'order_alert')->pluck('record_id')->map(fn ($id) => (int) $id)->all();
         $seenNotifications = NotificationSeen::where('seller_id', $seller->id)->pluck('notification_id')->all();
         $orders = $this->orders($seller)->with('sellerOrderInsurance')->select(['id', 'order_status', 'order_amount', 'seller_shipping_allocation', 'seller_restricted_access_token', 'created_at', 'seller_id', 'commerce_flow_version', 'commerce_flow_status', 'admin_order_review_status', 'post_purchase_status'])->latest('id')->get();
         $orderIds = $orders->pluck('id')->all();
@@ -127,9 +128,9 @@ class VendorInboxService
             $eligibility = app(VendorFulfillmentEligibilityService::class)->summary($order);
             $waiting = in_array($order->order_status, self::WAITING_ORDER_STATES, true)
                 && (!$eligibility || collect($eligibility['portions'])->contains(fn ($portion) => in_array($portion['status'], self::WAITING_PORTION_STATES, true)));
-            // The owner's rule: an order alert stays lit while the order waits for the vendor.
-            // Viewing it does not clear it; accepting or rejecting the order does.
-            $unread = $waiting;
+            // Owner's rule (2026-11-27, replaces "stays lit until accepted"): opening the order
+            // clears its alert; an order that stops waiting is never counted.
+            $unread = $waiting && !in_array((int) $order->id, $openedOrders, true);
             $locked = !app(SellerOrderVisibilityService::class)->canSellerView($order);
             $reference = $locked ? app(OrderCommerceContractService::class)->restrictedAccessToken($order) : (string) $order->id;
             if (!$reference) continue;

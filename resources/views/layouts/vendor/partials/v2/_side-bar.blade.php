@@ -19,7 +19,7 @@
         @foreach($sections as [$icon,$label,$name,$parameters,$active])
             <a class="vendor-main-nav-item {{ $active ? 'is-active' : '' }}" href="{{ route($name,$parameters) }}{{ $icon === 'settings' ? '#account-settings' : '' }}" @if($active) aria-current="page" @endif>
                 @include('layouts.vendor.partials.v2._workspace-icon',compact('icon'))<span>{{ translate($label) }}</span>
-                @if(in_array($icon,['orders','messages','notifications']))<span class="vendor-count {{ $icon === 'messages' ? 'is-green' : '' }}" data-inbox-count="{{ $icon }}" @if(empty($vendorInboxCounts[$icon])) hidden @endif>+{{ $vendorInboxCounts[$icon] ?? 0 }}</span>@endif
+                @if(in_array($icon,['orders','messages','notifications']))@php($vendorCountKey = $icon === 'orders' ? 'order_notifications' : $icon){{-- Orders: only new orders not opened yet, like the header button. --}}<span class="vendor-count {{ $icon === 'messages' ? 'is-green' : '' }}" data-inbox-count="{{ $vendorCountKey }}" @if(empty($vendorInboxCounts[$vendorCountKey])) hidden @endif>{{ $vendorInboxCounts[$vendorCountKey] ?? 0 }}</span>@endif
             </a>
         @endforeach
     </nav>

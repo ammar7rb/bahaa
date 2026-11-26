@@ -84,7 +84,7 @@
                                 <div class="vpf-field">
                                     <svg class="vpf-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg>
                                     <input type="number" min="0" value="{{ \App\Support\ProductStock::formValue($product['current_stock']) }}" step="1" inputmode="numeric"
-                                            placeholder="{{ translate('available_stock_placeholder') }}"
+                                            placeholder=""
                                             name="current_stock" id="current_stock" class="form-control only-number-input">
                                 </div>
                             </div>

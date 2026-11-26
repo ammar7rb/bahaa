@@ -126,6 +126,15 @@ class VendorOrderBoundary
                 return response($pdf->Output('', \Mpdf\Output\Destination::STRING_RETURN), 200,
                     ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'inline; filename="vendor-procurement-'.$order->id.'.pdf"', 'Cache-Control' => 'private, no-store']);
             }
+            // Opening an order (website or app) lowers the vendor's order counter.
+            if ($order && in_array($method, ['getView', 'details'], true)) {
+                try {
+                    $viewer = \App\Models\Seller::find($sellerId);
+                    if ($viewer) app(\App\Services\VendorInboxService::class)->read($viewer, 'order_alert', (string) $order->id);
+                } catch (\Throwable $exception) {
+                    report($exception);
+                }
+            }
             if ($request->is('api/*') && $method === 'details' && $order) {
                 abort_if(app(\App\Services\VendorFulfillmentEligibilityService::class)->summary($order)['details_locked'] ?? false, 423, \App\Services\VendorFulfillmentEligibilityService::MESSAGE);
                 return response()->json($order->details

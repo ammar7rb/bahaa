@@ -48,6 +48,8 @@
                  order status, then the delivery stages, then delivery details and dues. --}}
                     <section class="vf-section vf-products"><h3><i class="fi fi-rr-box-open" aria-hidden="true"></i> المنتجات المطلوبة</h3><div class="table-responsive"><table class="vf-table"><thead><tr><th scope="col">منتجك</th><th scope="col">الكمية</th><th scope="col">سعر التوريد للوحدة</th></tr></thead><tbody>@foreach($row['order_details'] as $line)<tr><td>{{ $line['product_details']['name'] }}</td><td><span class="vf-quantity">{{ $line['qty'] }}</span></td><td>{{ $line['price_available'] ? webCurrencyConverter($line['price']) : 'غير محفوظ' }}</td></tr>@endforeach</tbody></table></div></section>
             @if(!$document) @include('vendor-views.order._fulfillment-portions') @endif
+            {{-- Orders with fulfillment portions already show their steps above; this older tracker is only for the rest. --}}
+            @if($document || !($row['fulfillment_eligibility']['portion_actions_enabled'] ?? false))
             <div class="vf-progress" aria-label="مراحل تنفيذ الطلب">
                 @foreach($stageLabels as $state => $label)
                 <div class="vf-stage {{ $stageIndex !== false && ($loop->index < $stageIndex || ($state === 'delivered' && $row['order_status'] === 'delivered')) ? 'is-done' : '' }} {{ $row['order_status'] === $state && $state !== 'delivered' ? 'is-current' : '' }}" @if($row['order_status'] === $state) aria-current="step" @endif><span><i class="fi fi-rr-{{ $stageIndex !== false && ($loop->index < $stageIndex || ($state === 'delivered' && $row['order_status'] === 'delivered')) ? 'check' : $stageIcons[$state] }}" aria-hidden="true"></i></span><strong>{{ $label }}</strong>
@@ -60,6 +62,7 @@
                 </div>
                 @endforeach
             </div>
+            @endif
             <div class="vf-layout">
                 <div class="vf-main">
                     <section class="vf-section"><h3><i class="fi fi-rr-marker" aria-hidden="true"></i> بيانات التسليم</h3><dl class="vf-contact"><div><dt><i class="fi fi-rr-user" aria-hidden="true"></i> المستلم</dt><dd>{{ $row['shipping_address_data']['contact_person_name'] ?? 'غير متاح' }}</dd></div><div><dt><i class="fi fi-rr-phone-call" aria-hidden="true"></i> رقم الهاتف</dt><dd>@if($phone)<a href="tel:{{ $phone }}"><bdi>{{ $row['shipping_address_data']['phone'] }}</bdi></a>@else غير متاح @endif</dd></div>@php $vfAddr = $row['shipping_address_data'] ?? []; @endphp

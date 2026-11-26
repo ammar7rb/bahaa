@@ -142,10 +142,10 @@ class VendorAccountAndInboxTest extends TestCase
         $this->assertStringNotContainsString('123321', json_encode($snapshot));
         $service->read($this->seller, 'order_alert', 'secret-order-token');
         $service->read($this->seller, 'message', '1');
-        // Owner's rule: the order alert stays lit while the order waits, even after opening it.
-        $this->assertSame(['orders' => 1, 'notifications' => 1, 'order_notifications' => 1, 'general_notifications' => 0, 'messages' => 0], $service->snapshot($this->seller)['counts']);
+        // Owner's rule: opening the order clears its alert.
+        $this->assertSame(['orders' => 1, 'notifications' => 0, 'order_notifications' => 0, 'general_notifications' => 0, 'messages' => 0], $service->snapshot($this->seller)['counts']);
         $service->readAll($this->seller);
-        $this->assertSame(1, $service->snapshot($this->seller)['counts']['order_notifications']);
+        $this->assertSame(0, $service->snapshot($this->seller)['counts']['order_notifications']);
         $this->assertSame('pending', DB::table('orders')->value('order_status'));
         $this->assertSame('unpaid', DB::table('seller_order_insurances')->value('payment_status'));
     }

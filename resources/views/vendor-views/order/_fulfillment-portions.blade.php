@@ -36,10 +36,11 @@
                 <p class="vf-portion-hint">{{ $vfHints[$vfStatus] ?? '' }}</p>
             </div>
             <div class="vf-portion-meta">
-                <span class="vf-pill vf-pill--{{ $vfClosed ? 'danger' : ($vfStatus === 'delivered' ? 'success' : 'info') }}">{{ $portion['status_label'] ?? $vfStatus }}</span>
-                <span class="vf-portion-amount">
-                    <small>{{ $vfClosed ? 'القيمة المسجلة (غير مستحقة)' : 'مستحقك من هذا الجزء' }}</small>
-                    <b>{{ webCurrencyConverter($portion['amount']) }}</b>
+                {{-- The stage is shown once, in the steps below; no separate status pill. --}}
+                <span class="vf-portion-amount {{ $vfClosed ? 'is-closed' : '' }}">
+                    <span class="vf-portion-amount-icon" aria-hidden="true"><i class="fi fi-rr-wallet"></i></span>
+                    <span class="vf-portion-amount-copy"><small>{{ $vfClosed ? 'القيمة المسجلة (غير مستحقة)' : 'مستحقك من هذا الجزء' }}</small>
+                    <b>{{ webCurrencyConverter($portion['amount']) }}</b></span>
                     @if(isset($portion['vendor_merchandise_amount']))<small class="vf-portion-split"><bdi>{{ webCurrencyConverter((float) $portion['vendor_merchandise_amount']) }}</bdi> منتجات + <bdi>{{ webCurrencyConverter((float) $portion['vendor_shipping_amount']) }}</bdi> شحن</small>@endif
                 </span>
             </div>
