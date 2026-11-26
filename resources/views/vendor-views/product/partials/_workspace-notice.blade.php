@@ -11,7 +11,7 @@
             <span class="badge {{ $vendorInSlot ? 'badge-soft-success' : 'badge-soft-warning' }} mt-2">{{ $vendorInSlot ? 'داخل مساحة إعلانية' : 'خارج المساحة الإعلانية' }}</span>
             @unless($vendorInSlot)
                 <p class="mb-0 mt-2">المنتج ظاهر للعملاء، لكن طلباته لن تظهر لك إلا بعد وضعه في مساحة إعلانية.
-                    <a href="{{ route('vendor.products.list', ['type' => 'all', 'section' => 'slots']) }}">{{ translate('phase5_manage_spaces') }}</a></p>
+                    <a href="{{ route('vendor.packages.slots') }}">{{ translate('phase5_manage_spaces') }}</a></p>
             @endunless
             @if(!$vendorShownActive)
                 <p class="mb-0 mt-2">هذا الإعلان موقوف حالياً ولا يظهر للعملاء.</p>

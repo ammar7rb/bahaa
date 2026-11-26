@@ -67,7 +67,7 @@
                     @if($privateWorkspace)<span class="vp-ref" title="رقم الإعلان">AD-{{ $privateWorkspace->private_reference }}</span>@endif
                     <span class="vp-tag {{ $shownActive ? 'is-good' : 'is-bad' }}">{{ $shownActive ? 'نشط' : 'موقوف' }}</span>
                     @unless($inSlot)
-                        <a class="vp-warn" href="{{ route('vendor.products.list', ['type' => 'all', 'section' => 'slots']) }}"
+                        <a class="vp-warn" href="{{ route('vendor.packages.slots') }}"
                            title="المنتج خارج المساحة الإعلانية: طلباته مش هتوصلك إلا بعد وضعه في مساحة. اضغط لإدارة المساحات."
                            aria-label="المنتج خارج المساحة الإعلانية، إدارة المساحات">!</a>
                     @endunless

@@ -36,6 +36,23 @@ class AccountReviewRound4Test extends TestCase
         }
     }
 
+    // A product with one picture must be publishable and show it on its page.
+
+    public function test_a_single_picture_also_becomes_the_gallery(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+        $disk->put('product/thumbnail/one.webp', 'image');
+        $service = app(\App\Services\ProductService::class);
+
+        $this->assertSame([['image_name' => 'one.webp', 'storage' => 'public']], $service->galleryOrMainImage([], 'one.webp', 'public'));
+        $disk->assertExists('product/one.webp');
+        $kept = [['image_name' => 'two.webp', 'storage' => 'public']];
+        $this->assertSame($kept, $service->galleryOrMainImage($kept, 'one.webp', 'public'));
+        $this->assertSame([], $service->galleryOrMainImage([], 'missing.webp', 'public'));
+        $this->assertSame([], $service->galleryOrMainImage([], null, 'public'));
+    }
+
     // 25. Every admin page can be printed, and every table on it.
 
     public function test_the_admin_panel_has_print_buttons(): void

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Events\RestockProductNotificationEvent;
 use App\Models\Color;
 use App\Traits\FileManagerTrait;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Rap2hpoutre\FastExcel\FastExcel;
 
@@ -13,6 +14,21 @@ class ProductService
     use FileManagerTrait;
 
     public function __construct(private readonly Color $color) {}
+
+    /**
+     * A product whose only picture is the main one still needs it in the gallery:
+     * the product page shows the gallery, and publishing requires at least one image.
+     */
+    public function galleryOrMainImage(array $images, ?string $thumbnail, ?string $disk = null): array
+    {
+        if ($images || !$thumbnail || $thumbnail === 'def.png') return $images;
+        $disk = $disk ?: (config('filesystems.disks.default') ?? 'public');
+        $files = Storage::disk($disk);
+        if (!$files->exists('product/thumbnail/'.$thumbnail)) return $images;
+        if (!$files->exists('product/'.$thumbnail)) $files->copy('product/thumbnail/'.$thumbnail, 'product/'.$thumbnail);
+
+        return [['image_name' => $thumbnail, 'storage' => $disk]];
+    }
 
     public function getProcessedImages(object $request): array
     {
@@ -575,6 +591,7 @@ class ProductService
             app(ProductDateComplianceService::class)->normalized($request->only(['production_date', 'expiry_date', 'no_production_expiry_dates']), $addedBy === 'seller')
         );
 
+        $thumbnail = $request->hasFile('image') ? $this->upload(dir: 'product/thumbnail/', format: 'webp', image: $request['image']) : $request->existing_thumbnail;
         return array_merge([
             'added_by' => $addedBy,
             'user_id' => $addedBy == 'admin' ? auth('admin')->id() : auth('seller')->id(),
@@ -628,8 +645,8 @@ class ProductService
             'multiply_qty' => $addedBy === 'admin' && $request['product_type'] == 'physical'
                 ? ($request->input('multiply_qty') == 'on' ? 1 : 0) : 0,
             'color_image' => json_encode($processedImages['colored_image_names']),
-            'images' => json_encode($processedImages['image_names']),
-            'thumbnail' => $request->hasFile('image') ? $this->upload(dir: 'product/thumbnail/', format: 'webp', image: $request['image']) : $request->existing_thumbnail,
+            'images' => json_encode($this->galleryOrMainImage($processedImages['image_names'], $thumbnail)),
+            'thumbnail' => $thumbnail,
             'thumbnail_storage_type' => $request->hasFile('image') ? $storage : null,
             'preview_file' => $previewFile,
             'preview_file_storage_type' => $addedBy === 'seller' ? ($previewFile ? $storage : null) : ($request->has('image') ? $storage : $request->get('existing_preview_file_storage_type')),
@@ -734,6 +751,10 @@ class ProductService
                 'thumbnail_storage_type' => $storage,
             ];
         }
+
+        $dataArray['images'] = json_encode($this->galleryOrMainImage($processedImages['image_names'],
+            $dataArray['thumbnail'] ?? $product->thumbnail,
+            $dataArray['thumbnail_storage_type'] ?? $product->thumbnail_storage_type));
         if ($file = $request->file('preview_file')) {
             $dataArray += [
                 'preview_file' => $preserveFiles
