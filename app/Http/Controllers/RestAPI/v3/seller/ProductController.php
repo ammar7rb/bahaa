@@ -1948,34 +1948,6 @@ class ProductController extends Controller
         return response()->json(['message' => translate($successMessage)]);
     }
 
-    public function status_update(Request $request):JsonResponse
-    {
-        $request->validate(['id' => 'required|integer|min:1', 'status' => 'required|in:0,1']);
-        $seller = $request->seller;
-        $product = Product::withCount('reviews')->where(['added_by' => 'seller', 'user_id' => $seller->id])->find($request->id);
-        if (!$product) {
-            return response()->json(['message' => translate('invalid_prodcut')], 403);
-        }
-        if ((int) $request->status === 1 && $product->getRawOriginal('seller_review_status') === \App\Services\SellerProductReviewService::SUSPENDED) {
-            return response()->json(['errors' => [['code' => 'product_suspended_by_admin', 'message' => 'أوقفت الإدارة هذا المنتج، ولا يمكن إعادة نشره إلا بعد موافقتها. تواصل مع الدعم الفني.']]], 403);
-        }
-        if ((int) $request->status === 1 && (int) $product->request_status === 1) {
-            if (!$product->no_production_expiry_dates && (! $product->expiry_date || ! $product->expiry_date->isFuture())) {
-                return response()->json(['errors' => [['code' => 'product_is_expired', 'message' => translate('product_is_expired')]]], 403);
-            }
-        }
-        if (!((int) $request->status === 1 && (int) $product->request_status === 0)
-            && !app(\App\Services\SellerProductReviewService::class)->setSellerVisibility($product, (int) $request->status === 1)) {
-            return response()->json(['message' => translate('product_must_be_approved_before_publication')], 403);
-        }
-        app(\App\Services\VendorProductWorkspaceService::class)->rememberVendorVisibility($product, (int) $request->status === 1);
-
-        return response()->json([
-            'success' => translate('status_update_successfully'),
-            'publication' => ['source' => 'product_approval', 'expires_at' => null],
-        ], 200);
-    }
-
     public function delete(Request $request, $id):JsonResponse
     {
         $seller = $request->seller;

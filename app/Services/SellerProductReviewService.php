@@ -118,10 +118,6 @@ class SellerProductReviewService
                 }
             }
         }
-        if ($status === self::APPROVED_PUBLISHED && config('vendor_product_workspace.enabled')) {
-            $workspaceService = app(VendorProductWorkspaceService::class);
-            if ($workspaceService->hiddenByVendor($workspaceService->state($product))) $data['status'] = 0;
-        }
         $data['seller_review_status'] = $status;
         if ($status === self::SUBMITTED) {
             $data['seller_submitted_at'] = $now;
@@ -192,34 +188,6 @@ class SellerProductReviewService
     public function statuses(): array
     {
         return [self::SUBMITTED, self::UNDER_REVIEW, self::APPROVED_PUBLISHED, self::SUSPENDED, self::REJECTED, self::DELETED];
-    }
-
-    public function setSellerVisibility(Product $product, bool $visible): bool
-    {
-        return DB::transaction(function () use ($product, $visible) {
-            Seller::whereKey($product->user_id)->lockForUpdate()->firstOrFail();
-            $product = Product::withoutGlobalScopes()->whereKey($product->getRawOriginal('id') ?: $product->id)
-                ->where('added_by', 'seller')->where('user_id', $product->user_id)->lockForUpdate()->first();
-            if (!$product) {
-                return false;
-            }
-            if ($visible) {
-                $workspace = app(VendorProductWorkspaceService::class)->state($product);
-                $blockedStates = [self::SUSPENDED, self::REJECTED, self::DELETED];
-                if ((int) $product->request_status !== 1
-                    || in_array($product->getRawOriginal('seller_review_status'), $blockedStates, true)
-                    || $workspace?->publication_suspended
-                    || in_array($workspace?->review_state, $blockedStates, true)) {
-                    return false;
-                }
-            }
-
-            $saved = $product->forceFill(['status' => (int) $visible])->save();
-            if ($saved) {
-                DB::afterCommit(fn () => cacheRemoveByType(type: 'products'));
-            }
-            return $saved;
-        });
     }
 
     /** Return human-readable content fields that actually changed in a seller update. */

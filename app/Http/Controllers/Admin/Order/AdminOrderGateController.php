@@ -94,6 +94,14 @@ class AdminOrderGateController extends Controller
             'items.*.expected_delivery_at' => ['required', 'date', 'after_or_equal:today'],
             'items.*.vendor_payment_due_at' => ['required', 'date', 'after_or_equal:today'],
         ]);
+        // With per-product dates the vendor still gets one date each for the order: the latest ones typed.
+        if ($request->boolean('custom_line_dates')) {
+            $latest = fn (string $field) => collect($data['items'])->pluck($field)
+                ->map(fn ($value) => \Carbon\Carbon::parse($value)->format('Y-m-d'))->max();
+            $data['shipping_expected_delivery_date'] = $latest('expected_delivery_at');
+            $data['shipping_settlement_due_at'] = $latest('vendor_payment_due_at');
+            unset($data['sales_settlement_due_at']);
+        }
         try {
             $this->service->approveAndRelease(Order::findOrFail($id), $data, (int) auth('admin')->id());
             ToastMagic::success('تم اعتماد الطلب وإرساله إلى التاجر.');
@@ -165,8 +173,6 @@ class AdminOrderGateController extends Controller
             return ($parsed && $parsed->gte($today) ? $parsed : $today->copy()->addDays(7))->format('Y-m-d');
         };
         $delivery = $date($deliveryDate ?: ($order->expected_delivery_date ?: $order->shipping_eta_to));
-        $settlement = $date($order->sales_settlement_due_at ?: $order->shipping_settlement_due_at ?: $delivery);
-        if ($settlement < $delivery) $settlement = $delivery;
         // Vendor payout date: typed by the admin, or delivery + the settlement hold (working days, max 15).
         $payout = $payoutDate
             ? \Carbon\Carbon::parse($payoutDate)->format('Y-m-d')
@@ -188,7 +194,9 @@ class AdminOrderGateController extends Controller
             'vendor_pricing_mode' => 'amount',
             'shipping_seller_entitlement' => $shippingDue,
             'shipping_expected_delivery_date' => $delivery,
-            'shipping_settlement_due_at' => $settlement,
+            // The admin's payout date applies to the goods and the shipping dues; the date
+            // saved at checkout (from the settings) must never override it.
+            'shipping_settlement_due_at' => $payout,
             'sales_settlement_due_at' => $payout,
             'items' => $items,
         ], (int) auth('admin')->id());

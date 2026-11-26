@@ -789,50 +789,6 @@ class ProductController extends BaseController
         ]);
     }
 
-    public function updateStatus(Request $request): JsonResponse
-    {
-        // An unchecked switch is not submitted at all, which means "turn it off".
-        $request->merge(['status' => $request->input('status', 0)]);
-        $input = $request->validate(['id' => 'required|integer|min:1', 'status' => 'required|in:0,1']);
-        $status = (int) $input['status'];
-        $productId = $input['id'];
-        // added_by is required: an in-house product may share the vendor's numeric user_id.
-        $product = $this->productRepo->getFirstWhere(params: ['id' => $productId, 'added_by' => 'seller', 'user_id' => auth('seller')->id()]);
-        $success = 0;
-
-        if (! $product) {
-            return response()->json([
-                'success' => 0,
-                'code' => 'seller_product_not_found',
-                'message' => translate('seller_product_not_found'),
-            ], 404);
-        }
-        if ($status === 1 && $product->getRawOriginal('seller_review_status') === SellerProductReviewService::SUSPENDED) {
-            return response()->json([
-                'success' => 0,
-                'code' => 'product_suspended_by_admin',
-                'message' => 'أوقفت الإدارة هذا المنتج، ولا يمكن إعادة نشره إلا بعد موافقتها. تواصل مع الدعم الفني.',
-            ], 403);
-        }
-
-        if ((int) $product['request_status'] === 0) {
-            // Still under administration review: customers do not see it yet. The switch is
-            // remembered, so approval publishes it only if the vendor left it on.
-            if ($status === 0) app(SellerProductReviewService::class)->setSellerVisibility($product, false);
-            app(\App\Services\VendorProductWorkspaceService::class)->rememberVendorVisibility($product, $status === 1);
-            return response()->json(['success' => 1, 'message' => $status === 1 ? 'تم نشر المنتج بنجاح' : 'تم إيقاف ظهور المنتج']);
-        }
-        if ($status === 0 || ($product->no_production_expiry_dates || $product->expiry_date?->isFuture())) {
-            $success = (int) app(SellerProductReviewService::class)->setSellerVisibility($product, $status === 1);
-            if ($success) app(\App\Services\VendorProductWorkspaceService::class)->rememberVendorVisibility($product, $status === 1);
-        }
-
-        return response()->json([
-            'success' => $success,
-            'message' => $success ? translate('status_updated_successfully') : translate('product_must_be_approved_and_not_expired'),
-        ], 200);
-    }
-
     public function getBarcodeView(Request $request, string|int $id): View|RedirectResponse
     {
         if ($request['limit'] > 270) {

@@ -158,6 +158,97 @@ class OrderItemReassignmentFinancialTest extends TestCase
         $this->assertSame(0, DB::table('order_reassignment_transfers')->count());
     }
 
+    /** Owner report: the vendor received the dates from the settings, not the ones the admin typed. */
+    public function test_the_dates_typed_by_the_admin_are_the_ones_the_vendor_receives(): void
+    {
+        $this->prepareSingleVendorRelease();
+        $delivery = now()->addDays(3)->format('Y-m-d');
+        $payout = now()->addDays(5)->format('Y-m-d');
+
+        app(\App\Http\Controllers\Admin\Order\AdminOrderGateController::class)->completeCheckout(
+            \Illuminate\Http\Request::create('/', 'POST', ['parts' => [1 => ['vendor_order_amount' => 60,
+                'shipping_seller_entitlement' => 10, 'delivery_date' => $delivery, 'payout_date' => $payout]]]), 1);
+
+        $this->assertSame([], session('errors')?->all() ?? []);
+        $this->assertVendorReceives($delivery, $payout);
+    }
+
+    public function test_the_review_form_dates_reach_the_vendor(): void
+    {
+        $this->assertReviewFormDates(false);
+    }
+
+    public function test_per_product_dates_reach_the_vendor(): void
+    {
+        $this->assertReviewFormDates(true);
+    }
+
+    private function assertReviewFormDates(bool $custom): void
+    {
+        $this->prepareSingleVendorRelease();
+        $delivery = now()->addDays(4)->format('Y-m-d');
+        $payout = now()->addDays(9)->format('Y-m-d');
+        $price = app(\App\Services\OrderVendorPricingService::class)->summary(Order::findOrFail(1), null, true)['lines'][0]['vendor_unit_price'];
+        $line = ['vendor_unit_price' => $price, 'shipping_customer_cost' => 10, 'shipping_vendor_cost' => 5,
+            'expected_delivery_at' => $delivery, 'vendor_payment_due_at' => $payout];
+        // With per-product dates the two top fields still hold the prefilled values.
+        $top = $custom ? now()->addDays(20)->format('Y-m-d') : null;
+        $data = ['review_version' => app(\App\Services\AdminOrderGateService::class)->reviewVersion(Order::findOrFail(1)),
+            'shipping_seller_entitlement' => 10, 'vendor_order_amount' => 60,
+            'shipping_expected_delivery_date' => $top ?: $delivery, 'shipping_settlement_due_at' => $top ?: $payout,
+            'items' => [1 => $line, 2 => $line]] + ($custom ? ['custom_line_dates' => 1] : []);
+
+        app(\App\Http\Controllers\Admin\Order\AdminOrderGateController::class)
+            ->approveAndRelease(\Illuminate\Http\Request::create('/', 'POST', $data), 1);
+
+        $this->assertSame([], session('errors')?->all() ?? []);
+        $this->assertVendorReceives($delivery, $payout);
+    }
+
+    private function prepareSingleVendorRelease(): void
+    {
+        $this->table('sellers', ['status']);
+        $this->table('order_risk_investigations', ['order_id', 'status']);
+        $this->table('order_insurances', ['order_id']);
+        $this->table('seller_order_insurances', ['order_id']);
+        $this->table('post_purchase_invoices', ['order_id']);
+        $this->table('order_shipping_decisions', explode(' ', 'order_id admin_id previous_mode mode assignment_status customer_cost seller_cost seller_entitlement service_name tracking_number expected_delivery_date instructions note'));
+        $this->table('order_admin_gate_decisions', ['order_id', 'admin_id', 'action', 'status_before', 'status_after', 'shipping_decision_id', 'note', 'snapshot']);
+        $this->table('order_logistics_events', ['order_id', 'event_type', 'note', 'metadata']);
+        Schema::table('products', fn (Blueprint $table) => $table->integer('request_status')->default(1));
+        Schema::table('orders', function (Blueprint $table) {
+            foreach (explode(' ', 'is_guest expected_delivery_date shipping_eta_to shipping_fulfillment_mode shipping_due_separated shipping_due_override_reason shipping_method_id delivery_service_name shipping_responsibility shipping_decision_note pickup_address_snapshot customer_address_snapshot shipping_responsible_party shipping_operational_status') as $column) {
+                $table->text($column)->nullable();
+            }
+        });
+        DB::table('sellers')->insert(['id' => 10, 'status' => 'approved']);
+        // What checkout saved from the settings, before the admin chose anything.
+        $fromSettings = now()->addDays(30)->format('Y-m-d H:i:s');
+        DB::table('orders')->where('id', 1)->update(['order_status' => 'pending', 'commerce_flow_status' => 'pending_admin_review',
+            'shipment_reference' => null, 'shipping_eta_to' => $fromSettings,
+            'sales_settlement_due_at' => $fromSettings, 'shipping_settlement_due_at' => $fromSettings]);
+        DB::table('order_work_items')->update(['status' => 'awaiting_admin']);
+        DB::table('order_vendor_pricings')->delete();
+        config(['vendor_order_eligibility.enabled' => false, 'order_commerce.features.vendor_subscription_order_gate' => false]);
+        $sellerResponse = Mockery::mock(\App\Services\SellerShippingResponseService::class);
+        $sellerResponse->shouldReceive('startResponseWindow')->once();
+        $this->app->instance(\App\Services\SellerShippingResponseService::class, $sellerResponse);
+    }
+
+    private function assertVendorReceives(string $delivery, string $payout): void
+    {
+        $order = Order::findOrFail(1);
+        $this->assertSame('approved', $order->admin_order_review_status);
+        $shown = app(\App\Services\VendorOrderPresentationService::class)->order($order, false)['shipping_assignment'];
+        $this->assertSame($delivery, $shown['expected_delivery_date']);
+        $this->assertStringStartsWith($payout, $shown['sales_due_at']);
+        $this->assertStringStartsWith($payout, $shown['shipping_due_at']);
+        foreach (\App\Models\OrderWorkItem::where('order_id', 1)->get() as $item) {
+            $this->assertSame($delivery, $item->expected_delivery_at->format('Y-m-d'));
+            $this->assertSame($payout, $item->vendor_payment_due_at->format('Y-m-d'));
+        }
+    }
+
     public function test_approval_applies_the_saved_choice_and_releases_each_part_once(): void
     {
         $this->table('sellers', ['status']);

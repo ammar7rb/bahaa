@@ -59,7 +59,6 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
                 Route::get('list', 'list');
                 Route::get('stock-out-list', 'stock_out_list');
                 Route::get('stock-violations', 'stock_violations');
-                Route::get('status-update', 'status_update');
                 Route::get('edit/{id}', 'edit');
                 Route::put('update/{id}', 'update');
                 Route::delete('delete/{id}', 'delete');

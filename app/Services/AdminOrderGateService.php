@@ -96,13 +96,16 @@ class AdminOrderGateService
             'seller_shipping_allocation' => $entitlement,
             'platform_shipping_margin' => max(0, (float) $locked->shipping_cost - $entitlement),
         ])->save();
-        if (!empty($data['sales_settlement_due_at'])) {
-            $locked->forceFill(['sales_settlement_due_at' => \Carbon\Carbon::parse($data['sales_settlement_due_at'])])->save();
-        }
         app(ShippingPromiseService::class)->updateSettlementDueDate(
             $locked, \Carbon\Carbon::parse($data['shipping_settlement_due_at']),
             'اعتماد بيانات المراجعة وإرسال الطلب إلى التاجر', $adminId
         );
+        // Applied after the shipping date, which would otherwise overwrite it.
+        if (!empty($data['sales_settlement_due_at'])) {
+            $sales = \Carbon\Carbon::parse($data['sales_settlement_due_at']);
+            $locked->forceFill(['sales_settlement_due_at' => $sales,
+                'shipping_due_separated' => !$sales->isSameDay(\Carbon\Carbon::parse($data['shipping_settlement_due_at']))])->save();
+        }
         app(OrderFinancialAuditService::class)->record($locked->fresh(), 'shipping_assigned', 'order_shipping_decisions', $assignment->shipping_decision_id,
             ['financial_before'=>$before, 'financial_after'=>$locked->fresh()->only(array_keys($before))], $adminId);
         $assignment->update(['snapshot' => array_merge($assignment->snapshot ?? [], [

@@ -80,30 +80,12 @@
                         <div class="alert alert-soft-danger py-2 px-3 mt-2 mb-0 fs-12">{{ translate('seller_product_review_reason') }}: {{ $sellerReviewReason }}</div>
                     @endif
                 @endunless
-                @if($privateWorkspace && !$shownActive)<p class="small text-muted mb-0 mt-2">أوقفت هذا الإعلان، ولن يظهر للعملاء حتى تعيد تفعيله.</p>@endif
+                @if($privateWorkspace && !$shownActive)<p class="small text-muted mb-0 mt-2">هذا الإعلان موقوف حالياً ولا يظهر للعملاء.</p>@endif
             </div>
             <div class="vp-actions">
                 <a href="{{ route('vendor.products.update', [$product['id']]) }}" class="btn btn--primary"><i class="fi fi-sr-pencil" aria-hidden="true"></i> تعديل</a>
                 @if(config('vendor_advertising.creation_slots_enabled') && (int) $product['status'] !== 1 && !$privateWorkspace?->legacy_exempt)
                     <a class="btn btn-outline-primary" href="{{ route('vendor.packages.slots') }}"><i class="fi fi-rr-apps" aria-hidden="true"></i> إدارة النشر والمساحات</a>
-                @else
-                    <form action="{{ route('vendor.products.status-update') }}" method="post" data-from="product-status" id="product-status{{ $product['id'] }}-form" class="admin-product-status-form">
-                        @csrf
-                        <input type="hidden" name="id" value="{{ $product['id'] }}">
-                        <label class="form-control mb-0 d-flex gap-2 align-items-center w-max-content h-40">
-                            <span class="fw-semibold">الظهور</span>
-                            <label class="switcher">
-                                <input type="checkbox" class="switcher_input toggle-switch-message" name="status" id="product-status{{ $product['id'] }}" value="1" {{ $product['status'] == 1 ? 'checked' : '' }}
-                                       data-modal-id="toggle-status-modal" data-toggle-id="product-status{{ $product['id'] }}"
-                                       data-on-image="product-status-on.png" data-off-image="product-status-off.png"
-                                       data-on-title="{{ translate('Want_to_Turn_ON').' '.str_replace("'", '`', $product['name']).' '.translate('status') }}"
-                                       data-off-title="{{ translate('Want_to_Turn_OFF').' '.str_replace("'", '`', $product['name']).' '.translate('status') }}"
-                                       data-on-message="<p>{{ translate('if_enabled_this_product_will_be_available_on_the_website_and_customer_app') }}</p>"
-                                       data-off-message="<p>{{ translate('if_disabled_this_product_will_be_hidden_from_the_website_and_customer_app') }}</p>">
-                                <span class="switcher_control"></span>
-                            </label>
-                        </label>
-                    </form>
                 @endif
                 @if($productActive && $isActive)
                     <a class="btn btn-outline-secondary vp-icon-btn" href="{{ route('product', $product['slug']) }}" target="_blank" rel="noopener" title="عرض في الموقع" aria-label="عرض في الموقع"><i class="fi fi-rr-globe" aria-hidden="true"></i></a>

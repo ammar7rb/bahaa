@@ -193,7 +193,6 @@ Route::group(['namespace' => 'RestAPI\v3\seller', 'prefix' => 'v3/seller', 'midd
                 Route::get('details/{id}', 'details');
                 Route::get('stock-out-list', 'stock_out_list');
                 Route::get('stock-violations', 'stockViolations');
-                Route::put('status-update', 'status_update');
                 Route::get('edit/{id}', 'edit');
                 Route::put('update/{id}', 'updateProduct');
                 Route::get('review-list/{id}', 'review_list');

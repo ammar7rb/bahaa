@@ -14,7 +14,7 @@
                     <a href="{{ route('vendor.products.list', ['type' => 'all', 'section' => 'slots']) }}">{{ translate('phase5_manage_spaces') }}</a></p>
             @endunless
             @if(!$vendorShownActive)
-                <p class="mb-0 mt-2">أوقفت هذا الإعلان، ولن يظهر للعملاء حتى تعيد تفعيله.</p>
+                <p class="mb-0 mt-2">هذا الإعلان موقوف حالياً ولا يظهر للعملاء.</p>
             @endif
             @if($vendorWorkspace->legacy_exempt)
                 <p class="mb-0 mt-2">{{ translate('legacy_vendor_product_permanent_exemption') }}</p>

@@ -4,7 +4,7 @@ namespace Tests\Unit;
 
 use Tests\TestCase;
 
-/** Review file "مراجعه1": buy-now sign-up, product visibility switch, admin printing. */
+/** Review file "مراجعه1": buy-now sign-up, no vendor visibility option, admin printing. */
 class AccountReviewRound4Test extends TestCase
 {
     private function source(string $path): string
@@ -23,22 +23,17 @@ class AccountReviewRound4Test extends TestCase
         $this->assertStringContainsString("custom.js') }}?v=8", $this->source('resources/themes/theme_sigma_care/theme-views/layouts/main-script.blade.php'));
     }
 
-    // 19. The vendor visibility switch sends and remembers "off".
+    // The vendor has no show/hide option at all (owner's decision).
 
-    public function test_an_unchecked_switch_means_off_and_approval_respects_it(): void
+    public function test_the_vendor_has_no_visibility_option(): void
     {
-        $controller = $this->source('app/Http/Controllers/Vendor/Product/ProductController.php');
-        $this->assertStringContainsString("\$request->merge(['status' => \$request->input('status', 0)]);", $controller);
-        $this->assertStringContainsString('rememberVendorVisibility($product, $status === 1)', $controller);
-        $this->assertStringContainsString('hiddenByVendor', $this->source('app/Services/SellerProductReviewService.php'));
-
-        $state = new \App\Models\VendorProductWorkspace();
-        $service = app(\App\Services\VendorProductWorkspaceService::class);
-        $state->seller_content = ['name' => 'x'];
-        $this->assertFalse($service->hiddenByVendor($state));
-        $state->seller_content = ['name' => 'x', 'vendor_hidden' => true];
-        $this->assertTrue($service->hiddenByVendor($state));
-        $this->assertFalse($service->hiddenByVendor(null));
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('vendor.products.status-update'));
+        foreach (app('router')->getRoutes() as $route) {
+            $this->assertStringNotContainsString('seller\\ProductController@status_update', $route->getActionName());
+        }
+        foreach (['list', 'stock-limit-list', 'view'] as $view) {
+            $this->assertStringNotContainsString('status-update', $this->source("resources/views/vendor-views/product/{$view}.blade.php"));
+        }
     }
 
     // 25. Every admin page can be printed, and every table on it.

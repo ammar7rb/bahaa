@@ -233,7 +233,7 @@
                             <output data-co-net>—</output>
                         </div>
                         <label>أقصى موعد للتسليم
-                            <input class="form-control" type="date" name="parts[{{ $part->id }}][delivery_date]" min="{{ $coToday->format('Y-m-d') }}" required value="{{ $deliveryDefault }}" data-co-delivery>
+                            <input class="form-control" type="date" name="parts[{{ $part->id }}][delivery_date]" min="{{ $coToday->format('Y-m-d') }}" required value="{{ old('parts.'.$part->id.'.delivery_date', $deliveryDefault) }}" data-co-delivery>
                         </label>
                         <label>تاريخ سداد المستحقات
                             <input class="form-control" type="date" name="parts[{{ $part->id }}][payout_date]" min="{{ $coToday->format('Y-m-d') }}" required value="{{ old('parts.'.$part->id.'.payout_date', $coPayoutDate($deliveryDefault)) }}" data-co-payout title="محسوب تلقائيًا من موعد التسليم + مدة تعليق المبيعات، وتقدر تعدّله">

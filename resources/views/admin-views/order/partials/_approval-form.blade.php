@@ -47,7 +47,7 @@
         @endif
         <details class="vendor-review__details mt-3" data-line-settings @if($customLines) open @endif>
             <summary><i class="fi fi-rr-box" aria-hidden="true"></i> تفاصيل المنتجات <span class="text-muted">· {{ count($pricing['lines']) }} منتج</span></summary>
-            <label class="mt-3"><input type="checkbox" data-custom-lines @checked($customLines)> تخصيص الشحن والمواعيد لكل منتج</label>
+            <label class="mt-3"><input type="checkbox" name="custom_line_dates" value="1" data-custom-lines @checked($customLines)> تخصيص الشحن والمواعيد لكل منتج</label>
             <p class="small text-muted">تطبق المواعيد أعلاه على جميع المنتجات، ويُسند الشحن لأول منتج. فعّل التخصيص إذا احتجت توزيعًا مختلفًا.</p>
             <noscript><p class="text-warning">راجع المواعيد والشحن لكل منتج هنا قبل الإرسال.</p></noscript>
             @foreach($pricing['lines'] as $line)

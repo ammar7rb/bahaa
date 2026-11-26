@@ -786,45 +786,6 @@ class ProductController extends Controller
         return null;
     }
 
-    public function status_update(Request $request):JsonResponse
-    {
-        $data = Helpers::get_seller_by_token($request);
-        if ($data['success'] == 1) {
-            $seller = $data['data'];
-        } else {
-            return response()->json([
-                'auth-001' => translate('Your existing session token does not authorize you any more')
-            ], 401);
-        }
-
-        $product = Product::where(['added_by' => 'seller', 'user_id' => $seller->id])->find($request->id);
-        if (! $product) {
-            return response()->json(['message' => translate('seller_product_not_found')], 404);
-        }
-        $request->validate(['status' => 'required|in:0,1']);
-        if ((int) $request->status === 1 && $product->getRawOriginal('seller_review_status') === \App\Services\SellerProductReviewService::SUSPENDED) {
-            return response()->json(['errors' => [['code' => 'product_suspended_by_admin', 'message' => 'أوقفت الإدارة هذا المنتج، ولا يمكن إعادة نشره إلا بعد موافقتها.']]], 403);
-        }
-        if ((int) $request->status === 1 && (int) $product->request_status !== 1) {
-            return response()->json([
-                'errors' => [[
-                    'code' => 'product_must_be_approved_before_publication',
-                    'message' => translate('product_must_be_approved_before_publication'),
-                ]],
-            ], 403);
-        }
-        if ((int) $request->status === 1 && (! $product->expiry_date || ! $product->expiry_date->isFuture())) {
-            return response()->json(['errors' => [['code' => 'product_is_expired', 'message' => translate('product_is_expired')]]], 403);
-        }
-        if (!app(\App\Services\SellerProductReviewService::class)->setSellerVisibility($product, (int) $request->status === 1)) {
-            return response()->json(['message' => translate('product_must_be_approved_before_publication')], 403);
-        }
-
-        return response()->json([
-            'success' => translate('updated successfully'),
-        ], 200);
-    }
-
     public function delete(Request $request, $id):JsonResponse
     {
         $data = Helpers::get_seller_by_token($request);

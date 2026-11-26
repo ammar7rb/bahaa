@@ -67,9 +67,6 @@
                                 @endif
 
                                 <!-- <th class="text-center text-capitalize">{{ translate('verify_status') }}</th> -->
-                                @if($type != 'new-request' )
-                                <th class="text-center text-capitalize">{{ translate('vendor_product_visibility') }}</th>
-                                @endif
                                 <th class="text-center">{{ translate('action') }}</th>
                             </tr>
                             </thead>
@@ -145,32 +142,6 @@
                                                         <span>{{ translate('N/A') }}</span>
                                                     @endforelse
                                                 </span>
-                                        </td>
-                                    @endif
-                                    @if($type != 'new-request' )
-                                        <td class="text-center">
-                                            @php($productName = str_replace("'",'`',$product['name']))
-                                            <form action="{{ route('vendor.products.status-update') }}" method="post" data-from="product-status"
-                                                  id="product-status{{ $product['id']}}-form" class="admin-product-status-form">
-                                                @csrf
-                                                <input type="hidden" name="id" value="{{ $product['id']}}">
-                                                <label class="switcher mx-auto">
-                                                    <input type="checkbox" class="switcher_input toggle-switch-message"
-                                                           name="status"
-                                                           id="product-status{{ $product['id'] }}" value="1"
-                                                           {{-- The vendor sees a product under review as published; customers see it after approval. --}}
-                                                           @checked(!in_array($product->getRawOriginal('seller_review_status'), ['suspended', 'rejected', 'deleted'], true) && ((int) $product['status'] === 1 || (int) $product->request_status === 0))
-                                                           data-modal-id="toggle-status-modal"
-                                                           data-toggle-id="product-status{{ $product['id'] }}"
-                                                           data-on-image="product-status-on.png"
-                                                           data-off-image="product-status-off.png"
-                                                           data-on-title="{{ translate('Want_to_Turn_ON').' '.$productName.' '.translate('status') }}"
-                                                           data-off-title="{{ translate('Want_to_Turn_OFF').' '.$productName.' '.translate('status') }}"
-                                                           data-on-message="<p>{{ translate('if_enabled_this_product_will_be_available_on_the_website_and_customer_app') }}</p>"
-                                                           data-off-message="<p>{{ translate('if_disabled_this_product_will_be_hidden_from_the_website_and_customer_app') }}</p>">
-                                                    <span class="switcher_control"></span>
-                                                </label>
-                                            </form>
                                         </td>
                                     @endif
                                     <td>

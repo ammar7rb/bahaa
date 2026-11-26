@@ -225,7 +225,6 @@ Route::group(['middleware' => ['maintenance_mode', 'actch:admin_panel']], functi
                     Route::post('sku-combination', 'getSkuCombinationView')->name('sku-combination');
                     Route::post('digital-variation-combination', 'getDigitalVariationCombinationView')->name('digital-variation-combination');
                     Route::post('digital-variation-file-delete', 'deleteDigitalVariationFile')->name('digital-variation-file-delete');
-                    Route::post('status-update', 'updateStatus')->name('status-update');
                     Route::get('export-excel/{type}', 'exportList')->name('export-excel');
                     Route::get('view/{id}', 'getView')->name('view');
                     Route::get('barcode/{id}', 'getBarcodeView')->name('barcode');
