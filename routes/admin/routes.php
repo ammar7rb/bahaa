@@ -247,6 +247,7 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
         Route::get('snapshot', 'snapshot')->middleware('throttle:admin-workspace-snapshot')->name('snapshot');
         Route::get('notifications', 'notifications')->name('notifications');
         Route::post('notifications/read', 'notificationRead')->name('notifications.read');
+        Route::post('notifications/read-all', 'notificationReadAll')->middleware('throttle:30,1')->name('notifications.read-all');
         Route::get('subscriptions/{audience}', 'subscriptions')->whereIn('audience', ['customer', 'vendor'])->middleware('module:people')->name('subscriptions');
         Route::get('search', 'search')->middleware('throttle:admin-workspace-search')->name('search');
         Route::get('communication', 'communication')->middleware('module:people')->name('communication');

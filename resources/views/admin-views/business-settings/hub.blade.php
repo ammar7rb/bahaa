@@ -39,6 +39,7 @@
                 ['مركز الدعم والتواصل', 'fi-rr-headset', 'admin.workspace.communication', 'people'],
                 ['إرسال إشعارات إدارية', 'fi-rr-bell-ring', 'admin.settings.notifications.index', 'notification_broadcast'],
                 ['لافتات الموقع', 'fi-rr-picture', 'admin.banner.list', 'marketing'],
+                ['روابط التواصل الاجتماعي', 'fi-rr-share', 'admin.pages-and-media.social-media', 'business_settings'],
             ]],
             ['الأمان والتحليلات', 'fi fi-rr-shield-check', 'primary', [
                 ['عدد مشاهدات منتجات التجار', 'fi-rr-eye', 'admin.settings.product-views.index', 'product_view_adjust'],

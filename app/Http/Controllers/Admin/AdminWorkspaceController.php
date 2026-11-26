@@ -45,6 +45,19 @@ class AdminWorkspaceController extends Controller
         return response()->json($inbox->snapshot())->header('Cache-Control', 'private, no-store');
     }
 
+    /** Marks every unread notice of one header menu as read, so its counter goes to zero. */
+    public function notificationReadAll(Request $request, \App\Services\AdminNotificationInbox $inbox)
+    {
+        $data = $request->validate(['category' => 'required|in:'.implode(',', array_keys($inbox::CHANNELS))]);
+        $keys = $inbox->filter($inbox->items(), $data['category'])->where('unread', true)->pluck('key');
+        foreach ($keys->chunk(500) as $chunk) {
+            DB::table('admin_notification_reads')->insertOrIgnore($chunk->map(fn ($key) => [
+                'admin_id' => auth('admin')->id(), 'event_key' => $key, 'read_at' => now(),
+            ])->values()->all());
+        }
+        return response()->json(['read' => $keys->count()])->header('Cache-Control', 'private, no-store');
+    }
+
     public function subscriptions(string $audience, \App\Services\AdminDashboardSummary $summary)
     {
         abort_unless(Helpers::module_permission_check('people'), 403);

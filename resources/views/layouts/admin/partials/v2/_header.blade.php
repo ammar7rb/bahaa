@@ -63,7 +63,7 @@
                         <span class="v2-badge-dot {{ $category['count'] ? '' : 'd-none' }}" data-workspace-count="{{ $kind }}" role="status" aria-live="polite">{{ $category['count'] > 99 ? '99+' : $category['count'] }}</span>
                     </button>
                     <div class="v2-dropdown-menu admin-inbox">
-                        <div class="admin-inbox-heading"><span class="admin-inbox-heading-icon"><i class="fi fi-rr-{{ $icon }}" aria-hidden="true"></i></span><div><h4>{{ translate($label) }}</h4><span>{{ translate('workspace_notifications_hint') }}</span></div><span class="admin-inbox-total" data-workspace-preview-count="{{ $kind }}">{{ $category['count'] }}</span></div>
+                        <div class="admin-inbox-heading"><span class="admin-inbox-heading-icon"><i class="fi fi-rr-{{ $icon }}" aria-hidden="true"></i></span><div><h4>{{ translate($label) }}</h4><span>{{ translate('workspace_notifications_hint') }}</span></div><span class="admin-inbox-total" data-workspace-preview-count="{{ $kind }}">{{ $category['count'] }}</span><button type="button" class="admin-inbox-read-all" data-notice-read-all="{{ $channel }}" data-workspace-read-all="{{ $kind }}" @disabled(!$category['count']) title="اعتبر كل الإشعارات دي مقروءة">قراءة الكل</button></div>
                         <p class="admin-empty" data-inbox-status role="status" hidden></p>
                         <div class="v2-pop-scroll" data-workspace-items="{{ $kind }}">
                             @forelse($category['items'] as $item)

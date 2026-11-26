@@ -25,8 +25,10 @@ class ProductViewsController extends Controller
         $vendor = isset($data['vendor_id']) ? Seller::find($data['vendor_id']) : null;
         $products = $this->products($data)->select(['id', 'name', 'user_id'])->orderByDesc('id')
             ->paginate(25)->withQueryString();
+        // Pictures, links and vendor names need the full models; the page itself stays on the light query.
+        $details = Product::withoutGlobalScopes()->with('seller.shop')->whereIn('id', $products->pluck('id'))->get()->keyBy('id');
         return view('admin-views.business-settings.product-views', [
-            'vendors' => $vendors, 'vendor' => $vendor, 'products' => $products,
+            'vendors' => $vendors, 'vendor' => $vendor, 'products' => $products, 'details' => $details,
             'counts' => $counts->totalsForProducts($products->pluck('id')->all()),
             'preview' => session('product_view_preview'),
         ]);
@@ -34,12 +36,13 @@ class ProductViewsController extends Controller
 
     public function preview(Request $request, ProductViewCountService $counts)
     {
-        $data = $request->validate(['vendor_id' => 'required_unless:selection,all_vendors|nullable|integer|exists:sellers,id',
+        $data = $request->validate(['vendor_id' => 'nullable|integer|exists:sellers,id',
             'product_q' => 'nullable|string|max:100', 'selection' => 'required|in:selected,page,matching,all_vendors',
             'page' => 'nullable|integer|min:1',
             'product_ids' => 'required_if:selection,selected|array|max:500',
-            'product_ids.*' => 'integer|distinct', 'amount' => 'required|integer|min:1|max:1000000',
-            'reason' => 'required|string|min:5|max:500']);
+            'product_ids.*' => 'integer|distinct', 'amount' => 'required|integer|min:1|max:1000000']);
+        // The ledger keeps a fixed note; the admin who added the views is recorded with every row.
+        $data['reason'] = 'إضافة مشاهدات من الإدارة';
         // "All vendors" adds the same amount to every vendor product, regardless of vendor or search filters.
         if ($data['selection'] === 'all_vendors') $data['vendor_id'] = $data['product_q'] = null;
         $query = $this->products($data);
@@ -50,11 +53,11 @@ class ProductViewsController extends Controller
             $query->whereIn('id', $pageIds);
         }
         $products = $query->orderBy('id')->get(['id', 'name', 'user_id']);
-        if ($data['selection'] === 'all_vendors' && $products->count() > 5000) {
-            throw ValidationException::withMessages(['selection' => 'عدد المنتجات كبير جدًا لعملية واحدة؛ اختر تاجرًا محددًا.']);
+        if ($products->count() > 5000) {
+            throw ValidationException::withMessages(['selection' => 'المنتجات كتير قوي على مرة واحدة (أكتر من 5000)؛ اختار تاجر أو ابحث عن منتجات معينة.']);
         }
         if ($products->isEmpty() || ($data['selection'] === 'selected' && $products->count() !== count($data['product_ids'] ?? []))) {
-            throw ValidationException::withMessages(['selection' => 'اختر منتجات تابعة للتاجر المحدد.']);
+            throw ValidationException::withMessages(['selection' => 'حدد منتج واحد على الأقل من المنتجات المنشورة.']);
         }
         $totals = $counts->totalsForProducts($products->pluck('id')->all());
         $preview = ['key' => (string) Str::uuid(), 'vendor_id' => $data['vendor_id'] ? (int) $data['vendor_id'] : null,
@@ -104,7 +107,7 @@ class ProductViewsController extends Controller
         }, 3);
         $request->session()->forget('product_view_preview');
         return redirect()->route('admin.settings.product-views.index', array_filter(['vendor_id' => $preview['vendor_id']]))
-            ->with('success', 'أُضيفت الزيادة المستقلة لكل منتج مع تسجيل المسؤول والسبب.');
+            ->with('success', 'اتضافت المشاهدات لـ '.count($ids).' منتج، وظهرت للتاجر فورًا.');
     }
 
     private function products(array $filters)

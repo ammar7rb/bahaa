@@ -120,6 +120,7 @@
                 if (badge) {badge.textContent = category.count > 99 ? '99+' : category.count; badge.classList.toggle('d-none', category.count === 0); badge.setAttribute('aria-label', String(category.count));}
                 if (badge) { const button = badge.closest('[data-workspace-label]'); button?.setAttribute('aria-label', button.dataset.workspaceLabel + ' (' + category.count + ')'); }
                 const previewCount=document.querySelector('[data-workspace-preview-count="'+key+'"]'); if(previewCount) previewCount.textContent=category.count;
+                const readAll=document.querySelector('[data-workspace-read-all="'+key+'"]'); if(readAll) readAll.disabled=category.count===0;
                 const list = document.querySelector('[data-workspace-items="' + key + '"]');
                 if (!list) return;
                 if (list.contains(document.activeElement)) return;
@@ -130,6 +131,28 @@
         } catch (_) { document.querySelectorAll('[data-inbox-status]').forEach(status => {status.hidden=false; status.textContent=config.notificationError || config.error;}); }
         finally { refreshing = false; }
     }
+
+    // "قراءة الكل" in a header menu: every unread notice of that menu becomes read and the counter goes to zero.
+    document.addEventListener('click', async event => {
+        const button=event.target.closest('[data-notice-read-all]');
+        if(!button || !config.notificationReadAll) return;
+        event.preventDefault(); event.stopPropagation();
+        if(button.disabled) return;
+        button.disabled=true;
+        try {
+            const response=await fetch(config.notificationReadAll,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json',Accept:'application/json','X-CSRF-TOKEN':document.querySelector('meta[name="csrf-token"]').content},body:JSON.stringify({category:button.dataset.noticeReadAll})});
+            if(!response.ok) throw new Error('read-all');
+            const key=button.dataset.workspaceReadAll;
+            const badge=document.querySelector('[data-workspace-count="'+key+'"]'); if(badge){badge.textContent='0';badge.classList.add('d-none');}
+            const total=document.querySelector('[data-workspace-preview-count="'+key+'"]'); if(total) total.textContent='0';
+            document.querySelectorAll('[data-workspace-items="'+key+'"] .is-unread').forEach(item=>item.classList.remove('is-unread'));
+            refreshing=false; await refresh();
+        } catch (_) {
+            button.disabled=false;
+            const status=button.closest('.admin-inbox')?.querySelector('[data-inbox-status]');
+            if(status){status.hidden=false;status.textContent=config.notificationError || config.error;}
+        }
+    }, true);
 
     document.addEventListener('click', async event => {
         const toggle=event.target.closest('[data-notice-toggle]');
