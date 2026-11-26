@@ -1,4 +1,4 @@
-{{-- One tab bar for every vendor profile page. Clearance sale, reviews and the old settings tab are retired. --}}
+{{-- One tab bar for every vendor profile page. Clearance sale, reviews, settings and package/commission are not part of the profile. --}}
 @php
     $vendorTabActive = $vendorTabActive ?? 'overview';
     $vendorTabs = ['overview' => ['الملف', route('admin.vendors.view', $seller->id)]];
@@ -8,7 +8,6 @@
             'product' => ['المنتجات', route('admin.vendors.view', ['id' => $seller->id, 'tab' => 'product'])],
             'transaction' => ['المعاملات', route('admin.vendors.view', ['id' => $seller->id, 'tab' => 'transaction'])],
             'accounts' => ['المحفظة والمديونيات', route('admin.vendors.accounts.index', ['page' => 'list', 'seller_id' => $seller->id])],
-            'quota' => ['الباقة والعمولة', route('admin.vendors.quota-control.show', $seller->id)],
         ];
     }
 @endphp

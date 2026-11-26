@@ -23,6 +23,10 @@
                 ['جهات استلام المحفظة وInstaPay', 'fi-rr-wallet', 'admin.third-party.offline-payment-method.index', 'payment_destinations_manage'],
                 ['الضريبة ونسبة الشركة', 'fi-rr-percentage', 'admin.settings.rates.index', 'tax_manage|commission_manage'],
             ]],
+            ['سحب أموال التجار', 'fi fi-rr-money-check-edit', 'success', [
+                ['طلبات سحب التجار', 'fi-rr-hand-holding-usd', 'admin.vendors.withdraw_list', 'people'],
+                ['طرق السحب المتاحة للتجار', 'fi-rr-bank', 'admin.vendors.withdraw-method.list', 'people'],
+            ]],
             ['مستحقات التجار والغرامات', 'fi fi-rr-calendar-clock', 'warning', [
                 ['مدد تسوية مستحقات التجار', 'fi-rr-calendar-clock', 'admin.business-settings.vendor-settings.settlement', 'business_settings'],
                 ['غرامة إلغاء التاجر بعد القبول', 'fi-rr-settings-sliders', 'admin.operations.variable-rates.index', 'business_settings'],

@@ -274,7 +274,7 @@
             <div class="v2-ctx-group">
                 @foreach(['list'=>['قائمة التجار','shop'],'payments'=>['مدفوعات','wallet'],'debts'=>['الديون','receipt'],'subscriptions'=>['الاشتراكات','calendar']] as $vendorPage=>$vendorNav)
                 @if($vendorPage==='list' || (int)auth('admin')->user()->admin_role_id===1 || Helpers::module_permission_check('vendor_financial_view') || Helpers::module_permission_check('vendor_financial_manage'))
-                <a class="v2-nav-item {{ request()->is('admin/vendors/accounts/'.$vendorPage) || ($vendorPage==='list' && (request()->is('admin/vendors/view*') || request()->routeIs('admin.vendors.quota-control.show'))) ? 'v2-is-active' : '' }}" data-item="vendor-accounts-{{ $vendorPage }}" href="{{ route('admin.vendors.accounts.index',['page'=>$vendorPage]) }}"><span class="v2-nav-btn"><span class="v2-nav-icon" aria-hidden="true"><i class="fi fi-rr-{{ $vendorNav[1] }}"></i></span><span class="v2-nav-label">{{ $vendorNav[0] }}</span></span></a>
+                <a class="v2-nav-item {{ request()->is('admin/vendors/accounts/'.$vendorPage) || ($vendorPage==='list' && (request()->is('admin/vendors/view*'))) ? 'v2-is-active' : '' }}" data-item="vendor-accounts-{{ $vendorPage }}" href="{{ route('admin.vendors.accounts.index',['page'=>$vendorPage]) }}"><span class="v2-nav-btn"><span class="v2-nav-icon" aria-hidden="true"><i class="fi fi-rr-{{ $vendorNav[1] }}"></i></span><span class="v2-nav-label">{{ $vendorNav[0] }}</span></span></a>
                 @endif
                 @endforeach
             </div>
@@ -293,23 +293,8 @@
                 <div class="v2-ctx-group-body"></div>
             </div>
 
+            {{-- Vendor list lives in the vendors section; vendor withdrawals and methods moved to Settings. --}}
             @if (Helpers::module_permission_check('people'))
-                <div class="v2-ctx-group">
-                    <div class="v2-ctx-group-head"><span>{{ translate('vendors') }}</span></div>
-<a class="v2-nav-item {{ Request::is('admin/vendors/list') ? 'v2-is-active' : '' }}" data-item="vendor-list" href="{{ route('admin.vendors.accounts.index',['page'=>'list']) }}">
-                        <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('vendor_List') }}</span></span>
-                        <div class="v2-nav-right"><button class="v2-pin-btn" type="button" data-pin="vendor-list" aria-label="Pin"></button></div>
-                    </a>
-<a class="v2-nav-item {{ (Request::is('admin/vendors/withdraw-list') || Request::is('admin/vendors/withdraw-view/*')) ? 'v2-is-active' : '' }}" data-item="vendor-withdraw" href="{{ route('admin.vendors.withdraw_list') }}">
-                        <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('withdraws') }}</span></span>
-                        <div class="v2-nav-right"><button class="v2-pin-btn" type="button" data-pin="vendor-withdraw" aria-label="Pin"></button></div>
-                    </a>
-                    <a class="v2-nav-item {{ Request::is('admin/vendors/withdraw-method/*') ? 'v2-is-active' : '' }}" data-item="withdraw-methods" href="{{ route('admin.vendors.withdraw-method.list') }}">
-                        <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('withdrawal_Methods') }}</span></span>
-                        <div class="v2-nav-right"><button class="v2-pin-btn" type="button" data-pin="withdraw-methods" aria-label="Pin"></button></div>
-                    </a>
-                </div>
-
                 {{-- Delivery-man navigation is intentionally removed; historical records remain in the database. --}}
 
 
@@ -372,7 +357,7 @@
             @if (Helpers::module_permission_check('business_settings'))
                 <div class="v2-ctx-group">
                     <div class="v2-ctx-group-head"><span>الإعدادات</span></div>
-                    <a class="v2-nav-item {{ Request::routeIs('admin.settings.*', 'admin.business-settings.vendor-settings.settlement', 'admin.operations.variable-rates.*', 'admin.operations.shipping.*', 'admin.operations.homepage-sections.*', 'admin.customer-withdrawals.*', 'admin.monthly-packages.*', 'admin.customer.password-recovery.*', 'admin.workspace.communication', 'admin.support-ticket.*', 'admin.vendor-support.*', 'admin.contact.*') ? 'v2-is-active' : '' }}" data-item="business-settings-hub" href="{{ route('admin.settings.index') }}">
+                    <a class="v2-nav-item {{ Request::routeIs('admin.vendors.withdraw_list', 'admin.vendors.withdraw_view', 'admin.vendors.withdraw-method.*', 'admin.settings.*', 'admin.business-settings.vendor-settings.settlement', 'admin.operations.variable-rates.*', 'admin.operations.shipping.*', 'admin.operations.homepage-sections.*', 'admin.customer-withdrawals.*', 'admin.monthly-packages.*', 'admin.customer.password-recovery.*', 'admin.workspace.communication', 'admin.support-ticket.*', 'admin.vendor-support.*', 'admin.contact.*') ? 'v2-is-active' : '' }}" data-item="business-settings-hub" href="{{ route('admin.settings.index') }}">
                         <span class="v2-nav-btn"><span class="v2-nav-icon" aria-hidden="true"><i class="fi fi-rr-settings"></i></span><span class="v2-nav-label">الإعدادات</span></span>
                     </a>
                     <a class="v2-nav-item {{ (Request::is('admin/pages-and-media/list') || Request::is('admin/pages-and-media/page*') || Request::is('admin/pages-and-media/privacy-policy') || Request::is('admin/pages-and-media/about-us') || Request::is('admin/helpTopic/index') || Request::is('admin/pages-and-media/features-section') || Request::is('admin/pages-and-media/company-reliability')) ? 'v2-is-active' : '' }}" data-item="business-pages" href="{{ route('admin.pages-and-media.list') }}">

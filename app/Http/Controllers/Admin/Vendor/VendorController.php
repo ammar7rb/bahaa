@@ -479,12 +479,8 @@ class VendorController extends BaseController
     {
         // These profile sections were removed from the administration interface.
         // Preserve their underlying commerce records and shared implementations.
-        if (in_array($tab, ['review', 'clearance_sale'], true)) {
+        if (in_array($tab, ['review', 'clearance_sale', 'setting'], true)) {
             return redirect()->route('admin.vendors.view', $id);
-        }
-        // The settings tab is retired: the company commission lives on the package and commission page.
-        if ($tab === 'setting') {
-            return redirect()->route('admin.vendors.quota-control.show', $id);
         }
         $taxData = $this->getTaxSystemType();
         $productWiseTax = $taxData['productWiseTax'] && !$taxData['is_included'];
@@ -750,8 +746,7 @@ class VendorController extends BaseController
         $filters = [
             'seller_is' => 'seller',
             'seller_id' => $seller['id'],
-            'status' => $request['status'] ?? 'all',
-            'customer_id' => $request['customer_id'] ?? null,
+            'status' => in_array($request['status'], ['disburse', 'hold'], true) ? $request['status'] : 'all',
         ];
         $transactions = $this->orderTransactionRepo->getListWhere(
             orderBy: ['id' => 'desc'],
@@ -761,10 +756,7 @@ class VendorController extends BaseController
             dataLimit: getWebConfig(name: WebConfigKey::PAGINATION_LIMIT),
         );
 
-        $customers = $this->customerRepo->getCustomerNameList(request: $request, skipIds: [0], dataLimit: 'all')->toArray();
-        array_unshift($customers, ['id' => 'all', 'text' => translate('All_Customer')]);
-
-        return view('admin-views.vendor.view.transaction', compact('seller', 'transactions', 'customers'));
+        return view('admin-views.vendor.view.transaction', compact('seller', 'transactions'));
     }
 
     public function getReviewListTabView(Request $request, $seller): View
