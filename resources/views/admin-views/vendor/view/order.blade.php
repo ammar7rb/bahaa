@@ -48,36 +48,7 @@ use Illuminate\Support\Facades\Session;
             <h2 class="page-header-title mb-3">{{ $seller?->shop->name ?? translate("Shop_Name").' : '. translate("Update_Please") }}</h2>
 
             <div class="position-relative nav--tab-wrapper">
-                <ul class="nav nav-pills nav--tab">
-                    <li class="nav-item">
-                        <a class="nav-link "
-                           href="{{ route('admin.vendors.view',$seller->id) }}">{{translate('shop')}}</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link active"
-                           href="{{ route('admin.vendors.view',['id'=>$seller->id, 'tab'=>'order']) }}">{{translate('order')}}</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link"
-                           href="{{ route('admin.vendors.view',['id'=>$seller->id, 'tab'=>'product']) }}">{{translate('product')}}</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link"
-                           href="{{ route('admin.vendors.view',['id'=>$seller['id'], 'tab'=>'clearance_sale']) }}">{{translate('Clearance_Sale_Products')}}</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link"
-                           href="{{ route('admin.vendors.view',['id'=>$seller->id, 'tab'=>'setting']) }}">{{translate('setting')}}</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link"
-                           href="{{ route('admin.vendors.view',['id'=>$seller->id, 'tab'=>'transaction']) }}">{{translate('transaction')}}</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link"
-                           href="{{ route('admin.vendors.view',['id'=>$seller->id, 'tab'=>'review']) }}">{{translate('review')}}</a>
-                    </li>
-                </ul>
+                @include('admin-views.vendor.profile._tabs', ['seller' => $seller, 'vendorTabActive' => 'order'])
                 <div class="nav--tab__prev">
                     <button type="button" class="btn btn-circle border-0 bg-white text-primary">
                         <i class="fi fi-sr-angle-left"></i>

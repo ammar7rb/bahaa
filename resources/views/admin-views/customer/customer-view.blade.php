@@ -10,9 +10,7 @@
 
 @section('content')
     <div class="content container-fluid customer-profile-workspace">
-        @if(\App\Services\CustomerAccountAccess::allows('financial_view'))
-        @include('admin-views.customer.accounts.profile-navigation')
-        @endif
+        @include('admin-views.customer.accounts.profile-navigation', ['navCurrent' => 'orders'])
         @if($customer->account_deleted_at)<div class="alert alert-warning" role="status">حساب محذوف منذ {{ $customer->account_deleted_at }}. تُحتفظ بهوية العميل وسجلاته المالية، والوصول للحساب مغلق.</div>@endif
         <div class="d-print-none pb-2">
             <div class="row align-items-center">

@@ -4,50 +4,10 @@
 
 @section('content')
     <div class="content container-fluid">
-        @if(config('vendor_advertising.auto_renewal_enabled') && \Illuminate\Support\Facades\Schema::hasTable('vendor_auto_renewals') && \Illuminate\Support\Facades\DB::table('vendor_auto_renewals')->where('seller_id', $seller->id)->where('enabled', true)->exists())
-            <div class="card card-body mb-4"><strong>التجديد التلقائي مفعل</strong><form method="post" action="{{ route('admin.vendors.auto-renewal.disable', $seller->id) }}">@csrf<button class="btn btn-outline-danger mt-2" type="submit">إيقاف التجديد التلقائي</button></form></div>
-        @endif
-        <div class="mb-3">
-            <h2 class="h1 mb-0 text-capitalize d-flex align-items-center gap-2">
-                <img src="{{ dynamicAsset(path: 'public/assets/back-end/img/add-new-seller.png') }}" alt="">
-                {{ translate('vendor_details') }}
-            </h2>
-        </div>
-
+        <h2 class="h1 mb-3">ملف التاجر</h2>
         <div class="page-header border-0 mb-4">
             <div class="position-relative nav--tab-wrapper">
-                <ul class="nav nav-pills nav--tab">
-                    <li class="nav-item">
-                        <a class="nav-link active"
-                            href="{{ route('admin.vendors.view', $seller['id']) }}">{{ translate('shop_overview') }}</a>
-                    </li>
-                    @if ($seller['status'] != 'pending')
-                        <li class="nav-item">
-                            <a class="nav-link"
-                                href="{{ route('admin.vendors.view', ['id' => $seller['id'], 'tab' => 'order']) }}">{{ translate('order') }}</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link"
-                                href="{{ route('admin.vendors.view', ['id' => $seller['id'], 'tab' => 'product']) }}">{{ translate('product') }}</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link"
-                                href="{{ route('admin.vendors.view', ['id' => $seller['id'], 'tab' => 'clearance_sale']) }}">{{ translate('clearance_sale_products') }}</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link"
-                                href="{{ route('admin.vendors.view', ['id' => $seller['id'], 'tab' => 'setting']) }}">{{ translate('setting') }}</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link"
-                                href="{{ route('admin.vendors.view', ['id' => $seller['id'], 'tab' => 'transaction']) }}">{{ translate('transaction') }}</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link"
-                                href="{{ route('admin.vendors.view', ['id' => $seller['id'], 'tab' => 'review']) }}">{{ translate('review') }}</a>
-                        </li>
-                    @endif
-                </ul>
+                @include('admin-views.vendor.profile._tabs', ['seller' => $seller, 'vendorTabActive' => 'overview'])
                 <div class="nav--tab__prev">
                     <button type="button" class="btn btn-circle border-0 bg-white text-primary">
                         <i class="fi fi-sr-angle-left"></i>
@@ -60,6 +20,9 @@
                 </div>
             </div>
         </div>
+        @if(config('vendor_advertising.auto_renewal_enabled') && \Illuminate\Support\Facades\Schema::hasTable('vendor_auto_renewals') && \Illuminate\Support\Facades\DB::table('vendor_auto_renewals')->where('seller_id', $seller->id)->where('enabled', true)->exists())
+            <div class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3" role="status"><span>تجديد الباقة التلقائي شغال للتاجر ده.</span><form method="post" action="{{ route('admin.vendors.auto-renewal.disable', $seller->id) }}" class="m-0">@csrf<button class="btn btn-outline-danger btn-sm" type="submit">إيقاف التجديد التلقائي</button></form></div>
+        @endif
         @include('admin-views.vendor.view.administrative-record', [
             'seller' => $seller,
             'activationCase' => $activationCase,

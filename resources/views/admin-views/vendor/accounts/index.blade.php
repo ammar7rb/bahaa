@@ -23,6 +23,7 @@
         <button class="btn btn-primary" type="submit"><i class="fi fi-rr-search" aria-hidden="true"></i>بحث</button><a class="btn btn-outline-secondary" href="{{ route('admin.vendors.accounts.index',['page'=>$page]) }}">مسح البحث</a>
     </form>
     @if($seller)
+        <div class="mb-3">@include('admin-views.vendor.profile._tabs', ['seller' => $seller, 'vendorTabActive' => 'accounts'])</div>
         <section class="ca-identity" aria-label="التاجر المحدد"><div><span class="ca-type">تاجر · <bdi>{{ $reference($seller->id) }}</bdi></span><h2>{{ trim($seller->f_name.' '.$seller->l_name) }}</h2><p><bdi>{{ $seller->phone }}</bdi> · <bdi>{{ $seller->email }}</bdi> · {{ $seller->shop?->name ?: '—' }}</p></div><a class="btn btn-outline-primary" href="{{ route('admin.vendors.view',$seller->id) }}">الملف الكامل</a></section>
         <nav class="va-context" aria-label="أقسام التاجر المحدد">@foreach($titles as $key=>$title)@if($key==='list'||$financeView)<a @class(['va-context-link','is-active'=>$key===$page]) href="{{ route('admin.vendors.accounts.index',['page'=>$key,'seller_id'=>$seller->id]) }}">{{ $title }}</a>@endif @endforeach</nav>
         @if($financeView)<dl class="ca-summary"><div><dt>رصيد المدفوعات</dt><dd><bdi>{{ $money($balance) }}</bdi></dd></div><div><dt>الدين المتبقي</dt><dd><bdi>{{ $money($debtAmount) }}</bdi></dd></div><div><dt>الباقة الحالية</dt><dd>{{ $active?->package_name ?: 'لا توجد باقة نشطة' }}</dd></div><div><dt>انتهاء الباقة</dt><dd><bdi>{{ $active?->expires_at?->format('Y/m/d H:i') ?: '—' }}</bdi></dd></div></dl>@endif

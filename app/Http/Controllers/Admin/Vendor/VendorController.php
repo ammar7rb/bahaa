@@ -482,6 +482,10 @@ class VendorController extends BaseController
         if (in_array($tab, ['review', 'clearance_sale'], true)) {
             return redirect()->route('admin.vendors.view', $id);
         }
+        // The settings tab is retired: the company commission lives on the package and commission page.
+        if ($tab === 'setting') {
+            return redirect()->route('admin.vendors.quota-control.show', $id);
+        }
         $taxData = $this->getTaxSystemType();
         $productWiseTax = $taxData['productWiseTax'] && !$taxData['is_included'];
         $seller = $this->vendorRepo->getFirstWhere(

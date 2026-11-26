@@ -11,6 +11,7 @@
             </div>
             <a href="{{ route('admin.vendors.quota-control.index') }}" class="btn btn-outline-secondary"><i class="tio-arrow-back"></i> {{ translate('Back') }}</a>
         </div>
+        <div class="mb-3">@include('admin-views.vendor.profile._tabs', ['seller' => $seller, 'vendorTabActive' => 'quota'])</div>
 
         <div class="row g-3 mb-3">
             <div class="col-md-6 col-xl-3">

@@ -24,26 +24,13 @@
         window.setTimeout(finish, 140);
     };
     root.addEventListener('click', event => {
-        const remote = event.target.closest('[data-ca-remote], [data-ca-profile]');
+        // The full profile is a normal page now; opening it inside a frame trapped every click there.
+        const remote = event.target.closest('[data-ca-remote]');
         if (remote) {
             event.preventDefault();
             if (remote.dataset.caLoading) return;
             const url = new URL(remote.href, location.href);
             if (url.origin !== location.origin) return;
-            if (remote.hasAttribute('data-ca-profile')) {
-                let dialog = document.getElementById('ca-profile-modal');
-                if (!dialog) {
-                    dialog = document.createElement('dialog'); dialog.id = 'ca-profile-modal'; dialog.className = 'ca-dialog ca-profile-modal';
-                    dialog.setAttribute('aria-label', 'ملف العميل الكامل');
-                    const header = document.createElement('header'); header.textContent = 'ملف العميل الكامل';
-                    const close = document.createElement('button'); close.type='button';close.className='ca-profile-close';close.setAttribute('aria-label','إغلاق ملف العميل');close.title='إغلاق';close.dataset.caClose='';
-                    const icon=document.createElement('i');icon.className='fi fi-rr-cross-small';icon.setAttribute('aria-hidden','true');close.append(icon);header.append(close);
-                    const frame = document.createElement('iframe');frame.title='بيانات العميل وحركاته';
-                    frame.addEventListener('load',()=>{try{const style=frame.contentDocument.createElement('style');style.textContent='html,body{height:auto!important;min-height:100%!important;overflow:auto!important}.v2-header,.v2-rail,.v2-ctxpanel{display:none!important}.app-v2{display:block!important;height:auto!important;min-height:100vh!important;overflow:visible!important}.v2-main{margin:0!important;padding:16px!important;width:100%!important;height:auto!important;overflow:visible!important}';frame.contentDocument.head.append(style);}catch{}});
-                    dialog.append(header,frame);root.append(dialog);dialog.addEventListener('cancel',e=>{e.preventDefault();closeDialog(dialog)});
-                }
-                dialog.querySelector('iframe').src=url.href;openDialog(dialog.id,remote);return;
-            }
             remote.dataset.caLoading='1';
             fetch(url.href,{credentials:'same-origin',headers:{Accept:'text/html'}}).then(response=>{if(!response.ok)throw Error();return response.text()}).then(html=>{
                 const doc=new DOMParser().parseFromString(html,'text/html'),id='ca-account-'+url.searchParams.get('focus_action'),source=doc.getElementById(id);

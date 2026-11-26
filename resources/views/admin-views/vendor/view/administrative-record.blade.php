@@ -26,13 +26,10 @@
                         <h3 class="mb-0">{{ $sellerShop?->name ?? $seller?->f_name . ' ' . $seller?->l_name }}</h3>
                         <span class="badge badge-soft-{{ $sellerStatus === 'approved' ? 'success' : ($sellerStatus === 'suspended' || $sellerStatus === 'rejected' ? 'danger' : 'warning') }}">{{ translate($sellerStatus ?: 'pending') }}</span>
                     </div>
-                    <div class="text-muted mt-1">{{ translate('seller_administrative_profile') }} · M{{ $seller?->id }}</div>
+                    <div class="text-muted mt-1">رقم الحساب <bdi>M{{ $seller?->id }}</bdi></div>
                 </div>
             </div>
             <div class="d-flex flex-wrap gap-2 justify-content-end">
-                <a class="btn btn-outline-secondary btn-sm seller-admin-action" href="{{ route('admin.vendors.view', ['id' => $seller->id, 'tab' => 'order']) }}"><i class="fi fi-rr-shopping-cart"></i> {{ translate('order') }}</a>
-                <a class="btn btn-outline-secondary btn-sm seller-admin-action" href="{{ route('admin.vendors.view', ['id' => $seller->id, 'tab' => 'product']) }}"><i class="fi fi-rr-box"></i> {{ translate('product') }}</a>
-                <a class="btn btn-outline-secondary btn-sm seller-admin-action" href="{{ route('admin.vendors.view', ['id' => $seller->id, 'tab' => 'transaction']) }}"><i class="fi fi-rr-receipt"></i> {{ translate('transaction') }}</a>
                 @if(\App\Utils\Helpers::module_permission_check('vendor_password_reset'))<button type="button" class="btn btn-outline-primary btn-sm seller-admin-action"
                         data-bs-toggle="modal" data-bs-target="#resetVendorPasswordModal">
                     <i class="fi fi-rr-key"></i> {{ translate('reset_password') }}

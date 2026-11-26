@@ -5,7 +5,7 @@
 
 @section('content')
     <div class="content container-fluid {{ isset($customer)?'customer-payment-reviews':'' }}">
-        @include('admin-views.customer.accounts.profile-navigation')
+        @include('admin-views.customer.accounts.profile-navigation', ['navCurrent' => 'payment-reviews'])
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
             <div>
                 <h2 class="h1 mb-1">{{ isset($customer)?'مدفوعات العميل '.$customer->administrative_reference:translate('unified_payment_reviews') }} <span class="badge badge-soft-dark ca-review-count">{{ $reviews->total() }}</span></h2>

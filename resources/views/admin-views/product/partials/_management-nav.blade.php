@@ -20,7 +20,6 @@
  ['admin.products.all','fi-rr-box-open','كل المنتجات'],
  ['admin.products.order','fi-rr-sort-amount-down','ترتيب الظهور'],
  ['admin.products.credit-listings','fi-rr-credit-card','منتجات الائتمان'],
- ['admin.products.credit-requests','fi-rr-comment-alt','طلبات الائتمان']
 ] as [$route,$icon,$label])
 <a href="{{ route($route) }}" @if(request()->routeIs($route)) aria-current="page" @endif><i class="fi {{ $icon }}" aria-hidden="true"></i><span>{{ $label }}</span></a>
 @endforeach

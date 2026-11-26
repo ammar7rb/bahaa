@@ -11,8 +11,9 @@
     @endforeach
     <a class="v2-nav-child {{ Request::routeIs('admin.orders.cancellations') ? 'v2-is-on' : '' }}" href="{{ route('admin.orders.cancellations') }}"><i class="fi fi-rr-cross-circle" aria-hidden="true"></i><span class="v2-nav-child-label">تسوية الإلغاءات</span></a>
     @if(\App\Utils\Helpers::module_permission_check('people'))
-    <a class="v2-nav-child {{ Request::routeIs('admin.orders.special.credit') ? 'v2-is-on' : '' }}" href="{{ route('admin.orders.special.credit') }}"><i class="fi fi-rr-credit-card" aria-hidden="true"></i><span class="v2-nav-child-label">طلبات الائتمان</span></a>
+    <a class="v2-nav-child {{ Request::routeIs('admin.orders.special.credit') ? 'v2-is-on' : '' }}" href="{{ route('admin.orders.special.credit') }}"><i class="fi fi-rr-credit-card" aria-hidden="true"></i><span class="v2-nav-child-label">طلبات حد الائتمان</span></a>
     @endif
+    <a class="v2-nav-child {{ Request::routeIs('admin.orders.credit-devices') ? 'v2-is-on' : '' }}" href="{{ route('admin.orders.credit-devices') }}"><i class="fi fi-rr-comment-alt" aria-hidden="true"></i><span class="v2-nav-child-label">طلبات أجهزة الائتمان</span>@php($creditDevicesNew = \Illuminate\Support\Facades\Schema::hasTable('credit_requests') ? \App\Models\CreditRequest::where('status', 'submitted')->count() : 0)@if($creditDevicesNew > 0)<span class="badge badge-soft-danger ms-auto">{{ $creditDevicesNew }}</span>@endif</a>
     @if(\App\Utils\Helpers::module_permission_check('catalog') && \App\Utils\Helpers::module_permission_check('people'))
     <a class="v2-nav-child {{ Request::routeIs('admin.orders.special.inspections') ? 'v2-is-on' : '' }}" href="{{ route('admin.orders.special.inspections') }}"><i class="fi fi-rr-stethoscope" aria-hidden="true"></i><span class="v2-nav-child-label">فحص الأجهزة المتخصصة</span></a>
     <a class="v2-nav-child {{ Request::routeIs('admin.orders.special.device-purchases') ? 'v2-is-on' : '' }}" href="{{ route('admin.orders.special.device-purchases') }}"><i class="fi fi-rr-shopping-bag" aria-hidden="true"></i><span class="v2-nav-child-label">شراء الأجهزة المتخصصة</span></a>

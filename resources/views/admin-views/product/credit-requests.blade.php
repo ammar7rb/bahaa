@@ -1,17 +1,136 @@
 @extends('layouts.admin.app')
-@section('title', 'طلبات الائتمان')
+@section('title', 'طلبات أجهزة الائتمان')
 @section('content')
-<div class="content container-fluid" dir="rtl">
-    @include('admin-views.product.partials._management-nav')
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><h1 class="h2 mb-0"><i class="fi fi-rr-comment-alt me-2" aria-hidden="true"></i> طلبات الائتمان</h1><a href="{{ route('admin.products.credit-listings') }}" class="btn btn-outline-primary">منتجات الائتمان</a></div>
-    @if(session('status'))<div class="alert alert-success">{{ session('status') }}</div>@endif
-    @if($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
-    <form method="get" class="mb-3 d-flex gap-2"><select name="status" class="form-control" aria-label="تصفية الحالة"><option value="">كل الحالات</option><option value="submitted" @selected(request('status') === 'submitted')>جديد</option><option value="responded" @selected(request('status') === 'responded')>تم الرد</option></select><button class="btn btn-primary">تطبيق</button></form>
-    <div class="card"><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead><tr><th>المرجع</th><th>العميل</th><th>المنتج</th><th>التاريخ</th><th>الحالة</th><th>التفاصيل والرد</th></tr></thead><tbody>
-    @forelse($requests as $credit)
-        <tr><td><bdi dir="ltr">{{ $credit->reference }}</bdi></td><td><a href="{{ route('admin.customer.view', ['user_id' => $credit->customer_id]) }}">{{ trim(($credit->customer?->f_name ?? '').' '.($credit->customer?->l_name ?? '')) ?: '#'.$credit->customer_id }}</a></td><td>{{ $credit->product?->name ?: 'منتج محذوف' }} <bdi dir="ltr" class="text-muted">{{ $credit->product_code }}</bdi></td><td>{{ $credit->created_at?->format('Y-m-d H:i') }}</td><td>{{ $credit->status === 'submitted' ? 'جديد' : 'تم الرد' }}</td><td><button class="btn btn-outline-primary btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#credit-{{ $credit->id }}" aria-expanded="false"><i class="fi fi-rr-eye" aria-hidden="true"></i> التفاصيل</button></td></tr>
-        <tr class="collapse" id="credit-{{ $credit->id }}"><td colspan="6"><div class="p-3 bg-body-secondary rounded"><p><strong>بريد العميل:</strong> {{ $credit->customer?->email ?: '—' }} &nbsp; <strong>الهاتف:</strong> <bdi dir="ltr">{{ $credit->customer?->phone ?: '—' }}</bdi></p><p><strong>السعر وقت الطلب:</strong> {{ $credit->requested_product_price }}</p><p><strong>رسالة العميل:</strong> {{ $credit->customer_message ?: 'لا توجد رسالة' }}</p><p><a href="{{ route('admin.support-ticket.singleTicket', $credit->support_ticket_id) }}">فتح المحادثة في مركز التواصل</a></p>@if($credit->status === 'submitted')<form method="post" action="{{ route('admin.products.credit-requests.respond', $credit->id) }}">@csrf<label class="form-label" for="response-{{ $credit->id }}">الرد على العميل</label><textarea id="response-{{ $credit->id }}" name="response" class="form-control mb-2" maxlength="189" required></textarea><button class="btn btn-primary" onclick="return confirm('إرسال هذا الرد للعميل؟')"><i class="fi fi-rr-paper-plane" aria-hidden="true"></i> إرسال الرد</button></form>@else<p><strong>الرد:</strong> {{ $credit->admin_response }}</p><p class="text-muted small">المسؤول: {{ $credit->responder?->name ?: '#'.$credit->responded_by_admin_id }} — {{ $credit->responded_at?->format('Y-m-d H:i') }}</p>@endif</div></td></tr>
-    @empty<tr><td colspan="6" class="text-center text-muted py-5">لا توجد طلبات ائتمان.</td></tr>@endforelse
-    </tbody></table></div></div><div class="mt-3" dir="ltr">{{ $requests->links() }}</div>
+<?php
+    $tabs = ['submitted' => 'محتاجة رد', 'responded' => 'اترد عليها', 'all' => 'الكل'];
+    $total = (int) $counts->sum();
+    $tabCount = fn ($key) => $key === 'all' ? $total : (int) ($counts[$key] ?? 0);
+?>
+<div class="content container-fluid credit-board" dir="rtl">
+    <header class="cb-head">
+        <div>
+            <h1 class="h2 mb-1">طلبات أجهزة الائتمان</h1>
+            <p class="text-muted mb-0">العملاء اللي طلبوا جهاز بالتقسيط من صفحة المنتج. ردّك بيوصل للعميل في محادثة الدعم.</p>
+        </div>
+        <a href="{{ route('admin.products.credit-listings') }}" class="btn btn-outline-primary">الأجهزة المعروضة بالائتمان</a>
+    </header>
+
+    @if(session('status'))<div class="alert alert-success" role="status">{{ session('status') }}</div>@endif
+    @if($errors->any())<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
+
+    <div class="cb-toolbar">
+        <nav class="cb-tabs" aria-label="حالة الطلبات">
+            @foreach($tabs as $key => $label)
+                <a href="{{ route('admin.orders.credit-devices', array_filter(['status' => $key, 'q' => request('q')])) }}" @class(['is-active' => $status === $key]) @if($status === $key) aria-current="page" @endif>
+                    {{ $label }} <strong>{{ $tabCount($key) }}</strong>
+                </a>
+            @endforeach
+        </nav>
+        <form method="get" class="cb-search" role="search">
+            <input type="hidden" name="status" value="{{ $status }}">
+            <input class="form-control" type="search" name="q" value="{{ request('q') }}" maxlength="100" placeholder="العميل، الموبايل، الجهاز أو رقم الطلب" aria-label="بحث في طلبات الائتمان">
+            <button class="btn btn-primary" type="submit">بحث</button>
+        </form>
+    </div>
+
+    <div class="cb-list">
+        @forelse($requests as $credit)
+            <?php
+                $name = trim(($credit->customer?->f_name ?? '').' '.($credit->customer?->l_name ?? '')) ?: 'عميل #'.$credit->customer_id;
+                $isNew = $credit->status === 'submitted';
+            ?>
+            <article @class(['cb-item', 'is-new' => $isNew])>
+                <img src="{{ getStorageImages(path: $credit->product?->thumbnail_full_url, type: 'backend-product') }}" alt="" width="64" height="64" loading="lazy">
+                <div class="cb-main">
+                    <div class="cb-top">
+                        <h2>{{ $credit->product?->name ?: 'جهاز اتشال من الكتالوج' }}</h2>
+                        <span @class(['cb-state', 'is-new' => $isNew])>{{ $isNew ? 'محتاج رد' : 'اترد عليه' }}</span>
+                    </div>
+                    <dl class="cb-facts">
+                        <div><dt>العميل</dt><dd><a href="{{ route('admin.customer.accounts.index', ['page' => 'list', 'customer_id' => $credit->customer_id]) }}">{{ $name }}</a></dd></div>
+                        <div><dt>الموبايل</dt><dd><bdi dir="ltr">{{ $credit->customer?->phone ?: '—' }}</bdi></dd></div>
+                        <div><dt>السعر وقت الطلب</dt><dd><bdi>{{ webCurrencyConverter(amount: (float) $credit->requested_product_price) }}</bdi></dd></div>
+                        <div><dt>اتطلب في</dt><dd><time datetime="{{ $credit->created_at?->toIso8601String() }}">{{ $credit->created_at?->format('Y/m/d H:i') }}</time></dd></div>
+                        <div><dt>رقم الطلب</dt><dd><bdi dir="ltr">{{ $credit->reference }}</bdi></dd></div>
+                    </dl>
+                    <p class="cb-message">{{ $credit->customer_message ?: 'العميل ماكتبش رسالة.' }}</p>
+
+                    @if($isNew)
+                        <form class="cb-reply" method="post" action="{{ route('admin.products.credit-requests.respond', $credit->id) }}" data-cb-reply>
+                            @csrf
+                            <label for="response-{{ $credit->id }}">ردّك على العميل</label>
+                            <textarea id="response-{{ $credit->id }}" name="response" class="form-control" maxlength="189" rows="2" required placeholder="مثلًا: محتاجين صورة البطاقة وإثبات دخل عشان نكمل الطلب"></textarea>
+                            <div class="cb-reply__foot">
+                                <small data-cb-left>189 حرف متاح</small>
+                                @if($credit->support_ticket_id)<a href="{{ route('admin.support-ticket.singleTicket', $credit->support_ticket_id) }}">فتح المحادثة</a>@endif
+                                <button class="btn btn-primary" type="submit">إرسال الرد</button>
+                            </div>
+                        </form>
+                    @else
+                        <div class="cb-answer">
+                            <p>{{ $credit->admin_response }}</p>
+                            <small>{{ $credit->responder?->name ?: 'موظف #'.$credit->responded_by_admin_id }} · {{ $credit->responded_at?->format('Y/m/d H:i') }}@if($credit->support_ticket_id) · <a href="{{ route('admin.support-ticket.singleTicket', $credit->support_ticket_id) }}">المحادثة</a>@endif</small>
+                        </div>
+                    @endif
+                </div>
+            </article>
+        @empty
+            <div class="cb-empty">
+                <strong>{{ $status === 'submitted' ? 'مفيش طلبات مستنية رد' : 'مفيش طلبات هنا' }}</strong>
+                <span>أول ما عميل يطلب جهاز بالائتمان هيظهر هنا.</span>
+            </div>
+        @endforelse
+    </div>
+    @if($requests->hasPages())<div class="mt-3">{{ $requests->links() }}</div>@endif
 </div>
 @endsection
+
+@push('css_or_js')
+<style>
+.credit-board .cb-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:18px}
+.credit-board .cb-toolbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.credit-board .cb-tabs{display:flex;flex-wrap:wrap;gap:8px}
+.credit-board .cb-tabs a{display:flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid #dbe4f0;border-radius:50px;background:#fff;color:#33475f;font-weight:600;text-decoration:none}
+.credit-board .cb-tabs strong{min-width:24px;padding:1px 7px;border-radius:50px;background:#edf2fa;color:#173556;font-size:12px;text-align:center}
+.credit-board .cb-tabs a.is-active{background:#1a428a;border-color:#1a428a;color:#fff}
+.credit-board .cb-tabs a.is-active strong{background:#fff;color:#1a428a}
+.credit-board .cb-search{display:flex;gap:8px;flex:1 1 300px;max-width:460px}
+.credit-board .cb-list{display:grid;gap:12px}
+.credit-board .cb-item{display:grid;grid-template-columns:64px minmax(0,1fr);gap:16px;padding:18px;border:1px solid #dbe4f0;border-radius:14px;background:#fff}
+.credit-board .cb-item.is-new{border-inline-start:4px solid #1a428a}
+.credit-board .cb-item>img{width:64px;height:64px;object-fit:contain;border:1px solid #e3eaf4;border-radius:12px;background:#fff}
+.credit-board .cb-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.credit-board .cb-top h2{margin:0;font-size:16px;font-weight:800;color:#172942}
+.credit-board .cb-state{padding:3px 12px;border-radius:50px;background:#e1f4e8;color:#14603a;font-size:12px;font-weight:700}
+.credit-board .cb-state.is-new{background:#fff3dd;color:#7a4b00}
+.credit-board .cb-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 18px;margin:0 0 10px}
+.credit-board .cb-facts dt{font-size:12px;font-weight:600;color:#5a6b82}
+.credit-board .cb-facts dd{margin:2px 0 0;font-weight:700;color:#172942}
+.credit-board .cb-message{margin:0 0 12px;padding:10px 12px;border-radius:10px;background:#f5f8fc;color:#33475f;white-space:pre-line}
+.credit-board .cb-reply label{display:block;margin-bottom:6px;font-weight:700;color:#172942}
+.credit-board .cb-reply__foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:12px;margin-top:8px}
+.credit-board .cb-reply__foot small{margin-inline-end:auto;color:#5a6b82}
+.credit-board .cb-answer{padding:10px 12px;border:1px solid #cfe6d8;border-radius:10px;background:#f3faf5}
+.credit-board .cb-answer p{margin:0 0 4px;color:#172942}
+.credit-board .cb-answer small{color:#5a6b82}
+.credit-board .cb-empty{display:flex;flex-direction:column;gap:4px;padding:48px 20px;border:1px dashed #cfd9e8;border-radius:14px;background:#fff;text-align:center;color:#5a6b82}
+.credit-board .cb-empty strong{color:#172942}
+@media(max-width:575px){.credit-board .cb-item{grid-template-columns:1fr}.credit-board .cb-item>img{width:52px;height:52px}}
+</style>
+@endpush
+
+@push('script')
+<script>
+document.querySelectorAll('.credit-board [data-cb-reply]').forEach(function (form) {
+    var field = form.querySelector('textarea');
+    var left = form.querySelector('[data-cb-left]');
+    field.addEventListener('input', function () { left.textContent = (189 - field.value.length) + ' حرف متاح'; });
+    form.addEventListener('submit', function (event) {
+        if (form.dataset.sent) { event.preventDefault(); return; }
+        if (!window.confirm('الرد ده هيتبعت للعميل ومش هينفع يتعدل. تبعته؟')) { event.preventDefault(); return; }
+        form.dataset.sent = '1';
+        form.querySelector('button[type=submit]').disabled = true;
+    });
+});
+</script>
+@endpush

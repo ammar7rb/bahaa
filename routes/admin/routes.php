@@ -406,7 +406,8 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
         Route::post('{product}/placements', [\App\Http\Controllers\Admin\Product\AllProductsController::class, 'place'])->name('placements.save');
         Route::get('credit-listings', [\App\Http\Controllers\Admin\Product\CreditManagementController::class, 'listings'])->name('credit-listings');
         Route::post('credit-listings/{product}', [\App\Http\Controllers\Admin\Product\CreditManagementController::class, 'toggleListing'])->name('credit-listings.toggle');
-        Route::get('credit-requests', [\App\Http\Controllers\Admin\Product\CreditManagementController::class, 'requests'])->name('credit-requests');
+        // Credit device requests live in the orders section now; the old address keeps working.
+        Route::get('credit-requests', [\App\Http\Controllers\Admin\Product\CreditManagementController::class, 'legacyRequests'])->name('credit-requests');
         Route::post('credit-requests/{creditRequest}/respond', [\App\Http\Controllers\Admin\Product\CreditManagementController::class, 'respond'])->name('credit-requests.respond');
         Route::get('review-queue', [\App\Http\Controllers\Admin\Product\VendorProductReviewQueueController::class, 'index'])->name('review-queue');
         Route::controller(ProductController::class)->group(function () {
@@ -458,6 +459,7 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
     });
 
     Route::group(['prefix' => 'orders', 'as' => 'orders.', 'middleware' => ['module:orders']], function () {
+        Route::get('credit-devices', [\App\Http\Controllers\Admin\Product\CreditManagementController::class, 'requests'])->name('credit-devices');
         Route::post('{order}/communication-links', [\App\Http\Controllers\Admin\Order\OrderCommunicationLinkController::class, 'store'])->whereNumber('order')->name('communication-links.store');
         Route::get('center', [\App\Http\Controllers\Admin\Order\OrderCenterController::class, 'index'])->name('center');
         Route::get('cancellations', [\App\Http\Controllers\Admin\Order\OrderCancellationController::class, 'index'])->name('cancellations');

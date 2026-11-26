@@ -39,12 +39,26 @@ class CreditManagementController extends Controller
 
     public function requests(Request $request): View
     {
-        $filter = $request->validate(['status' => ['nullable', 'in:submitted,responded']]);
-        $requests = CreditRequest::query()->with(['customer', 'product', 'responder'])
-            ->when($filter['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
+        $filter = $request->validate(['status' => ['nullable', 'in:submitted,responded,all'], 'q' => ['nullable', 'string', 'max:100']]);
+        $status = $filter['status'] ?? 'submitted';
+        $term = trim((string) ($filter['q'] ?? ''));
+        $base = CreditRequest::query()->when($term !== '', fn ($query) => $query->where(fn ($inner) => $inner
+            ->where('reference', 'like', '%'.$term.'%')->orWhere('product_code', 'like', '%'.$term.'%')
+            ->orWhereHas('customer', fn ($customer) => $customer->where('phone', 'like', '%'.$term.'%')
+                ->orWhere('f_name', 'like', '%'.$term.'%')->orWhere('l_name', 'like', '%'.$term.'%'))
+            ->orWhereHas('product', fn ($product) => $product->where('name', 'like', '%'.$term.'%'))));
+        $counts = (clone $base)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
+        $requests = (clone $base)->with(['customer', 'product', 'responder'])
+            ->when($status !== 'all', fn ($query) => $query->where('status', $status))
             ->latest('id')->paginate(25)->withQueryString();
 
-        return view('admin-views.product.credit-requests', compact('requests'));
+        return view('admin-views.product.credit-requests', compact('requests', 'counts', 'status'));
+    }
+
+    /** The page moved to the orders section; old links and bookmarks still arrive there. */
+    public function legacyRequests(Request $request): RedirectResponse
+    {
+        return redirect()->route('admin.orders.credit-devices', $request->only(['status', 'q']));
     }
 
     public function respond(Request $request, CreditRequest $creditRequest): RedirectResponse

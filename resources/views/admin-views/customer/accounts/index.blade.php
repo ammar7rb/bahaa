@@ -33,7 +33,7 @@
 @endphp
 <div class="content container-fluid customer-accounts" dir="rtl" data-ca-initial-dialog="{{ $focusedAction ? 'ca-account-'.$focusedAction : '' }}">
     @include('admin-views.customer.accounts.profile-navigation')
-    <header class="ca-heading"><div><h1><i class="fi fi-rr-{{ ['list'=>'users','payments'=>'wallet','debts'=>'receipt','subscriptions'=>'calendar'][$page] }}" aria-hidden="true"></i>{{ $titles[$page] }}</h1><p>إدارة حسابات العملاء ومعاملاتهم</p></div><a class="btn btn-outline-primary" href="{{ route('admin.payment-reviews.index',['audience'=>'customer','customer_id'=>$customer?->id]) }}">مراجعة المدفوعات <i class="fi fi-rr-arrow-small-left" aria-hidden="true"></i></a></header>
+    <header class="ca-heading"><div><h1><i class="fi fi-rr-{{ ['list'=>'users','payments'=>'wallet','debts'=>'receipt','subscriptions'=>'calendar'][$page] }}" aria-hidden="true"></i>{{ $customer && $page==='list' ? 'ملف العميل' : $titles[$page] }}</h1><p>{{ $customer ? 'كل حاجة عن العميل ده في مكان واحد.' : 'إدارة حسابات العملاء ومعاملاتهم' }}</p></div><a class="btn btn-outline-primary" href="{{ route('admin.payment-reviews.index',['audience'=>'customer','customer_id'=>$customer?->id]) }}">مراجعة المدفوعات <i class="fi fi-rr-arrow-small-left" aria-hidden="true"></i></a></header>
     @if(session('customer_account_message'))<div class="alert alert-success" role="status">{{ session('customer_account_message') }}</div>@endif
     @if($errors->any())<div class="alert alert-danger" role="alert"><strong>لم تكتمل العملية</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul><p>راجع البيانات والمرجع قبل إعادة المحاولة. إذا انقطع الاتصال، تحقق من سجل الحركات أولًا.</p></div>@endif
     @if($page==='payments')@include('admin-views.customer.accounts.payment-tools')@endif
@@ -41,7 +41,7 @@
     <form method="get" class="ca-search" role="search">
         @if($customer)<input type="hidden" name="customer_id" value="{{ $customer->id }}">@endif
         <div><label for="ca-search">البحث عن عميل</label><input id="ca-search" name="q" value="{{ request('q') }}" placeholder="الاسم، رقم الحساب C000123، أو الهاتف" maxlength="100" class="form-control" type="search"></div>
-        @if($page==='list')<div><label for="ca-status">حالة الحساب</label><select name="status" id="ca-status" class="form-control"><option value="">كل الحالات</option value="active" @selected(request('status')==='active')>نشط</option><option value="frozen" @selected(request('status')==='frozen')>موقوف</option></select></div>@endif
+        @if($page==='list')<div><label for="ca-status">حالة الحساب</label><select name="status" id="ca-status" class="form-control"><option value="">كل الحالات</option><option value="active" @selected(request('status')==='active')>نشط</option><option value="frozen" @selected(request('status')==='frozen')>موقوف</option></select></div>@endif
         <button class="btn btn-primary" type="submit"><i class="fi fi-rr-search" aria-hidden="true"></i>بحث</button><a class="btn btn-outline-secondary" href="{{ route('admin.customer.accounts.index',['page'=>$page,'customer_id'=>$customer?->id]) }}"><i class="fi fi-rr-refresh" aria-hidden="true"></i>مسح البحث</a>
     </form>
     @endunless
@@ -54,7 +54,7 @@
             <div class="ca-profile__who">
                 <span class="ca-profile__avatar" aria-hidden="true">{{ mb_substr($caName, 0, 1) }}</span>
                 <div>
-                    <h2><a href="{{ route('admin.customer.view',$customer->id) }}">{{ $caName }}</a></h2>
+                    <h2>{{ $caName }}</h2>
                     <p><bdi>{{ $customer->administrative_reference }}</bdi> · <bdi>{{ $customer->phone ?: '—' }}</bdi>@if($customer->email) · <bdi>{{ $customer->email }}</bdi>@endif</p>
                     <div class="ca-profile__tags">
                         <span class="ca-tag {{ $caActive ? 'is-good' : 'is-bad' }}">{{ $customer->account_deleted_at ? 'محذوف' : ($caActive ? 'نشط' : 'موقوف') }}</span>
@@ -62,10 +62,6 @@
                         @if($customer->onboarding_journey === 'checkout_first')<span class="ca-tag is-warn">سجّل عند الدفع</span>@endif
                     </div>
                 </div>
-            </div>
-            <div class="ca-profile__links">
-                <a class="btn btn-outline-primary btn-sm" href="{{ route('admin.customer.view',$customer->id) }}">الملف الكامل</a>
-                <a class="btn btn-outline-secondary btn-sm" href="{{ route('admin.customer.accounts.index',['page'=>$page]) }}">كل العملاء</a>
             </div>
             <dl class="ca-profile__stats">
                 <div><dt>رصيد المحفظة</dt><dd><bdi>{{ $money($customer->wallet_balance) }}</bdi></dd></div>
@@ -151,4 +147,4 @@
     @if($customer && $page!=='subscriptions')@include('admin-views.customer.accounts.action-history')@endif
 </div>
 @endsection
-@push('script')<script src="{{ dynamicAsset(path:'public/assets/back-end/js/customer-accounts.js') }}?v=20261107.5" defer></script>@endpush
+@push('script')<script src="{{ dynamicAsset(path:'public/assets/back-end/js/customer-accounts.js') }}?v=20261126.1" defer></script>@endpush

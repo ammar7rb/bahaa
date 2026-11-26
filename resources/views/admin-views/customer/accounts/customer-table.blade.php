@@ -5,8 +5,8 @@
         @forelse($accounts as $account)
             @php($state=$accountStates->get($account->id))
             <tr @if($customer?->id===$account->id)aria-selected="true"@endif>
-                <td class="ca-reference-cell"><a class="ca-account-reference" href="{{ route('admin.customer.view',$account->id) }}"><i class="fi fi-rr-id-badge" aria-hidden="true"></i><bdi>{{ $identity($account) }}</bdi></a></td>
-                <td><a class="ca-person" href="{{ route('admin.customer.view',$account->id) }}"><span class="ca-avatar" aria-hidden="true">{{ mb_substr(trim($account->f_name ?: $account->l_name),0,1) ?: '—' }}</span><span>{{ trim($account->f_name.' '.$account->l_name) ?: 'عميل بدون اسم' }}</span></a></td>
+                <td class="ca-reference-cell"><a class="ca-account-reference" href="{{ $accountLink($account->id) }}"><i class="fi fi-rr-id-badge" aria-hidden="true"></i><bdi>{{ $identity($account) }}</bdi></a></td>
+                <td><a class="ca-person" href="{{ $accountLink($account->id) }}"><span class="ca-avatar" aria-hidden="true">{{ mb_substr(trim($account->f_name ?: $account->l_name),0,1) ?: '—' }}</span><span>{{ trim($account->f_name.' '.$account->l_name) ?: 'عميل بدون اسم' }}</span></a></td>
                 <td><a class="ca-phone" href="tel:{{ $account->phone }}"><bdi>{{ $account->phone ?: '—' }}</bdi></a></td>
                 <td class="ca-email"><a href="mailto:{{ $account->email }}"><bdi>{{ $account->email ?: '—' }}</bdi></a></td>
                 <td><span class="ca-package-name"><i class="fi fi-rr-box-open" aria-hidden="true"></i>{{ $packages->get($account->id)?->package_name ?: 'لا توجد باقة نشطة' }}</span></td>
@@ -14,7 +14,7 @@
                 <td><div class="ca-row-actions">
                     @if($page!=='list')<a class="btn btn-sm btn-outline-primary" href="{{ $accountLink($account->id) }}"><i class="fi fi-rr-check" aria-hidden="true"></i>اختيار العميل</a>
                     @else
-                        <a class="ca-icon-action" data-ca-profile href="{{ route('admin.customer.view',$account->id) }}" aria-label="إدارة حساب {{ $identity($account) }}" title="إدارة الحساب"><i class="fi fi-rr-user" aria-hidden="true"></i></a>
+                        <a class="ca-icon-action" href="{{ $accountLink($account->id) }}" aria-label="فتح ملف {{ $identity($account) }}" title="فتح ملف العميل"><i class="fi fi-rr-user" aria-hidden="true"></i></a>
                         @if(!$state?->account_deleted_at)
                             @php($statusAction=$account->account_status==='active'?'suspend':'reactivate')
                             @if($can('account_manage'))<a class="ca-icon-action" data-ca-remote href="{{ $accountLink($account->id).'&focus_action='.$statusAction }}" aria-label="{{ $statusAction==='suspend'?'تعليق':'تنشيط' }} حساب {{ $identity($account) }}" title="{{ $statusAction==='suspend'?'تعليق الحساب':'تنشيط الحساب' }}"><i class="fi fi-rr-{{ $statusAction==='suspend'?'pause-circle':'play-circle' }}" aria-hidden="true"></i></a>@endif

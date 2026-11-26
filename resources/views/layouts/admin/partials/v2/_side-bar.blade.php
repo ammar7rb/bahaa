@@ -43,7 +43,7 @@
             </div>
 
             <div class="v2-ctx-group"><div class="v2-ctx-group-head"><span>إدارة المنتجات</span></div>
-@foreach([['admin.products.all','box-open','كل المنتجات'],['admin.products.order','sort-amount-down','ترتيب الظهور'],['admin.products.credit-listings','credit-card','منتجات الائتمان'],['admin.products.credit-requests','comment-alt','طلبات الائتمان']] as [$route,$icon,$label])
+@foreach([['admin.products.all','box-open','كل المنتجات'],['admin.products.order','sort-amount-down','ترتيب الظهور'],['admin.products.credit-listings','credit-card','منتجات الائتمان']] as [$route,$icon,$label])
 <a class="v2-nav-item {{ request()->routeIs($route) ? 'v2-is-active' : '' }}" data-item="{{ str_replace('.', '-', $route) }}" href="{{ route($route) }}"><span class="v2-nav-btn"><span class="v2-nav-icon" aria-hidden="true"><i class="fi fi-rr-{{ $icon }}"></i></span><span class="v2-nav-label">{{ $label }}</span></span></a>
 @endforeach
 <a class="v2-nav-item {{ str_contains(url()->current(), '/admin/products/list/in_house') ? 'v2-is-active' : '' }}" data-item="company-products" href="{{ route('admin.products.list', ['in_house']) }}"><span class="v2-nav-btn"><span class="v2-nav-icon" aria-hidden="true"><i class="fi fi-rr-building"></i></span><span class="v2-nav-label">منتجات الشركة</span></span></a>
