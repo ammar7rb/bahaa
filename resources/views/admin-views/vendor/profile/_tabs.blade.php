@@ -23,6 +23,6 @@
 .vendor-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:6px;border:1px solid #dbe4f0;border-radius:14px;background:#fff}
 .vendor-tabs .nav-link{min-height:40px;display:flex;align-items:center;padding:8px 16px;border-radius:10px;color:#33475f;font-weight:600}
 .vendor-tabs .nav-link:hover{background:#f2f6fc;color:#1a428a}
-.vendor-tabs .nav-link.active{background:#1a428a;color:#fff}
+.vendor-tabs .nav-link.active,.vendor-tabs .nav-link.active:hover{background:#1a428a;color:#fff!important}
 </style>
 @endonce

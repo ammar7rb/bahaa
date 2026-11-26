@@ -117,13 +117,13 @@ class AdminAccountDirectoryTest extends TestCase
         $path=tempnam(sys_get_temp_dir(),'directory-xlsx');file_put_contents($path,$bytes);
         try {
             $sheet=\PhpOffice\PhpSpreadsheet\IOFactory::load($path)->getActiveSheet();
-            $this->assertSame(2,$sheet->getHighestRow());$this->assertSame('c12',$sheet->getCell('B2')->getValue());
+            $this->assertSame(2,$sheet->getHighestRow());$this->assertSame('C000012',$sheet->getCell('B2')->getValue());
             $this->assertSame('01012345678',$sheet->getCell('G2')->getValue());
             $this->assertSame('=SUM(1,2)',$sheet->getCell('C2')->getValue());$this->assertSame('s',$sheet->getCell('C2')->getDataType());
             $this->assertSame('C2',$sheet->getFreezePane());
         } finally {unlink($path);}
         $print=app(AccountDirectoryController::class)->print(Request::create('/','GET',['type'=>'vendor']),$directory)->getContent();
-        $this->assertStringContainsString('m7',$print);$this->assertStringNotContainsString('c12',$print);$this->assertStringContainsString('01099996666',$print);
+        $this->assertStringContainsString('M000007',$print);$this->assertStringNotContainsString('C000012',$print);$this->assertStringContainsString('01099996666',$print);
         $download=app(AccountDirectoryController::class)->export(Request::create('/','GET',['type'=>'vendor']),$directory);
         $this->assertStringContainsString('.xlsx',$download->headers->get('Content-Disposition'));
         $this->assertStringContainsString('no-store',$download->headers->get('Cache-Control'));
@@ -222,8 +222,8 @@ class AdminAccountDirectoryTest extends TestCase
         $source=file_get_contents(resource_path('views/admin-views/accounts/index.blade.php'));preg_match("/@section\('content'\)([\s\S]*?)@endsection/",$source,$matches);
         $html=Blade::render($matches[1],['accounts'=>$accounts,'contacts'=>$directory->contacts(collect($accounts->items())),'errors'=>new \Illuminate\Support\ViewErrorBag]);
         $this->assertStringNotContainsString('fi-rr-sort',$html);$this->assertStringContainsString('directory-icon-action',$html);$this->assertStringContainsString('عدد المنتجات النشطة',$html);$this->assertStringNotContainsString('class="directory-status is-active"',$html);
-        $this->assertStringContainsString('c12',$html);$this->assertStringContainsString('m7',$html);$this->assertStringContainsString('متجر سيجما',$html);$this->assertStringContainsString('الاسم:',$html);$this->assertStringContainsString('المتجر:',$html);$this->assertStringContainsString('+2',$html);
-        $this->assertStringContainsString(route('admin.customer.view',12),$html);$this->assertStringContainsString(route('admin.vendors.view',7),$html);
+        $this->assertStringContainsString('C000012',$html);$this->assertStringContainsString('M000007',$html);$this->assertStringContainsString('متجر سيجما',$html);$this->assertStringContainsString('الاسم:',$html);$this->assertStringContainsString('المتجر:',$html);$this->assertStringContainsString('+2',$html);
+        $this->assertStringContainsString(e(route('admin.customer.accounts.index',['page'=>'list','customer_id'=>12])),$html);$this->assertStringContainsString(route('admin.vendors.view',7),$html);
         $this->assertStringContainsString(route('admin.account-directory.export'),$html);$this->assertStringContainsString(route('admin.account-directory.print'),$html);
         session()->put('local','en');
         $english=Blade::render($matches[1],['accounts'=>$accounts,'contacts'=>$directory->contacts(collect($accounts->items())),'errors'=>new \Illuminate\Support\ViewErrorBag]);

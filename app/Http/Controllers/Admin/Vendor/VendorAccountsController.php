@@ -48,8 +48,8 @@ class VendorAccountsController extends Controller
             ->when($search !== '', function ($query) use ($search) {
                 $parsed = AdministrativeReferenceService::parse($search);
                 $query->where(function ($q) use ($search, $parsed) {
-                    if ($parsed && $parsed['type'] === 'sellers') $q->orWhereKey($parsed['id']);
-                    if (ctype_digit($search)) $q->orWhereKey((int) $search);
+                    if ($parsed && $parsed['type'] === 'sellers') $q->orWhere('sellers.id', $parsed['id']);
+                    if (ctype_digit($search)) $q->orWhere('sellers.id', (int) $search);
                     $like = '%'.addcslashes($search, '%_\\').'%';
                     $q->orWhere('f_name', 'like', $like)->orWhere('l_name', 'like', $like)
                         ->orWhere('email', 'like', $like)->orWhere('phone', 'like', $like)

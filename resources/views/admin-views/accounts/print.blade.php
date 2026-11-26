@@ -15,7 +15,7 @@
     </header>
     <table><thead><tr><th>#</th><th>{{ translate('directory_identifier') }}</th><th>{{ translate('directory_name') }}</th><th>{{ translate('directory_type') }}</th><th>{{ translate('directory_contacts') }}</th><th>{{ translate('directory_status') }}</th></tr></thead>
         <tbody>@forelse($accounts as $account)<tr>
-            <td>{{ $loop->iteration }}</td><td><bdi>{{ ($account->kind==='customer'?'c':'m').$account->id }}</bdi></td>
+            <td>{{ $loop->iteration }}</td><td><bdi>{{ \App\Services\AdministrativeReferenceService::format($account->kind,(int)$account->id) }}</bdi></td>
             <td>@if($account->kind==='vendor'){{ translate('directory_person_label') }} @endif<strong>{{ trim($account->f_name.' '.$account->l_name) ?: translate('directory_missing') }}</strong>@if($account->kind==='vendor')<div>{{ translate('directory_store_label') }} {{ $account->store_name ?: translate('directory_missing') }}</div>@endif</td>
             <td>{{ translate($account->kind) }}</td><td><div><bdi>{{ $account->email ?: translate('directory_missing') }}</bdi></div><div><bdi>{{ $account->phone ?: translate('directory_missing') }}</bdi></div>@foreach($contacts[$account->kind.':'.$account->id] ?? [] as $contact)<div><bdi>{{ $contact }}</bdi></div>@endforeach</td>
             <td>{{ translate('directory_'.$account->account_status) }}</td>

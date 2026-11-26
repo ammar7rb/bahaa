@@ -3,22 +3,22 @@
 <div class="ca-table" role="region" tabindex="0" aria-label="سجل معاملات العميل"><table><thead><tr>@unless($customer ?? null)<th>العميل</th>@endunless<th>التاريخ</th><th>الإجراء</th><th>التفاصيل</th><th>المبلغ</th><th>المرجع</th></tr></thead><tbody>
 @forelse($actions as $action)
 @php
-    $caStatus = $statuses[$action->status] ?? (['recorded'=>'مسجل','committed'=>'مكتمل','settled'=>'تم السداد','reconciliation'=>'تحتاج مطابقة','unpaid'=>'غير مدفوع'][$action->status] ?? $action->status);
+    $caStatus = $statuses[$action->status] ?? (['recorded'=>'مسجل','committed'=>'مكتمل','settled'=>'تم السداد','reconciliation'=>'تحتاج مطابقة','unpaid'=>'غير مدفوع'][$action->status] ?? ($action->status ? \App\Support\AccountRecordLabels::detail($action->status) : null));
     $caSource = ['admin'=>'الإدارة','support'=>'الدعم الفني','customer'=>'العميل','self_service'=>'العميل','system'=>'النظام','historical'=>'سجل تاريخي','confirmed_funding'=>'شحن مؤكد','wallet_balance'=>'المحفظة','original_refund'=>'المرتجعات'][$action->source] ?? null;
     $caAmount = $action->amount !== null ? (float) $action->amount : null;
     $allocationDetails = json_decode($action->details ?? '{}', true);
     $caDetail = trim((string) $action->reason);
-    if (in_array($caDetail, ['monthly_subscription', 'subscription_payment'], true)) $caDetail = 'باقة شهرية';
+    $caDetail = $caDetail !== '' ? \App\Support\AccountRecordLabels::detail($caDetail) : '';
 @endphp
 <tr>
 @unless($customer ?? null)<td><bdi>{{ \App\Services\AdministrativeReferenceService::format('customer',$action->customer_id) }}</bdi></td>@endunless
 <td><bdi>{{ $action->created_at ? \Carbon\Carbon::parse($action->created_at)->format('Y/m/d H:i') : '—' }}</bdi></td>
-<td><strong>{{ $historyLabels[$action->operation] ?? $action->operation }}</strong>@if($caStatus)<span class="ca-tag ms-1">{{ $caStatus }}</span>@endif
+<td><strong>{{ $historyLabels[$action->operation] ?? \App\Support\AccountRecordLabels::detail($action->operation) }}</strong>@if($caStatus)<span class="ca-tag ms-1">{{ $caStatus }}</span>@endif
     @if($action->admin_id || $caSource)<small class="d-block text-muted">{{ $action->admin_id ? 'الموظف #'.$action->admin_id : $caSource }}</small>@endif</td>
 <td class="ca-wrap">{{ $caDetail !== '' ? $caDetail : '—' }}
 @if($action->record_type==='purchase_allowance')<small class="d-block text-muted">حركة حد شرائي (ليست أموال محفظة): المضاف {{ $action->allowance_credit }} · المستخدم {{ $action->allowance_debit }} · الحد بعدها {{ $action->allowance_balance }}</small>@endif
 @if(isset($allocationDetails['gross']))<small class="d-block text-muted">الإجمالي {{ $money($allocationDetails['gross']) }} · للدين {{ $money($allocationDetails['recovered']) }} · للمحفظة {{ $money($allocationDetails['net']) }}</small>@endif</td>
 <td class="{{ $caAmount !== null && $caAmount < 0 ? 'text-danger' : '' }}"><bdi>{{ $caAmount !== null ? ($caAmount > 0 && !in_array($action->record_type, ['subscription_payment', 'subscription', 'legacy_subscription'], true) ? '+' : '').number_format($caAmount, 2).' '.($action->currency_code ?: $currency) : '—' }}</bdi></td>
-<td><bdi class="small">{{ $action->financial_reference ?: ($action->support_reference ?: '#'.$action->record_id) }}</bdi></td>
+<td><bdi class="small">{{ $action->financial_reference ? \App\Support\AccountRecordLabels::reference((string) $action->financial_reference, $action->record_type) : ($action->support_reference ?: '#'.$action->record_id) }}</bdi></td>
 </tr>
 @empty<tr><td colspan="6" class="ca-empty">لا توجد معاملات مسجلة لهذا العميل.</td></tr>@endforelse</tbody></table></div>{{ $actions->links() }}</section>

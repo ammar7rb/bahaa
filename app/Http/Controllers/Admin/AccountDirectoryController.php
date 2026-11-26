@@ -82,9 +82,9 @@ class AccountDirectoryController extends Controller
         $this->authorizePeople();
         abort_unless((int)auth('admin')->user()->admin_role_id===1,403);
         $account=$directory->account($kind,$id);
-        $identifier=($kind==='customer'?'c':'m').$account->id;
+        $identifier=\App\Services\AdministrativeReferenceService::format($kind,(int)$account->id);
         $input=$request->validate(['confirmation'=>'required|string','acknowledge'=>'accepted']);
-        if ($input['confirmation']!==$identifier) return back()->withErrors(['directory'=>translate('directory_confirmation_mismatch')]);
+        if (strtoupper(trim($input['confirmation']))!==$identifier) return back()->withErrors(['directory'=>translate('directory_confirmation_mismatch')]);
         try {
             $blocked=$directory->permanentlyDelete($kind,$id);
             if ($blocked) return back()->withErrors(['directory'=>translate('directory_delete_blocked').' '.implode('، ',$blocked)]);

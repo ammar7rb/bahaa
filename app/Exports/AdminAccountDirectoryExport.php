@@ -22,7 +22,7 @@ class AdminAccountDirectoryExport extends DefaultValueBinder implements FromGene
         foreach ($this->directory->query($this->filters)->lazy(500)->chunk(500) as $batch) {
             $contacts=$this->directory->contacts(collect($batch->all()));
             foreach ($batch as $account) yield [
-                ++$number,($account->kind==='customer'?'c':'m').$account->id,
+                ++$number,\App\Services\AdministrativeReferenceService::format($account->kind,(int)$account->id),
                 trim($account->f_name.' '.$account->l_name),$account->store_name ?? '',translate($account->kind),
                 $account->email ?? '',$account->phone ?? '',implode("\n",$contacts[$account->kind.':'.$account->id] ?? []),
                 translate('directory_'.$account->account_status),$account->created_at ?? '',(int)$account->orders_count,$account->kind==='vendor'?(int)$account->active_products_count:'',

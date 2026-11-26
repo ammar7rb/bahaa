@@ -259,7 +259,7 @@
             <div class="v2-ctx-group">
                 @foreach(['list'=>['قائمة العملاء','user'],'payments'=>['مدفوعات','wallet'],'debts'=>['الديون','receipt'],'subscriptions'=>['الاشتراكات','calendar']] as $customerPage=>$customerNav)
                 @if($customerPage==='list' || \App\Services\CustomerAccountAccess::allows('financial_view'))
-                <a class="v2-nav-item {{ request()->is('admin/customer/accounts/'.$customerPage) ? 'v2-is-active' : '' }}" data-item="customer-accounts-{{ $customerPage }}" href="{{ route('admin.customer.accounts.index',array_filter(['page'=>$customerPage,'customer_id'=>request()->is('admin/customer/accounts*')?request('customer_id'):(request()->is('admin/customer/view/*')?request()->route('user_id'):null)])) }}"><span class="v2-nav-btn"><span class="v2-nav-icon" aria-hidden="true"><i class="fi fi-rr-{{ $customerNav[1] }}"></i></span><span class="v2-nav-label">{{ $customerNav[0] }}</span></span></a>
+                <a class="v2-nav-item {{ request()->is('admin/customer/accounts/'.$customerPage) ? 'v2-is-active' : '' }}" data-item="customer-accounts-{{ $customerPage }}" href="{{ route('admin.customer.accounts.index',['page'=>$customerPage]) }}"><span class="v2-nav-btn"><span class="v2-nav-icon" aria-hidden="true"><i class="fi fi-rr-{{ $customerNav[1] }}"></i></span><span class="v2-nav-label">{{ $customerNav[0] }}</span></span></a>
                 @endif
                 @endforeach
                 @if(Helpers::module_permission_check('people'))
@@ -274,7 +274,7 @@
             <div class="v2-ctx-group">
                 @foreach(['list'=>['قائمة التجار','shop'],'payments'=>['مدفوعات','wallet'],'debts'=>['الديون','receipt'],'subscriptions'=>['الاشتراكات','calendar']] as $vendorPage=>$vendorNav)
                 @if($vendorPage==='list' || (int)auth('admin')->user()->admin_role_id===1 || Helpers::module_permission_check('vendor_financial_view') || Helpers::module_permission_check('vendor_financial_manage'))
-                <a class="v2-nav-item {{ request()->is('admin/vendors/accounts/'.$vendorPage) ? 'v2-is-active' : '' }}" data-item="vendor-accounts-{{ $vendorPage }}" href="{{ route('admin.vendors.accounts.index',array_filter(['page'=>$vendorPage,'seller_id'=>request()->is('admin/vendors/accounts*')?request('seller_id'):null])) }}"><span class="v2-nav-btn"><span class="v2-nav-icon" aria-hidden="true"><i class="fi fi-rr-{{ $vendorNav[1] }}"></i></span><span class="v2-nav-label">{{ $vendorNav[0] }}</span></span></a>
+                <a class="v2-nav-item {{ request()->is('admin/vendors/accounts/'.$vendorPage) || ($vendorPage==='list' && (request()->is('admin/vendors/view*') || request()->routeIs('admin.vendors.quota-control.show'))) ? 'v2-is-active' : '' }}" data-item="vendor-accounts-{{ $vendorPage }}" href="{{ route('admin.vendors.accounts.index',['page'=>$vendorPage]) }}"><span class="v2-nav-btn"><span class="v2-nav-icon" aria-hidden="true"><i class="fi fi-rr-{{ $vendorNav[1] }}"></i></span><span class="v2-nav-label">{{ $vendorNav[0] }}</span></span></a>
                 @endif
                 @endforeach
             </div>
@@ -296,7 +296,7 @@
             @if (Helpers::module_permission_check('people'))
                 <div class="v2-ctx-group">
                     <div class="v2-ctx-group-head"><span>{{ translate('vendors') }}</span></div>
-<a class="v2-nav-item {{ (Request::is('admin/vendors/list') || Request::is('admin/vendors/view*')) ? 'v2-is-active' : '' }}" data-item="vendor-list" href="{{ route('admin.vendors.vendor-list') }}">
+<a class="v2-nav-item {{ Request::is('admin/vendors/list') ? 'v2-is-active' : '' }}" data-item="vendor-list" href="{{ route('admin.vendors.accounts.index',['page'=>'list']) }}">
                         <span class="v2-nav-btn"><span class="v2-nav-label">{{ translate('vendor_List') }}</span></span>
                         <div class="v2-nav-right"><button class="v2-pin-btn" type="button" data-pin="vendor-list" aria-label="Pin"></button></div>
                     </a>

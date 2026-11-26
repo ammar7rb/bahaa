@@ -26,7 +26,7 @@
                         <h3 class="mb-0">{{ $sellerShop?->name ?? $seller?->f_name . ' ' . $seller?->l_name }}</h3>
                         <span class="badge badge-soft-{{ $sellerStatus === 'approved' ? 'success' : ($sellerStatus === 'suspended' || $sellerStatus === 'rejected' ? 'danger' : 'warning') }}">{{ translate($sellerStatus ?: 'pending') }}</span>
                     </div>
-                    <div class="text-muted mt-1">رقم الحساب <bdi>M{{ $seller?->id }}</bdi></div>
+                    <div class="text-muted mt-1">رقم الحساب <bdi>{{ \App\Services\AdministrativeReferenceService::format('vendor', (int) $seller?->id) }}</bdi></div>
                 </div>
             </div>
             <div class="d-flex flex-wrap gap-2 justify-content-end">
@@ -70,12 +70,12 @@
 
             <div class="seller-admin-wallet p-3 mb-4" id="seller-vendor-wallet">
                 <div class="d-flex align-items-center gap-2 mb-3"><img width="24" src="{{ dynamicAsset(path: 'public/assets/back-end/img/admin-wallet.png') }}" alt=""><div><h5 class="mb-0">{{ translate('vendor_Wallet') }}</h5><small class="text-muted">{{ translate('seller_dashboard_overview_hint') }}</small></div></div>
-                <div class="row g-2">@foreach([['label'=>'available_balance','value'=>$sellerOverview['balances']['available']],['label'=>'pending_from_platform','value'=>$sellerOverview['balances']['pending_from_platform']],['label'=>'operating_balance','value'=>$sellerOverview['balances']['operating']],['label'=>'pending_withdrawal','value'=>$sellerOverview['balances']['pending_withdrawal']]] as $balance)<div class="col-sm-6 col-lg-3"><div class="seller-admin-wallet-card p-3 h-100"><small class="text-muted d-block">{{ translate($balance['label']) }}</small><h5 class="mb-0 mt-2">{{ $overviewMoney($balance['value']) }}</h5></div></div>@endforeach</div>
+                <div class="row g-2">@foreach([['label'=>'رصيد المبيعات المتاح','value'=>$sellerOverview['balances']['available']],['label'=>'مبيعات معلقة','value'=>$sellerOverview['balances']['pending_from_platform']],['label'=>'رصيد المدفوعات','value'=>$sellerOverview['balances']['operating']],['label'=>'سحب تحت المراجعة','value'=>$sellerOverview['balances']['pending_withdrawal']]] as $balance)<div class="col-sm-6 col-lg-3"><div class="seller-admin-wallet-card p-3 h-100"><small class="text-muted d-block">{{ $balance['label'] }}</small><h5 class="mb-0 mt-2">{{ $overviewMoney($balance['value']) }}</h5></div></div>@endforeach</div>
             </div>
 
             
 
-            <div class="table-responsive border rounded"><table class="table table-sm table-hover align-middle mb-0"><thead><tr><th>{{ translate('order') }}</th><th>{{ translate('sales_amount') }}</th><th>{{ translate('shipping_entitlement') }}</th><th>{{ translate('sales_due_at') }}</th><th>{{ translate('shipping_due_at') }}</th></tr></thead><tbody>@forelse($sellerOverview['due_rows'] as $row)<tr><td><a href="{{ route('admin.vendors.order-details', ['order_id' => $row['order_id'], 'vendor_id' => $seller->id]) }}">{{ $row['order_reference'] }}</a></td><td>{{ $overviewMoney($row['sales_amount']) }}</td><td>{{ $row['shipping_responsible'] ? $overviewMoney($row['shipping_amount']) : '-' }}</td><td>{{ $row['sales_due_at'] ? \Carbon\Carbon::parse($row['sales_due_at'])->translatedFormat('d M Y') : '-' }}</td><td>{{ $row['shipping_due_at'] ? \Carbon\Carbon::parse($row['shipping_due_at'])->translatedFormat('d M Y') : '-' }}</td></tr>@empty<tr><td colspan="5" class="text-center text-muted py-3">{{ translate('no_financial_due_dates_found') }}</td></tr>@endforelse</tbody></table></div>
+            <div class="table-responsive border rounded"><table class="table table-sm table-hover align-middle mb-0"><thead><tr><th>الطلب</th><th>المبيعات</th><th>مستحق الشحن</th><th>موعد المبيعات</th><th>موعد الشحن</th></tr></thead><tbody>@forelse($sellerOverview['due_rows'] as $row)<tr><td><a href="{{ route('admin.vendors.order-details', ['order_id' => $row['order_id'], 'vendor_id' => $seller->id]) }}">{{ $row['order_reference'] }}</a></td><td>{{ $overviewMoney($row['sales_amount']) }}</td><td>{{ $row['shipping_responsible'] ? $overviewMoney($row['shipping_amount']) : '-' }}</td><td>{{ $row['sales_due_at'] ? \Carbon\Carbon::parse($row['sales_due_at'])->translatedFormat('d M Y') : '-' }}</td><td>{{ $row['shipping_due_at'] ? \Carbon\Carbon::parse($row['shipping_due_at'])->translatedFormat('d M Y') : '-' }}</td></tr>@empty<tr><td colspan="5" class="text-center text-muted py-3">{{ translate('no_financial_due_dates_found') }}</td></tr>@endforelse</tbody></table></div>
         @endif
     </div>
 </div>

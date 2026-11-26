@@ -48,10 +48,10 @@
                 <tbody>
                 @forelse($accounts as $account)
                     @php
-                        $identifier=($account->kind==='customer'?'c':'m').$account->id;
+                        $identifier=\App\Services\AdministrativeReferenceService::format($account->kind,(int)$account->id);
                         $name=trim($account->f_name.' '.$account->l_name) ?: translate('directory_missing');
                         $extra=$contacts[$account->kind.':'.$account->id] ?? [];
-                        $profile=route($account->kind==='customer'?'admin.customer.view':'admin.vendors.view',$account->id);
+                        $profile=$account->kind==='customer'?route('admin.customer.accounts.index',['page'=>'list','customer_id'=>$account->id]):route('admin.vendors.view',$account->id);
                     @endphp
                     <tr>
                         <td class="directory-row-number">{{ $accounts->firstItem()+$loop->index }}</td>

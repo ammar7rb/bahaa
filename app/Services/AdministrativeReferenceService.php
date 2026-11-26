@@ -7,7 +7,7 @@ class AdministrativeReferenceService
     public static function parse(?string $value): ?array
     {
         $value = strtoupper(trim((string) $value));
-        if (!preg_match('/^([CMV])\s*[-#]?\s*(\d+)$/', $value, $matches)) {
+        if (!preg_match('/^#?\s*([CMV])\s*[-#]?\s*(\d+)$/', $value, $matches)) {
             return null;
         }
 
