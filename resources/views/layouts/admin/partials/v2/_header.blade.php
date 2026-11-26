@@ -12,6 +12,7 @@
         'products' => 'box',
         'other' => 'bell',
     ];
+    if (Helpers::module_permission_check('people')) $workspaceMenus['messages'] = 'comment-alt';
 @endphp
 <header class="v2-header">
     <div class="v2-header-brand">
@@ -54,7 +55,7 @@
                 @php
                     $kind = 'inbox_'.$channel;
                     $label = 'inbox_channel_'.$channel;
-                    $url = route('admin.workspace.notifications', ['category' => $channel]);
+                    $url = $channel === 'messages' ? route('admin.workspace.communication') : route('admin.workspace.notifications', ['category' => $channel]);
                     $category = $workspaceSnapshot[$kind];
                 @endphp
                 <div class="v2-dropdown">
@@ -76,18 +77,6 @@
                     </div>
                 </div>
         @endforeach
-        @if(Helpers::module_permission_check('people'))
-            @php
-                // Quick way to every conversation (support, vendors, contact form, password requests).
-                $v2UnreadMessages = \Illuminate\Support\Facades\Cache::remember('admin-unread-messages:'.auth('admin')->id(), 60,
-                    fn () => (int) app(\App\Services\AdminWorkspaceService::class)->conversations()->sum('unread'));
-            @endphp
-            <a class="v2-icon-btn admin-inbox-toggle" href="{{ route('admin.workspace.communication', $v2UnreadMessages ? ['unread' => 1] : []) }}"
-               aria-label="الرسائل ({{ $v2UnreadMessages }} مش مقروءة)" title="الرسائل">
-                <i class="fi fi-rr-comment-alt" aria-hidden="true"></i>
-                <span class="v2-badge-dot {{ $v2UnreadMessages ? '' : 'd-none' }}">{{ $v2UnreadMessages > 99 ? '99+' : $v2UnreadMessages }}</span>
-            </a>
-        @endif
         </div>
         {{-- Print the current page, every table and every pagination page included. --}}
         <button class="v2-icon-btn" type="button" onclick="window.baFullPagePrint()" aria-label="طباعة الصفحة" title="طباعة الصفحة" data-smart-print-trigger>

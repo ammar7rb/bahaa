@@ -7305,6 +7305,7 @@ return [
     'inbox_channel_payments' => 'Payments',
     'inbox_channel_customer_orders' => 'Customer orders',
     'inbox_channel_products' => 'Products',
+    'inbox_channel_messages' => 'Messages',
     'inbox_channel_other' => 'Other notifications',
     'inbox_order_payments' => 'Order payment proofs',
     'inbox_title' => 'Notifications',

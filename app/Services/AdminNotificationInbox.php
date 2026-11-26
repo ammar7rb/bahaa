@@ -14,7 +14,9 @@ class AdminNotificationInbox
         'payments' => ['order_payments', 'vendor_deposits', 'customer_deposits', 'customer_withdrawals'],
         'customer_orders' => ['orders', 'vendor_orders'],
         'products' => ['vendor_products'],
-        'other' => ['medical', 'vendor_messages', 'customer_messages', 'support'],
+        'other' => ['medical'],
+        // Every conversation (support, vendors, customers, contact form) has its own header menu.
+        'messages' => ['vendor_messages', 'customer_messages', 'support'],
     ];
 
     public const WINDOW_DAYS = 14;

@@ -669,6 +669,7 @@ return array_replace(
     'inbox_channel_payments' => 'المدفوعات',
     'inbox_channel_customer_orders' => 'طلبات العملاء',
     'inbox_channel_products' => 'المنتجات',
+    'inbox_channel_messages' => 'الرسائل',
     'inbox_channel_other' => 'الإشعارات الأخرى',
     'inbox_order_payments' => 'إثباتات دفع الطلبات',
     'withdrawal_Methods' => 'طرق السحب',

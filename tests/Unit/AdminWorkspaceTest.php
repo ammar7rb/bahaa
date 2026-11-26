@@ -94,7 +94,7 @@ class AdminWorkspaceTest extends TestCase
         $this->assertSame(route('admin.workspace.conversation',['kind'=>'chat','id'=>12]),$groups[0]['items'][0]['url']);
     }
 
-    public function test_notification_header_channels_separate_orders_payments_products_and_other(): void
+    public function test_notification_header_channels_separate_orders_payments_products_messages_and_other(): void
     {
         $inbox = \Mockery::mock(\App\Services\AdminNotificationInbox::class)->makePartial();
         $inbox->shouldReceive('items')->once()->andReturn(collect([
@@ -109,7 +109,9 @@ class AdminWorkspaceTest extends TestCase
         $this->assertSame(['proof', 'deposit'], array_column($snapshots['inbox_payments']['items'], 'key'));
         $this->assertSame(['new-order'], array_column($snapshots['inbox_customer_orders']['items'], 'key'));
         $this->assertSame(['product'], array_column($snapshots['inbox_products']['items'], 'key'));
-        $this->assertSame(['support'], array_column($snapshots['inbox_other']['items'], 'key'));
+        // Support and other conversations have their own messages menu, not the other notifications one.
+        $this->assertSame(['support'], array_column($snapshots['inbox_messages']['items'], 'key'));
+        $this->assertSame([], array_column($snapshots['inbox_other']['items'], 'key'));
         $this->assertSame(1, $snapshots['inbox_payments']['count']);
         $this->assertSame(4, $snapshots['inbox']['count']);
     }
