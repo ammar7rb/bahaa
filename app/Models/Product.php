@@ -607,6 +607,31 @@ class Product extends Model
         return $this->storageLink('product/thumbnail', $value, $this->thumbnail_storage_type ?? 'public');
     }
 
+    /**
+     * The main picture, when the gallery does not already show it, so the product page
+     * can put it first. The same upload saved to both folders counts as already shown.
+     */
+    public function mainImageMissingFromGallery(): ?array
+    {
+        $name = $this->thumbnail;
+        if (!$name || $name === 'def.png') return null;
+        $disk = $this->thumbnail_storage_type ?: 'public';
+        $gallery = is_array($this->images) ? $this->images : (json_decode((string) $this->images, true) ?: []);
+        foreach ($gallery as $item) {
+            $item = is_string($item) ? ['image_name' => $item] : (array) $item;
+            $other = $item['image_name'] ?? '';
+            if ($other === $name) return null;
+            if ($disk !== 'public' || ($item['storage'] ?? 'public') !== 'public') continue;
+            $files = \Illuminate\Support\Facades\Storage::disk('public');
+            [$main, $copy] = ['product/thumbnail/'.$name, 'product/'.$other];
+            if ($files->exists($main) && $files->exists($copy) && $files->size($main) === $files->size($copy)
+                && md5($files->get($main)) === md5($files->get($copy))) return null;
+        }
+        $link = $this->thumbnail_full_url;
+
+        return empty($link['path']) ? null : $link;
+    }
+
     public function getPreviewFileFullUrlAttribute(): string|null|array
     {
         $value = $this->preview_file;

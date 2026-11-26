@@ -31,7 +31,7 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="form-group mb-0">Choose_customer_to_add_fund
+                <div class="form-group mb-0">
                     <label class="form-label mb-2" for="amount">
                         {{ translate('Amount') }}
                         ({{ getCurrencySymbol(currencyCode: getCurrencyCode()) }})

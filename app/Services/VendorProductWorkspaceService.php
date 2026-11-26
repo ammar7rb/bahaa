@@ -163,6 +163,35 @@ class VendorProductWorkspaceService
         });
     }
 
+    /**
+     * Approving straight from the review page publishes the revision the admin is looking at,
+     * without a separate editing step. A newer vendor revision is refused.
+     */
+    public function confirmReviewedRevision(Product $product, int $sellerRevision): void
+    {
+        $state = $this->state($product);
+        if (!$state || ($state->editorial_content && $state->editorial_revision === $state->revision)) return;
+        $source = $state->editorial_content ?: $state->seller_content;
+        $live = DB::table('products')->where('id', $product->id)->first();
+        // Quantities are operational: keep the live ones, not those typed when the product was sent.
+        $content = ['current_stock' => $live->current_stock];
+        if (isset($source['variation'])) {
+            $liveVariants = collect(json_decode($live->variation ?? '[]', true) ?: [])->keyBy('type');
+            $variants = json_decode($source['variation'], true) ?: [];
+            foreach ($variants as &$variant) if (isset($liveVariants[$variant['type'] ?? ''])) $variant['qty'] = $liveVariants[$variant['type']]['qty'];
+            unset($variant);
+            $content['variation'] = json_encode($variants, JSON_UNESCAPED_UNICODE);
+        }
+        // Products sent with the main picture only still need it in their gallery.
+        $images = $source['images'] ?? null;
+        $images = is_array($images) ? $images : (json_decode((string) $images, true) ?: []);
+        if (!$images) {
+            $content['images'] = json_encode(app(ProductService::class)->galleryOrMainImage([],
+                $source['thumbnail'] ?? null, $source['thumbnail_storage_type'] ?? null));
+        }
+        $this->saveEditorialDraft($product, $content, $sellerRevision);
+    }
+
     public function approve(Product $product): void
     {
         if (!config('vendor_order_eligibility.enabled', false)

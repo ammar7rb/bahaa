@@ -1181,12 +1181,24 @@ class ProductController extends BaseController
                 'reject' => SellerProductReviewService::REJECTED,
                 default => SellerProductReviewService::UNDER_REVIEW,
             };
-            app(SellerProductReviewService::class)->transition(
-                product: $product,
-                status: $reviewStatus,
-                reason: $validated['reason'] ?? null,
-                adminId: auth('admin')->id(),
-            );
+            try {
+                DB::transaction(function () use ($request, $product, $validated, $reviewStatus) {
+                    if ($validated['decision'] === 'approve' && config('vendor_product_workspace.enabled') && $request->filled('vendor_content_revision')) {
+                        app(\App\Services\VendorProductWorkspaceService::class)
+                            ->confirmReviewedRevision($product, (int) $request->input('vendor_content_revision'));
+                    }
+                    app(SellerProductReviewService::class)->transition(
+                        product: $product,
+                        status: $reviewStatus,
+                        reason: $validated['reason'] ?? null,
+                        adminId: auth('admin')->id(),
+                    );
+                });
+            } catch (DomainException $error) {
+                // Service rules throw either a translation key or a ready Arabic sentence.
+                $message = $error->getMessage();
+                return back()->withErrors(['decision' => preg_match('/^[a-z0-9_]+$/', $message) ? translate($message) : $message]);
+            }
             if ($validated['decision'] === 'approve') {
                 $this->productRepo->update(id: $product->id, data: [
                     'featured' => 0,

@@ -157,7 +157,9 @@ class ProductUpdateRequest extends FormRequest
                     $cleanedDescription = is_string($description) ? trim(strip_tags($description)) : null;
                 }
 
-                if (empty($cleanedDescription) && !auth('seller')->check()) {
+                // Vendors may send a product without a description, so publishing it must not require one.
+                if (empty($cleanedDescription) && !auth('seller')->check()
+                    && $this->productRepo->getFirstWhere(['id' => $this->route('id')])?->added_by !== 'seller') {
                     $validator->errors()->add(
                         'description', translate('Product_description_is_required').'!'
                     );

@@ -35,7 +35,7 @@
                         <strong>{{ translate('vendor_private_submission') }}</strong>
                         <p class="mb-1 mt-2">{{ $vendorWorkspace->seller_content['name'] ?? '' }} — {{ translate('vendor_product_price') }}: {{ webCurrencyConverter($vendorWorkspace->seller_content['unit_price'] ?? 0) }}</p>
                         <p class="mb-1">{{ strip_tags($vendorWorkspace->seller_content['details'] ?? '') }}</p>
-                        <p class="mb-0">{{ translate('save_editorial_copy_for_current_vendor_revision_first') }}</p>
+                        <p class="mb-0">راجع البيانات وعدّلها لو احتجت، ثم احفظ لنشرها للعملاء.</p>
                     </div>
                 @endif
             @endif

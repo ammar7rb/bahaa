@@ -689,5 +689,9 @@ return array_replace(
     'chart_no_data' => 'لا توجد بيانات بعد.',
     'chart_total' => 'الإجمالي',
     'inbox_customer_withdrawals' => 'سحب فلوس العملاء وطرق الاستلام',
+    'save_editorial_copy_for_current_vendor_revision_first' => 'راجع بيانات التاجر واحفظ نسخة النشر للإصدار الحالي قبل الاعتماد.',
+    'vendor_revision_changed_refresh_review' => 'عدّل التاجر بياناته؛ حدّث الصفحة لمراجعة الإصدار الجديد.',
+    'vendor_inventory_changed_refresh_review' => 'تغير المخزون أثناء المراجعة؛ حدّث الصفحة وراجع الكميات قبل الاعتماد.',
+    'category_assignment_required_before_publish' => 'يجب تعيين تصنيف للمنتج قبل الموافقة على نشره.',
 ]
 );

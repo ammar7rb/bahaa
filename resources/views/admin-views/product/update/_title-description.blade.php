@@ -1,4 +1,5 @@
 @php
+    $descriptionRequired = $product['added_by'] !== 'seller';
     $arabicName = $product['name'];
     $arabicDescription = $product['details'];
     foreach ($product['translations'] as $translation) {
@@ -34,7 +35,7 @@
 
     <div class="form-group mb-0">
         <div class="d-flex justify-content-between align-items-center">
-            <label class="form-label" for="description-ar">{{ translate('description') }} <span class="input-required-icon text-danger">*</span></label>
+            <label class="form-label" for="description-ar">{{ translate('description') }} @if($descriptionRequired)<span class="input-required-icon text-danger">*</span>@endif</label>
             @if(getActiveAIProviderConfigCache())
                 <button type="button" class="btn bg-white text-primary bg-transparent shadow-none border-0 opacity-1 generate_btn_wrapper p-0 auto_fill_description"
                         id="description-ar-action-btn" data-item='@json(["description" => $arabicDescription])' data-lang="ar" data-route="{{ route('admin.product.description-auto-fill') }}">
@@ -46,7 +47,7 @@
         </div>
         <div class="outline-wrapper" id="editor-container-ar">
             <div id="description-ar-editor" class="quill-editor editor-min-h-80">{!! $arabicDescription !!}</div>
-            <textarea name="description[]" id="description-ar" class="product-description-default-language" style="display:none;" data-required-msg="{{ translate('Description_field_is_required') }}" required>{!! $arabicDescription !!}</textarea>
+            <textarea name="description[]" id="description-ar" class="product-description-default-language" style="display:none;" data-required-msg="{{ translate('Description_field_is_required') }}" @required($descriptionRequired)>{!! $arabicDescription !!}</textarea>
             <div class="blue-fire-animation"></div>
         </div>
     </div>

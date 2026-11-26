@@ -1371,4 +1371,8 @@ return array (
   'pay_with_electronic_wallet_or_instapay' => 'الدفع بمحفظة إلكترونية أو إنستا باي',
   'details_hidden_until_insurance_is_paid' => 'تفاصيل الطلب مخفية حتى سداد التأمين',
   'post_purchase_invoice_payment' => 'دفع فاتورة ما بعد الشراء',
+  'save_editorial_copy_for_current_vendor_revision_first' => 'راجع بيانات التاجر واحفظ نسخة النشر للإصدار الحالي قبل الاعتماد.',
+  'vendor_revision_changed_refresh_review' => 'عدّل التاجر بياناته؛ حدّث الصفحة لمراجعة الإصدار الجديد.',
+  'vendor_inventory_changed_refresh_review' => 'تغير المخزون أثناء المراجعة؛ حدّث الصفحة وراجع الكميات قبل الاعتماد.',
+  'category_assignment_required_before_publish' => 'يجب تعيين تصنيف للمنتج قبل الموافقة على نشره.',
 );

@@ -77,10 +77,16 @@
                                                         </div>
                                                     </div>
 
-                                                    @if($product->images!=null && count($product->images_full_url)>0)
+                                                    <?php
+                                                        $careMain = $product->mainImageMissingFromGallery();
+                                                        $careImages = array_merge($careMain ? [$careMain] : [], $product->images_full_url ?? []);
+                                                        $careColorImages = $product->color_images_full_url ?? [];
+                                                        if ($careMain && count($careColorImages) > 0) array_unshift($careColorImages, ['color' => null, 'image_name' => $careMain]);
+                                                    ?>
+                                                    @if(count($careImages)>0)
                                                         <div class="swiper-wrapper">
-                                                            @if(json_decode($product->colors) && count($product->color_images_full_url)>0)
-                                                                @foreach ($product->color_images_full_url as $key => $photo)
+                                                            @if(json_decode($product->colors) && count($careColorImages)>0)
+                                                                @foreach ($careColorImages as $key => $photo)
                                                                     @if($photo['color'] != null)
                                                                         <div class="swiper-slide position-relative rounded aspect--1"
                                                                              id="preview-box-{{ $photo['color'] }}">
@@ -118,7 +124,7 @@
                                                                     @endif
                                                                 @endforeach
                                                             @else
-                                                                @foreach ($product->images_full_url as $key => $photo)
+                                                                @foreach ($careImages as $key => $photo)
                                                                     <div class="swiper-slide position-relative rounded aspect--1">
                                                                         @if (getProductPriceByType(product: $product, type: 'discount', result: 'value') > 0)
                                                                             <span class="product__discount-badge">
@@ -152,11 +158,11 @@
                                             </div>
                                             <div class="mt-2 user-select-none d-flex align-items-center gap-3">
                                                 <div class="quickviewSliderThumb2 swiper-container active-border position-relative ">
-                                                    @if($product->images!=null && json_decode($product->images)>0)
+                                                    @if(count($careImages)>0)
                                                         <div
                                                             class="swiper-wrapper auto-item-width justify-content-start border--gray width--4rem">
-                                                            @if(count($product->color_images_full_url)>0)
-                                                                @foreach ($product->color_images_full_url as $key => $photo)
+                                                            @if(count($careColorImages)>0)
+                                                                @foreach ($careColorImages as $key => $photo)
                                                                     @if($photo['color'] != null)
                                                                         <div
                                                                             class="swiper-slide position-relative rounded border">
@@ -171,7 +177,7 @@
                                                                     @endif
                                                                 @endforeach
                                                             @else
-                                                                @foreach ($product->images_full_url as $key => $photo)
+                                                                @foreach ($careImages as $key => $photo)
                                                                     <div
                                                                         class="swiper-slide position-relative rounded border">
                                                                         <img class="dark-support rounded" alt=""
