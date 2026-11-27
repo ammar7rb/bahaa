@@ -26,7 +26,9 @@
         var path = window.location.pathname;
         var sections = document.querySelectorAll('#v2-ctxpanel .v2-ctx-section');
         if (!sections.length) return;
-        var match = null;
+        // The most specific link wins, so /admin/operations/medical-devices/inquiries/1 opens Orders
+        // (device requests) and not Products (the device catalog at /admin/operations/medical-devices).
+        var match = null, matchLength = -1;
         for (var i = 0; i < sections.length; i++) {
             var sec = sections[i];
             var anchors = sec.querySelectorAll('a[href]');
@@ -34,12 +36,11 @@
                 var href = anchors[j].getAttribute('href') || '';
                 href = href.replace(/^https?:\/\/[^/]+/, '').split('?')[0].split('#')[0];
                 if (!href || href === '/') continue;
-                if (path === href || path.indexOf(href.replace(/\/$/, '') + '/') === 0) {
+                if ((path === href || path.indexOf(href.replace(/\/$/, '') + '/') === 0) && href.length > matchLength) {
                     match = sec.getAttribute('data-section');
-                    break;
+                    matchLength = href.length;
                 }
             }
-            if (match) break;
         }
         if (!match) return;
         for (var k = 0; k < sections.length; k++) {

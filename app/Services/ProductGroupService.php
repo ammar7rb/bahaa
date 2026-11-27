@@ -71,7 +71,12 @@ class ProductGroupService
         return DB::transaction(function () use ($name, $productIds, $adminId) {
             $products = DB::table('products')->whereIn('id', $productIds)->where('added_by', 'seller')->lockForUpdate()->get(['id', 'user_id']);
             if ($products->count() !== count($productIds)) throw new DomainException('بعض المنتجات غير موجودة أو ليست منتجات تجار.');
-            if ($products->pluck('user_id')->unique()->count() !== $products->count()) throw new DomainException('المجموعة تضم منتجات من تجار مختلفين فقط.');
+            $repeated = $products->groupBy('user_id')->filter(fn ($items) => $items->count() > 1);
+            if ($repeated->isNotEmpty()) {
+                $sellerId = (int) $repeated->keys()->first();
+                $ids = $repeated->first()->pluck('id')->sort()->map(fn ($id) => '#'.$id)->implode('، ');
+                throw new DomainException('التاجر '.AdministrativeReferenceService::format('seller', $sellerId).' له أكتر من منتج في اختيارك ('.$ids.'). المجموعة بتاخد منتج واحد بس من كل تاجر؛ سيب واحد منهم.');
+            }
             if (DB::table('product_group_items')->whereIn('product_id', $productIds)->exists()) throw new DomainException('أحد المنتجات مرتبط بمجموعة أخرى بالفعل.');
             $groupId = DB::table('product_groups')->insertGetId(['name' => mb_substr(trim($name), 0, 255), 'created_by_admin_id' => $adminId,
                 'created_at' => now(), 'updated_at' => now()]);

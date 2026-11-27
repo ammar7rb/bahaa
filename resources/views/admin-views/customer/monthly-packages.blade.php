@@ -17,7 +17,6 @@
         @else
             <div class="d-flex flex-wrap gap-2">
                 <a class="btn btn-outline-primary" href="{{ route('admin.vendors.package-payments.index') }}"><i class="fi fi-rr-receipt" aria-hidden="true"></i> تحويلات باقات التجار</a>
-                <a class="btn btn-outline-secondary" href="{{ route('admin.vendors.insurance-payments.index') }}">تحويلات التأمين</a>
             </div>
         @endif
     </div>
@@ -33,6 +32,7 @@
     @if($tab === 'customers')
         <div class="sp-grid">
             @foreach($packages as $package)
+                @php $isBaseTier = app(\App\Services\CustomerPackageCatalogService::class)->isBase($package); @endphp
                 <form id="package-{{ $package->id }}" method="post" action="{{ route('admin.monthly-packages.save', $package->id) }}" class="sp-tile" style="scroll-margin-top:100px">
                     @csrf
                     <div class="sp-tile-head">
@@ -44,75 +44,112 @@
                         <div><dt>الحد الائتماني</dt><dd>{{ $money($package->purchase_limit) }} ج.م</dd></div>
                         <div><dt>تجديد الحد</dt><dd>{{ $package->renewal_price ? $money($package->renewal_price).' ج.م' : 'مقفول' }}</dd></div>
                     </dl>
-                    <div class="sp-fields" style="grid-template-columns:1fr 1fr">
-                        <label class="sp-field">الاسم<input class="form-control" name="name" required maxlength="150" value="{{ $package->name }}"></label>
-                        <label class="sp-field">سعر الباقة
-                            <span class="sp-unit"><input class="form-control" type="number" min="0.001" step="0.001" name="package_price" required value="{{ (float) $package->package_price }}"><span aria-hidden="true">ج.م</span></span>
-                        </label>
-                        <label class="sp-field">الحد الائتماني
-                            <span class="sp-unit"><input class="form-control" type="number" min="0.001" step="0.001" name="purchase_limit" required value="{{ (float) $package->purchase_limit }}"><span aria-hidden="true">ج.م</span></span>
-                        </label>
-                        <label class="sp-field">رسوم تجديد الحد
-                            <span class="sp-unit"><input class="form-control" type="number" min="0.001" step="0.001" name="renewal_price" value="{{ $package->renewal_price !== null ? (float) $package->renewal_price : '' }}" placeholder="مقفول"><span aria-hidden="true">ج.م</span></span>
-                        </label>
-                    </div>
+                    @include('admin-views.customer.partials._customer-package-fields', ['package' => $package])
                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
                         <input type="hidden" name="status" value="0">
                         <label class="sp-chip"><input type="checkbox" name="status" value="1" @checked($package->status)>الباقة متاحة للعملاء</label>
-                        <button class="btn btn-primary" type="submit">حفظ {{ $package->name }}</button>
+                        <span class="d-flex gap-2">
+                            @if(!$isBaseTier && $canManage)<button class="btn btn-outline-danger" type="submit" form="delete-package-{{ $package->id }}" data-confirm-delete="{{ $package->name }}">حذف</button>@endif
+                            <button class="btn btn-primary" type="submit">حفظ {{ $package->name }}</button>
+                        </span>
                     </div>
                 </form>
+                @if(!$isBaseTier && $canManage)<form id="delete-package-{{ $package->id }}" method="post" action="{{ route('admin.monthly-packages.delete', $package->id) }}" hidden>@csrf @method('DELETE')</form>@endif
             @endforeach
+            @if($canManage)
+                <form method="post" action="{{ route('admin.monthly-packages.save') }}" class="sp-tile sp-tile-new" id="new-customer-package">
+                    @csrf
+                    <div class="sp-tile-head"><h3>إضافة باقة جديدة</h3><span class="sp-badge">جديدة</span></div>
+                    <p class="sp-hint m-0">باقة 30 يوم بحد ائتماني ورسوم تجديد خاصة بيها، بتظهر للعملاء جنب باقي الباقات.</p>
+                    @include('admin-views.customer.partials._customer-package-fields', ['package' => null])
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                        <input type="hidden" name="status" value="0">
+                        <label class="sp-chip"><input type="checkbox" name="status" value="1" checked>الباقة متاحة للعملاء</label>
+                        <button class="btn btn-primary" type="submit">إضافة الباقة</button>
+                    </div>
+                </form>
+            @endif
         </div>
         <p class="sp-hint mt-3"><strong>تجديد الحد:</strong> لو العميل خلّص حده قبل الـ 30 يوم، يدفع رسوم التجديد ويرجع حده كامل لحد نهاية نفس الاشتراك. سيب الخانة فاضية عشان تقفل التجديد.</p>
         <p class="sp-hint mt-1">أي تعديل بيسري على الاشتراكات الجديدة بس؛ العميل اللي اشترك محتفظ بالسعر والحد اللي اشترى بيهم.</p>
+
+        <section class="sp-surface mt-4" id="limit-renewals" aria-labelledby="limit-renewals-title" style="scroll-margin-top:100px">
+            <header><div><h2 id="limit-renewals-title">العملاء اللي جددوا الحد الائتماني</h2><p>كل تجديد حد: العميل، الباقة، الرسوم، والحد بعد التجديد. التجديد بيرجّع الحد كامل لحد نهاية نفس الاشتراك.</p></div></header>
+            <div class="sp-table" role="region" tabindex="0" aria-label="تجديدات الحد الائتماني">
+                <table class="table mb-0">
+                    <thead><tr><th scope="col">العميل</th><th scope="col">الباقة</th><th scope="col">الرسوم</th><th scope="col">الحد بعد التجديد</th><th scope="col">الدفع</th><th scope="col">الحالة</th><th scope="col">التاريخ</th></tr></thead>
+                    <tbody>
+                    @forelse($renewals ?? [] as $renewal)
+                        @php $renewalStatus = ['approved' => ['تم', 'is-ok'], 'pending_review' => ['مستني مراجعة', ''], 'rejected' => ['مرفوض', ''], 'canceled' => ['اتلغى', ''], 'expired' => ['انتهى', '']][$renewal->status] ?? [$renewal->status, '']; @endphp
+                        <tr>
+                            <td>@if($renewal->customer)<a href="{{ route('admin.customer.view', $renewal->customer_id) }}">{{ trim($renewal->customer->f_name.' '.$renewal->customer->l_name) ?: 'عميل' }}</a><div class="sp-cell-sub"><bdi>{{ $renewal->customer->administrative_reference ?? '' }}</bdi> · <bdi dir="ltr">{{ $renewal->customer->phone }}</bdi></div>@else<span class="sp-cell-sub">عميل محذوف</span>@endif</td>
+                            <td>{{ $renewal->terms_name ?: '—' }}</td>
+                            <td><bdi>{{ $money($renewal->quoted_amount) }}</bdi> ج.م</td>
+                            <td>@if($renewal->allowance_after !== null)<bdi>{{ $money($renewal->allowance_after) }}</bdi> ج.م @else — @endif</td>
+                            <td>{{ $renewal->payment_method === 'wallet_balance' ? 'من المحفظة' : ($renewal->method_name ?: ($renewal->payment_method ?: '—')) }}</td>
+                            <td><span class="sp-badge {{ $renewalStatus[1] }}">{{ $renewalStatus[0] }}</span></td>
+                            <td><time>{{ ($renewal->approved_at ?? $renewal->created_at)?->format('Y/m/d H:i') }}</time></td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="7"><div class="sp-empty"><i class="fi fi-rr-refresh" aria-hidden="true"></i>مفيش عملاء جددوا الحد لسه.</div></td></tr>
+                    @endforelse
+                    </tbody>
+                </table>
+            </div>
+            @if(($renewals ?? null) && $renewals->hasPages())<div class="sp-body">{{ $renewals->links() }}</div>@endif
+        </section>
+        <script>
+        document.querySelectorAll('[data-confirm-delete]').forEach(function (button) {
+            button.addEventListener('click', function (event) {
+                if (!confirm('حذف ' + button.dataset.confirmDelete + '؟ الباقة اللي عليها اشتراك أو دفع مش هتتحذف؛ وقفها بدل كده.')) event.preventDefault();
+            });
+        });
+        </script>
     @else
         <section class="sp-surface" aria-labelledby="vendor-packages-title">
             <header>
-                <div><h2 id="vendor-packages-title">باقات التجار</h2><p>كل باقة بتحدد عدد المنتجات اللي التاجر ينشرها ومرات الظهور المميز. الاشتراكات الحالية محتفظة بشروطها لحد التجديد.</p></div>
+                <div><h2 id="vendor-packages-title">باقات التجار</h2><p>كل باقة بتحدد عدد المساحات (المنتجات اللي التاجر ينشرها) ومرات الظهور في الصفحة الرئيسية. الاشتراكات الحالية محتفظة بشروطها لحد التجديد.</p></div>
             </header>
             <div class="sp-body">
                 <div class="sp-grid">
-                    @forelse($vendorPackages as $vp)
-                        <article class="sp-tile">
+                    @foreach($vendorPackages as $vp)
+                        <form method="post" action="{{ route('admin.vendors.packages.update', ['id' => $vp->id]) }}" class="sp-tile" id="vendor-package-{{ $vp->id }}" style="scroll-margin-top:100px">
+                            @csrf
                             <div class="sp-tile-head">
                                 <h3>{{ $vp->name }}</h3>
-                                <span class="sp-badge {{ $vp->status ? 'is-ok' : '' }}">{{ $vp->status ? 'متاحة' : 'متوقفة' }}</span>
+                                <span class="sp-badge {{ $vp->status ? 'is-ok' : '' }}">{{ $vp->status ? 'متاحة للتجار' : 'متوقفة' }}</span>
                             </div>
                             <div class="sp-price">{{ $money(usdToDefaultCurrency(amount: $vp->package_price)) }} <small>ج.م / {{ $vp->package_validity_days ? $vp->package_validity_days.' يوم' : 'بدون انتهاء' }}</small></div>
                             <dl class="sp-specs">
-                                <div><dt>المنتجات</dt><dd>{{ $vp->product_limit }} <small class="fw-normal">لمدة {{ $vp->product_duration_days }} يوم</small></dd></div>
-                                <div><dt>ظهور في البحث</dt><dd>{{ $vp->search_promotion_limit ?: 'لا' }}@if($vp->search_promotion_limit) <small class="fw-normal">× {{ $vp->search_promotion_duration_days }} يوم</small>@endif</dd></div>
+                                <div><dt>المساحات</dt><dd>{{ $vp->product_limit }} <small class="fw-normal">× {{ $vp->product_duration_days }} يوم</small></dd></div>
                                 <div><dt>الصفحة الرئيسية</dt><dd>{{ $vp->homepage_promotion_limit ?: 'لا' }}@if($vp->homepage_promotion_limit) <small class="fw-normal">× {{ $vp->homepage_promotion_duration_days }} يوم</small>@endif</dd></div>
-                                <div><dt>كوبونات</dt><dd>{{ $vp->coupon_limit ?: 'لا' }}</dd></div>
                             </dl>
-                            <div class="sp-cell-sub">{{ $vp->active_subscriptions_count }} تاجر مشترك دلوقتي</div>
                             @if($canManage)
-                                <details class="sp-disclose" style="margin:0 -18px -18px;border-top:1px solid var(--sp-line)">
-                                    <summary style="padding:12px 18px;font-size:14px">تعديل الباقة</summary>
-                                    <form method="post" action="{{ route('admin.vendors.packages.update', ['id' => $vp->id]) }}" class="sp-body">
-                                        @csrf
-                                        @include('admin-views.customer.partials._vendor-package-fields', ['vp' => $vp])
-                                        <div class="sp-actions"><button class="btn btn-primary" type="submit">حفظ {{ $vp->name }}</button></div>
-                                    </form>
-                                </details>
+                                @include('admin-views.customer.partials._vendor-package-fields', ['vp' => $vp])
+                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                    <input type="hidden" name="status" value="0">
+                                    <label class="sp-chip"><input type="checkbox" name="status" value="1" @checked($vp->status)>الباقة متاحة للتجار</label>
+                                    <button class="btn btn-primary" type="submit">حفظ {{ $vp->name }}</button>
+                                </div>
                             @endif
-                        </article>
-                    @empty
-                        <div class="sp-empty"><i class="fi fi-rr-box" aria-hidden="true"></i>مفيش باقات تجار لسه. ضيف أول باقة من تحت.</div>
-                    @endforelse
+                            <div class="sp-cell-sub">{{ $vp->active_subscriptions_count }} تاجر مشترك دلوقتي</div>
+                        </form>
+                    @endforeach
+                    @if($canManage)
+                        <form method="post" action="{{ route('admin.vendors.packages.store') }}" class="sp-tile sp-tile-new" id="new-vendor-package">
+                            @csrf
+                            <div class="sp-tile-head"><h3>إضافة باقة جديدة</h3><span class="sp-badge">جديدة</span></div>
+                            <p class="sp-hint m-0">هتظهر للتجار فورًا لو خليتها متاحة.</p>
+                            @include('admin-views.customer.partials._vendor-package-fields', ['vp' => null])
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                <input type="hidden" name="status" value="0">
+                                <label class="sp-chip"><input type="checkbox" name="status" value="1" checked>الباقة متاحة للتجار</label>
+                                <button class="btn btn-primary" type="submit">إضافة الباقة</button>
+                            </div>
+                        </form>
+                    @endif
                 </div>
             </div>
-            @if($canManage)
-                <details class="sp-disclose" style="border-top:1px solid var(--sp-line)" @if($vendorPackages->isEmpty()) open @endif>
-                    <summary><span>إضافة باقة تجار جديدة<small>هتظهر للتجار فورًا لو خليتها متاحة.</small></span></summary>
-                    <form method="post" action="{{ route('admin.vendors.packages.store') }}" class="sp-body">
-                        @csrf
-                        @include('admin-views.customer.partials._vendor-package-fields', ['vp' => null])
-                        <div class="sp-actions"><button class="btn btn-primary" type="submit">إضافة الباقة</button></div>
-                    </form>
-                </details>
-            @endif
         </section>
 
         <section class="sp-surface" id="extra-ads" aria-labelledby="extra-ads-title" style="scroll-margin-top:100px">

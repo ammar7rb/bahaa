@@ -116,7 +116,7 @@
 @include("layouts.admin.partials._routes-list-container")
 @include("layouts.admin.partials._script-partials")
 
-<script src="{{ dynamicAsset(path: 'public/assets/back-end/js/admin-v2.js') }}?v=20261121"></script>
+<script src="{{ dynamicAsset(path: 'public/assets/back-end/js/admin-v2.js') }}?v=20261127"></script>
 <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/v2-pjax.js') }}"></script>
 <script src="{{ dynamicAsset(path: 'public/assets/back-end/js/full-page-print.js') }}?v={{ filemtime(public_path('assets/back-end/js/full-page-print.js')) }}"></script>
 

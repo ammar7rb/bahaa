@@ -80,7 +80,7 @@
     <link rel="stylesheet" href="{{ asset('assets/front-end/css/care-basket.css') }}?v=20261017.1">
 
     {!! getSystemDynamicPartials(type: 'analytics_script') !!}
-<link rel="stylesheet" href="{{ asset('assets/front-end/css/customer-credit-indicator.css') }}?v=20261027.2">
+<link rel="stylesheet" href="{{ asset('assets/front-end/css/customer-credit-indicator.css') }}?v=20261127.1">
 <link rel="stylesheet" href="{{ asset('assets/front-end/css/customer-profile-communication.css') }}?v=20261014">
 <link rel="stylesheet" href="{{ asset('assets/sigma-motion/sigma-motion.css') }}?v={{ filemtime(public_path('assets/sigma-motion/sigma-motion.css')) }}">
 </head>
@@ -289,7 +289,7 @@
 <script src="{{ theme_asset('assets/js/care-home.js') }}?v=9" defer></script>
 @stack('script')
 @include('web-views.users-profile.partials.profile-image-shortcut')
-<script src="{{ asset('assets/front-end/js/customer-purchasing-limit.js') }}?v=20261027.2" defer></script>
+<script src="{{ asset('assets/front-end/js/customer-purchasing-limit.js') }}?v=20261127.1" defer></script>
 
 <script src="{{ asset('assets/front-end/js/egypt-phone-validation.js') }}?v=20261121.2" defer></script>
 <script src="{{ asset('assets/front-end/js/customer-transfer.js') }}?v=20261010.4" defer></script>

@@ -52,7 +52,7 @@ class CustomerMonthlyAllowanceService
     {
         $summary = $this->summary($customerId, $amount, $provisional);
         if (!$summary['can_checkout']) throw ValidationException::withMessages(['purchasing_limit' =>
-            'الحد الائتماني المتاح '.number_format($summary['available_limit'], 2).' ج.م لا يغطي سلة المشتريات. زد الحد أو اختر باقة أعلى أو قلل المنتجات.']);
+            'الحد الائتماني المتاح '.number_format($summary['available_limit'], 2).' ج.م لا يغطي سلة المشتريات. جدّد حدك الائتماني أو رقّي باقتك أو قلّل المنتجات.']);
         return $summary;
     }
 

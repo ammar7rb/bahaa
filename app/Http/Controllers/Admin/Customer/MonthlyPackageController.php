@@ -25,19 +25,29 @@ class MonthlyPackageController extends Controller
                 ->latest('id')->paginate(15, ['*'], 'ads_page')->withQueryString(),
         ] : [];
         // Credit-increase offers are retired: customers only renew their limit inside the active package.
-        return view('admin-views.customer.monthly-packages', ['packages' => app(\App\Services\CustomerPackageCatalogService::class)->query()->orderBy('sort_order')->get(),
-            'tab' => $tab] + $vendor);
+        $renewals = $tab === 'customers' ? \App\Models\CustomerSubscriptionPayment::query()->with('customer:id,f_name,l_name,phone')
+            ->where('purchase_kind', 'renew_limit')->whereNotIn('status', ['draft'])
+            ->latest('id')->paginate(15, ['*'], 'renewals_page')->withQueryString() : null;
+        return view('admin-views.customer.monthly-packages', ['packages' => app(\App\Services\CustomerPackageCatalogService::class)->query()->orderBy('sort_order')->orderBy('id')->get(),
+            'tab' => $tab, 'renewals' => $renewals] + $vendor);
     }
 
     public function save(Request $request, ?int $package = null)
     {
-        abort_unless($package,422);
         $data = $request->validate(['name' => 'sometimes|required|string|min:2|max:150', 'description' => 'nullable|string|max:2000',
             'package_price' => 'required|numeric|gt:0|max:999999999|decimal:0,3',
             'renewal_price'=>'nullable|numeric|gt:0|max:999999999|decimal:0,3',
             'purchase_limit' => 'required|numeric|gt:0|max:999999999|decimal:0,3', 'status' => 'required|boolean', 'sort_order' => 'nullable|integer|min:0|max:99999']);
         DB::transaction(function () use ($data, $package) {
-            $record = app(\App\Services\CustomerPackageCatalogService::class)->query()->lockForUpdate()->findOrFail($package);
+            if ($package) {
+                $record = app(\App\Services\CustomerPackageCatalogService::class)->query()->lockForUpdate()->findOrFail($package);
+            } else {
+                // A new package next to Silver/Gold/Diamond: same 30-day terms, its own credit limit and renewal fee.
+                $record = new CustomerPurchasePackage();
+                $record->is_custom = 0;
+                $record->customer_tier = 'tier-'.((int) CustomerPurchasePackage::max('id') + 1);
+                $record->sort_order = (int) CustomerPurchasePackage::where('is_custom', 0)->max('sort_order') + 1;
+            }
             $record->fill($data + ['duration_unit' => 'day', 'duration_value' => 30]);
             $record->updated_by_admin_id = auth('admin')->id();
             if (!$package) $record->created_by_admin_id = auth('admin')->id();
@@ -48,7 +58,9 @@ class MonthlyPackageController extends Controller
 
     public function delete(int $package)
     {
-        if(app(\App\Services\CustomerPackageCatalogService::class)->query()->whereKey($package)->exists())throw ValidationException::withMessages(['package'=>'الباقات الثلاث الأساسية لا تحذف؛ يمكن تعديل إعداداتها.']);
+        $catalog = app(\App\Services\CustomerPackageCatalogService::class);
+        $catalogPackage = $catalog->query()->whereKey($package)->first();
+        if($catalogPackage && $catalog->isBase($catalogPackage))throw ValidationException::withMessages(['package'=>'الباقات الثلاث الأساسية لا تحذف؛ يمكن تعديل إعداداتها.']);
         DB::transaction(function () use ($package) {
             $record = CustomerPurchasePackage::lockForUpdate()->findOrFail($package);
             if ($record->subscriptions()->exists() || $record->transactions()->exists()

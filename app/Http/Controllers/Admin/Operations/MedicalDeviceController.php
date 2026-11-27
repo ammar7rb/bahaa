@@ -62,6 +62,8 @@ class MedicalDeviceController extends Controller
 
     public function inquiry(MedicalDeviceInquiry $inquiry)
     {
+        // Opening a new request is the administration seeing it: it moves to "following up" and leaves the sidebar count.
+        if ($inquiry->status === 'new') $inquiry->update(['status' => 'following_up']);
         return view('admin-views.operations.inquiry', ['inquiry' => $inquiry->load(['customer', 'device', 'conversation']),
             'reportPurchase' => \App\Models\MedicalDeviceReportPurchase::where('inquiry_id', $inquiry->id)->first()]);
     }

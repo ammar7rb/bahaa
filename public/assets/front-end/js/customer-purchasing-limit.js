@@ -75,7 +75,7 @@
       event.preventDefault(); event.stopImmediatePropagation();
       if (!dialog) {
         dialog = document.createElement('dialog'); dialog.className='credit-limit-dialog'; dialog.setAttribute('dir','rtl'); dialog.setAttribute('aria-label','الحد الائتماني غير كافٍ');
-        dialog.innerHTML = '<h2>الحد الائتماني غير كافٍ</h2><p data-available-message></p><p>زد الحد أو اختر باقة أعلى أو قلل المنتجات في سلة المشتريات.</p><a href="/customer/subscription">زيادة الحد أو ترقية الباقة</a> <button type="button">تقليل المنتجات والعودة للسلة</button>';
+        dialog.innerHTML = '<h2>الحد الائتماني غير كافٍ</h2><p data-available-message></p><p>جدّد حدك الائتماني أو رقّي باقتك، أو قلّل المنتجات في سلة المشتريات.</p><a href="/customer/subscription#renew-current-limit">تجديد الحد الائتماني</a><a class="is-secondary" href="/customer/subscription#monthly-plans">ترقية الباقة</a><button type="button">تقليل المنتجات والعودة للسلة</button>';
         dialog.querySelector('button').onclick = () => dialog.close(); document.body.append(dialog);
       }
       dialog.querySelector('[data-available-message]').textContent = `الحد الائتماني المتاح ${format(strip.dataset.available)} ج.م`;

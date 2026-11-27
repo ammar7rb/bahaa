@@ -59,7 +59,9 @@ class SellerPackageRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator) {
-            $benefits = (int) $this->input('search_promotion_limit', 0)
+            // Owner's rule (2026-11-27): packages sell ad spaces (products) and homepage appearances only.
+            $benefits = (int) $this->input('product_limit', 0)
+                + (int) $this->input('search_promotion_limit', 0)
                 + (int) $this->input('homepage_promotion_limit', 0)
                 + (int) $this->input('coupon_limit', 0);
             if ($benefits <= 0) {

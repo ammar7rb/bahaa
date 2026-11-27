@@ -211,6 +211,8 @@
     if ((path.startsWith('/admin/customer/password-recovery') || /^\/admin\/operations\/(customer-withdrawals|monthly-packages)(\/|$)/.test(path)) && $root('.v2-ctx-section[data-section="settings"]')) return 'settings';
     if (path.startsWith('/admin/customer/') && $root('.v2-ctx-section[data-section="customers"]')) return 'customers';
     if (path.startsWith('/admin/orders/logistics') || path.startsWith('/admin/guest-orders') || path.startsWith('/admin/payment-reviews')) return $root('.v2-ctx-section[data-section="orders"]') ? 'orders' : null;
+    // Device requests live under Orders; the device catalog itself under Products.
+    if (/^\/admin\/operations\/medical-devices\/inquiries(\/|$)/.test(path)) return $root('.v2-ctx-section[data-section="orders"]') ? 'orders' : null;
     if (/^\/admin\/operations\/medical-devices(\/|$)/.test(path)) return $root('.v2-ctx-section[data-section="catalog"]') ? 'catalog' : null;
     if (/^\/admin\/operations\/(homepage-sections|shipping)(\/|$)/.test(path)) return $root('.v2-ctx-section[data-section="settings"]') ? 'settings' : null;
     if (path.startsWith('/admin/account-directory') && /[?&]guest_customers=/.test(location.search)) return $root('.v2-ctx-section[data-section="customers"]') ? 'customers' : null;

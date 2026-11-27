@@ -26,8 +26,12 @@
                     <span class="badge bg-info text-dark">{{ $suggestion['match'] }} · {{ $suggestion['products']->count() }} منتجات</span>
                 </div>
                 <div class="table-responsive"><table class="table mb-0"><thead><tr><th>ربط</th><th>المنتج</th><th>التاجر</th><th>السعر</th></tr></thead><tbody>
+                    {{-- A group holds one product per vendor: only the first product of each vendor starts checked. --}}
+                    @php($groupSellers = [])
                     @foreach($suggestion['products'] as $product)
-                        <tr><td><input type="checkbox" name="product_ids[]" value="{{ $product->id }}" checked aria-label="ربط المنتج {{ $product->id }}"></td>
+                        @php($sameSeller = in_array((int) $product->user_id, $groupSellers, true))
+                        @php($groupSellers[] = (int) $product->user_id)
+                        <tr @if($sameSeller) class="text-muted" @endif><td><input type="checkbox" name="product_ids[]" value="{{ $product->id }}" @checked(!$sameSeller) aria-label="ربط المنتج {{ $product->id }}">@if($sameSeller)<small class="d-block">نفس التاجر</small>@endif</td>
                             <td><a href="{{ route('admin.products.view', ['addedBy' => 'vendor', 'id' => $product->id]) }}" target="_blank" rel="noopener">#{{ $product->id }} — {{ \Illuminate\Support\Str::limit(strip_tags($product->name), 60) }}</a></td>
                             <td>{{ \App\Services\AdministrativeReferenceService::format('seller', (int) $product->user_id) }}</td><td>{{ number_format((float) $product->unit_price, 2) }} ج.م</td></tr>
                     @endforeach
@@ -35,6 +39,7 @@
                 <div class="card-body d-flex flex-wrap gap-2 align-items-end">
                     <label class="flex-grow-1">اسم المجموعة<input class="form-control" name="name" maxlength="255" value="{{ \Illuminate\Support\Str::limit(strip_tags($suggestion['name']), 120, '') }}" required></label>
                     <button class="btn btn-primary">تأكيد الربط في مجموعة</button>
+                    @if(collect($groupSellers)->duplicates()->isNotEmpty())<p class="w-100 mb-0 small text-muted">المجموعة بتاخد منتج واحد بس من كل تاجر. اختار المنتج اللي يمثّل التاجر لو عنده أكتر من منتج.</p>@endif
                 </div>
             </form>
         @empty

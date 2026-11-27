@@ -8,9 +8,18 @@ class CustomerPackageCatalogService
     public function query(): Builder
     {
         $query=CustomerPurchasePackage::where('is_custom',0);
+        // The three base tiers plus any package the administration added (tier "tier-<n>").
         return \Illuminate\Support\Facades\Schema::hasColumn('customer_purchase_packages','customer_tier')
-            ? $query->whereIn('customer_tier',['silver','gold','diamond'])
-            : $query->whereRaw('LOWER(name) IN (?,?,?)',['silver','gold','diamond']);
+            ? $query->where(fn ($q) => $q->whereIn('customer_tier',self::BASE_TIERS)->orWhere('customer_tier','like','tier-%'))
+            : $query->whereRaw('LOWER(name) IN (?,?,?)',self::BASE_TIERS);
+    }
+    public const BASE_TIERS = ['silver','gold','diamond'];
+    /** Silver, Gold and Diamond stay; packages the administration added can be deleted when unused. */
+    public function isBase(object $package): bool
+    {
+        return \Illuminate\Support\Facades\Schema::hasColumn('customer_purchase_packages','customer_tier') && $package->customer_tier !== null
+            ? in_array($package->customer_tier, self::BASE_TIERS, true)
+            : in_array(mb_strtolower((string) $package->name), self::BASE_TIERS, true);
     }
     public function available(): Builder { return $this->query()->where('status',1)->orderBy('sort_order')->orderBy('id'); }
     public function token(object $item, string $kind): string
