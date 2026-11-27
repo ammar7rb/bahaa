@@ -746,6 +746,14 @@ class CartManager
         }])->where(['id' => $request['id']])->first();
 
         if ($product?->is_credit_listing) { return ['status' => 0, 'message' => 'هذا المنتج متاح عبر طلب ائتمان فقط.']; }
+        // A company medical device is only for the customer who received its technical report.
+        if ($product?->medical_device_id) {
+            $deviceCustomer = Helpers::getCustomerInformation($request);
+            if (!app(\App\Services\MedicalDeviceCartService::class)->customerMayBuy($product, is_object($deviceCustomer) ? (int) $deviceCustomer->id : null)) {
+                return ['status' => 0, 'message' => translate('Product_is_unavailable')];
+            }
+            $request['quantity'] = 1;
+        }
 
         if(!$product || $product['status'] == 0 || !app(\App\Services\VendorAdvertisingAccessService::class)->visible($product, true)){
             return ['status' => 0, 'message' => translate('Product_is_unavailable')];

@@ -339,6 +339,10 @@ class Product extends Model
             })
             // منتجات الائتمان لا تظهر في المتجر العادي ولا تُضاف للسلة؛ مكانها صفحة «اشتر الآن وادفع لاحقًا» فقط.
             ->when(! $includeCredit, fn ($q) => $q->where(fn ($inner) => $inner->where('products.is_credit_listing', false)->orWhereNull('products.is_credit_listing')))
+            // A company medical device's product exists only for the customer who received its report
+            // (so their cart and checkout work); everyone else never sees it.
+            ->when(app(\App\Services\MedicalDeviceCartService::class)->enabled(), fn ($q) => $q->where(fn ($inner) => $inner->whereNull('products.medical_device_id')
+                ->when(app(\App\Services\MedicalDeviceCartService::class)->viewerDeviceIds(), fn ($own, $ids) => $own->orWhereIn('products.medical_device_id', $ids))))
             ->SellerApproved()
             ->whereIn('product_type', $productType);
     }

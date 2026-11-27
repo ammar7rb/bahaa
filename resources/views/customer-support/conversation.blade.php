@@ -13,6 +13,20 @@
             <div><h1>{{ 'محادثة الدعم' }}</h1></div>
             <span class="support-chat-status" data-chat-status role="status" hidden></span>
         </header>
+        @if(!empty($deviceOffer))
+            <aside class="support-device-offer" aria-label="شراء الجهاز">
+                <div class="support-device-offer-text">
+                    <strong>التقرير الفني وصلك</strong>
+                    <a href="{{ route('medical-devices.show', $deviceOffer['device']->id) }}">{{ $deviceOffer['device']->name }}</a>
+                </div>
+                @include('medical-devices._cart-action', ['device' => $deviceOffer['device'], 'cartState' => $deviceOffer['state']])
+            </aside>
+            <style>
+            .support-device-offer{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,340px);gap:1rem;align-items:center;margin:0 1.25rem 1rem;padding:1rem 1.15rem;border:2px solid #1a428a;border-radius:14px;background:linear-gradient(180deg,#eef3fc,#fff)}
+            .support-device-offer-text{display:grid;gap:.25rem;min-width:0}.support-device-offer-text strong{font-size:1rem}.support-device-offer-text a{color:#1a428a;font-weight:600;overflow-wrap:anywhere}
+            @media(max-width:767px){.support-device-offer{grid-template-columns:1fr}}
+            </style>
+        @endif
         <div class="support-chat-log" role="log" aria-label="رسائل المحادثة" aria-live="polite" aria-relevant="additions" tabindex="0" data-chat-log>
             {{-- The ticket's opening message is part of the conversation, shown as the first bubble. --}}
             @if(trim((string) $conversation->description) !== '')

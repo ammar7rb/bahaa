@@ -17,7 +17,9 @@ class MedicalDeviceController extends Controller
     public function show(int $device)
     {
         $purchase = auth('customer')->check() ? \App\Models\MedicalDeviceReportPurchase::where('device_id', $device)->where('customer_id', auth('customer')->id())->first() : null;
-        return view('medical-devices.show', ['device' => CompanyMedicalDevice::published()->findOrFail($device), 'reportPurchase' => $purchase]);
+        $model = CompanyMedicalDevice::published()->findOrFail($device);
+        $cart = $purchase ? app(\App\Services\MedicalDeviceCartService::class)->state($model, (int) auth('customer')->id()) : ['state' => 'unavailable', 'product' => null];
+        return view('medical-devices.show', ['device' => $model, 'reportPurchase' => $purchase, 'deviceCart' => $cart]);
     }
 
     public function inquire(Request $request, int $device, \App\Services\MedicalDeviceReportService $service)
@@ -40,6 +42,14 @@ class MedicalDeviceController extends Controller
 
         return redirect()->route('medical-devices.show', $device)->with('device_inquiry_id', $inquiry->id)
             ->with('device_conversation_id', $inquiry->support_ticket_id);
+    }
+
+    public function addToCart(int $device, \App\Services\MedicalDeviceCartService $carts)
+    {
+        abort_unless(auth('customer')->user()->is_active && ! auth('customer')->user()->account_deleted_at, 403);
+        $carts->addToCart($device, (int) auth('customer')->id());
+        if (request('go') === 'checkout') return redirect()->route('shop-cart');
+        return back()->with('purchase_message', 'الجهاز اتضاف لسلة المشتريات. كمّل الدفع من السلة.');
     }
 
     public function purchaseRequest(int $device, \App\Services\MedicalDeviceReportService $service)

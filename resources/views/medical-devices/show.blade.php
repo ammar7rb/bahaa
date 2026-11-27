@@ -14,8 +14,14 @@
     $fee = (float) $device->report_price;
     $balance = $customer ? (float) $customer->wallet_balance : 0.0;
     $specs = collect(preg_split('/\r\n|\r|\n/', (string) $device->specifications))->map(fn ($line) => trim($line))->filter()->values();
+    $cartState = $deviceCart['state'] ?? 'unavailable';
+    // With the cart available the last step is buying through it; otherwise the old purchase request stays.
+    $viaCart = in_array($cartState, ['available', 'in_cart', 'ordered', 'sold_out'], true);
     if ($reportPurchase) {
-        $step = $reportPurchase->purchase_requested_at ? 4 : (($reportPurchase->report_sent_at && !$reportPurchase->report_hidden_at) ? 3 : ($reportPurchase->confirmed_at ? 2 : 1));
+        $reportReady = $reportPurchase->report_sent_at && !$reportPurchase->report_hidden_at;
+        $step = $viaCart ? ($cartState === 'ordered' ? 5 : 4)
+            : ($reportPurchase->purchase_requested_at ? 4 : ($reportReady ? 3 : ($reportPurchase->confirmed_at ? 2 : 1)));
+        if (!$reportReady && $viaCart) $step = $reportPurchase->confirmed_at ? 2 : 1;
     }
 @endphp
 <div class="medical-device-detail">
@@ -35,11 +41,13 @@
             @if($reportPurchase)
                 <h2 id="md-fee-title" class="md-fee-title">طلب الفحص بتاعك</h2>
                 <ol class="md-steps">
-                    @foreach([1 => 'يتم مراجعة طلبك', 2 => 'جاري إعداد التقرير الفني', 3 => 'التقرير الفني وصلك في الرسائل', 4 => 'طلب الشراء اتبعت'] as $index => $label)
+                    @foreach([1 => 'يتم مراجعة طلبك', 2 => 'جاري إعداد التقرير الفني', 3 => 'التقرير الفني وصلك في الرسائل', 4 => $viaCart ? 'إضافة الجهاز للسلة والدفع' : 'طلب الشراء اتبعت'] as $index => $label)
                         <li class="{{ $index < $step ? 'is-done' : ($index === $step ? 'is-current' : '') }}" @if($index === $step) aria-current="step" @endif>{{ $label }}</li>
                     @endforeach
                 </ol>
-                @if($step === 4)<p class="md-fee-note">تم استلام طلبكم وسيتم التواصل معكم في أقرب وقت.</p>
+                @if($viaCart && $step >= 4)
+                    @include('medical-devices._cart-action', ['device' => $device, 'cartState' => $cartState])
+                @elseif($step === 4)<p class="md-fee-note">تم استلام طلبكم وسيتم التواصل معكم في أقرب وقت.</p>
                 @elseif($step === 3)<form action="{{ route('medical-devices.purchase-request', $device) }}" method="post">@csrf<button type="submit" class="btn btn-primary medical-device-cta">طلب شراء الجهاز</button></form>@endif
             @elseif($fee > 0)
                 <div class="md-fee-head">

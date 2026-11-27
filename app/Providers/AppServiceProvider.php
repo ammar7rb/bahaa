@@ -58,6 +58,8 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(\App\Services\ProductDisplayOrderService::class);
+        // Per request: remembers whether products.medical_device_id exists and the viewer's reported devices.
+        $this->app->scoped(\App\Services\MedicalDeviceCartService::class);
         $loader = AliasLoader::getInstance();
         $loader->alias('Helper', \App\Utils\Helpers::class);
         $loader->alias('Madzipper', \Madnest\Madzipper\Madzipper::class);

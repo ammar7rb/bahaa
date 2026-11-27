@@ -21,6 +21,14 @@ class SupportConversationController extends Controller
     public function show(Request $request, int $id) {
         $conversation = SupportTicket::with(['conversations' => fn ($query) => $query->whereNull('customer_hidden_at')])
             ->visibleToSubject()->where('customer_id', auth('customer')->id())->findOrFail($id);
-        return view('customer-support.conversation', compact('conversation'));
+        // A medical device conversation whose report arrived offers adding the device to the cart.
+        $deviceOffer = null;
+        $inquiry = \Illuminate\Support\Facades\Schema::hasTable('medical_device_inquiries')
+            ? \App\Models\MedicalDeviceInquiry::with('device')->where('support_ticket_id', $conversation->id)->where('customer_id', auth('customer')->id())->first() : null;
+        if ($inquiry?->device && !$inquiry->device->trashed()) {
+            $state = app(\App\Services\MedicalDeviceCartService::class)->state($inquiry->device, (int) auth('customer')->id());
+            if ($state['state'] !== 'unavailable' && $state['state'] !== 'no_price') $deviceOffer = ['device' => $inquiry->device, 'state' => $state['state']];
+        }
+        return view('customer-support.conversation', compact('conversation', 'deviceOffer'));
     }
 }
