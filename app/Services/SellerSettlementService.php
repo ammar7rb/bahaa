@@ -62,12 +62,6 @@ class SellerSettlementService
                 && $order->shipping_settlement_due_at && $order->shipping_settlement_due_at->gt($dueAt)) {
                 $dueAt = $order->shipping_settlement_due_at->copy();
             }
-            // A vendor proof of delivery waits for the administration: no date (so nothing is released)
-            // until the proof is approved; DeliveryProofApprovalService starts the countdown then.
-            $proofs = app(DeliveryProofApprovalService::class);
-            $awaitingProof = $proofs->awaitingApproval((int) $order->id);
-            $administrationDueAt = $manualDueAt?->toIso8601String();
-            if ($awaitingProof) $dueAt = null;
             $timezone = $this->timezone();
             $preDueDays = $this->preDueAlertDays();
             $settlementPayload = [
@@ -87,8 +81,10 @@ class SellerSettlementService
                     'timezone' => $timezone,
                     'pre_due_alert_days' => $preDueDays,
                     'source' => 'order_delivered',
-                ] + ($awaitingProof ? ['awaiting_delivery_proof' => true, 'administration_due_at' => $administrationDueAt] : [])
-                  + ($breakdown ? ['commission_breakdown' => $breakdown] : []),
+                    // Owner's rule (2026-11-27): the countdown runs from delivery, but on the due date the
+                    // administration checks the delivery proof and approves the payout; nothing is automatic.
+                    'admin_release_review' => true,
+                ] + ($breakdown ? ['commission_breakdown' => $breakdown] : []),
             ];
             $settlement = SellerSettlement::create(array_intersect_key($settlementPayload, array_flip(Schema::getColumnListing('seller_settlements'))));
 
@@ -131,6 +127,24 @@ class SellerSettlementService
             }
         }
         return $released;
+    }
+
+    /** Settlements the administration approves by hand on the due date (see holdDeliveredOrder). */
+    public function needsAdminRelease(SellerSettlement $settlement): bool
+    {
+        return (bool) data_get($settlement->metadata, 'admin_release_review');
+    }
+
+    /** The day the payout can really happen: a later vendor-shipping due date holds it too (see release). */
+    public function payableAt(SellerSettlement $settlement, ?Order $order = null): ?Carbon
+    {
+        $dueAt = $settlement->due_at?->copy();
+        $order ??= Order::find($settlement->order_id);
+        if ($dueAt && $order && $order->shipping_fulfillment_mode === 'seller_shipping' && (float) $order->shipping_seller_entitlement > 0
+            && $order->shipping_settlement_due_at && $order->shipping_settlement_due_at->gt($dueAt)) {
+            $dueAt = $order->shipping_settlement_due_at->copy();
+        }
+        return $dueAt;
     }
 
     /** Notify about settlements approaching their due date and those now overdue. */
@@ -205,10 +219,10 @@ class SellerSettlementService
         return $result;
     }
 
-    public function release(int|SellerSettlement $settlement, ?Carbon $now = null): bool
+    public function release(int|SellerSettlement $settlement, ?Carbon $now = null, bool $approvedByAdmin = false): bool
     {
         $now ??= now();
-        return DB::transaction(function () use ($settlement, $now) {
+        return DB::transaction(function () use ($settlement, $now, $approvedByAdmin) {
             $identity = SellerSettlement::find($settlement instanceof SellerSettlement ? $settlement->id : $settlement);
             if (!$identity) return false;
             Order::whereKey($identity->order_id)->lockForUpdate()->firstOrFail();
@@ -233,6 +247,11 @@ class SellerSettlementService
                 }
                 if ($order->shipping_settlement_due_at && $order->shipping_settlement_due_at->gt($now)
                     && $order->shipping_fulfillment_mode === 'seller_shipping' && (float)$order->shipping_seller_entitlement > 0) return false;
+            }
+            if (!$approvedByAdmin && $this->needsAdminRelease($model)) {
+                // Due: tell the administration once; the payout waits for its approval on the order page.
+                DB::afterCommit(fn () => app(DeliveryProofApprovalService::class)->notifyDue($model));
+                return false;
             }
             $this->ledger->post(
                 sellerId: (int) $model->seller_id,

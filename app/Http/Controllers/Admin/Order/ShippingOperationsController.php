@@ -163,7 +163,7 @@ class ShippingOperationsController extends Controller
         $service->review($proof, $data['review_status'], (int) auth('admin')->id(), $data['review_note'] ?? null);
 
         ToastMagic::success($data['review_status'] === 'approved'
-            ? ($proof->shipping_status === 'delivered' ? 'تم اعتماد إثبات التسليم وبدأ عدّ مستحقات التاجر.' : 'تم اعتماد الإثبات.')
+            ? ($proof->shipping_status === 'delivered' ? 'تم اعتماد إثبات التسليم.' : 'تم اعتماد الإثبات.')
             : 'تم رفض الإثبات وإبلاغ التاجر.');
         return back();
     }

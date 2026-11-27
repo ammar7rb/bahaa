@@ -86,7 +86,9 @@ class SellerSettlementServiceTest extends TestCase
         $this->assertSame(50.0, app(SellerLedgerService::class)->summary($seller->id)[SellerLedgerService::PENDING]);
         $this->assertSame($settlement->id, $service->holdDeliveredOrder($order, 50)->id);
 
-        $this->assertSame(1, $service->releaseDue());
+        // Owner's rule (2026-11-27): a due payout waits for the administration's approval.
+        $this->assertSame(0, $service->releaseDue());
+        $this->assertTrue($service->release($settlement->id, approvedByAdmin: true));
         $this->assertSame(0.0, app(SellerLedgerService::class)->summary($seller->id)[SellerLedgerService::PENDING]);
         $this->assertSame(50.0, app(SellerLedgerService::class)->summary($seller->id)[SellerLedgerService::AVAILABLE]);
         $this->assertSame(0, $service->releaseDue());

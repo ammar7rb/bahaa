@@ -1,11 +1,14 @@
-{{-- Proof of delivery the vendor uploaded: review it here; approving starts the vendor's dues countdown. --}}
+{{-- Vendor delivery proof and dues: the countdown runs from delivery; on the due date the administration reviews and approves the payout here. --}}
 @php
     // Every vendor order in this checkout: the simple page opens on the checkout, not one vendor order.
     $dpOrders = app(\App\Services\CustomerOrderGroupService::class)->siblings($order)->keyBy('id');
     $dpProofs = \Illuminate\Support\Facades\Schema::hasTable('order_shipping_proofs')
         ? \App\Models\OrderShippingProof::query()->whereIn('order_id', $dpOrders->keys())->where('shipping_status', 'delivered')->latest('id')->get() : collect();
-    $dpSettlements = $dpProofs->isNotEmpty() && \Illuminate\Support\Facades\Schema::hasTable('seller_settlements')
-        ? \App\Models\SellerSettlement::query()->whereIn('order_id', $dpProofs->pluck('order_id')->unique())->get()->keyBy('order_id') : collect();
+    $dpSettlements = \Illuminate\Support\Facades\Schema::hasTable('seller_settlements')
+        ? \App\Models\SellerSettlement::query()->whereIn('order_id', $dpOrders->keys())->get()->keyBy('order_id') : collect();
+    // Vendor orders that have a proof or dues to look at.
+    $dpShown = $dpOrders->keys()->filter(fn ($id) => $dpProofs->contains('order_id', $id) || $dpSettlements->has($id))->values();
+    $dpSettlementService = app(\App\Services\SellerSettlementService::class);
     $dpCustomers = [
         'confirmed' => ['العميل أكد الاستلام', 'is-good'], 'pending' => ['العميل لسه ما أكدش الاستلام', 'is-warn'],
         'expired' => ['انتهت مهلة تأكيد العميل', ''], 'auto_confirmed' => ['اتأكد تلقائيًا بعد انتهاء المهلة', 'is-good'],
@@ -13,16 +16,18 @@
     ];
     $dpReview = ['pending' => ['مستني مراجعتك', 'is-warn'], 'approved' => ['معتمد', 'is-good'], 'rejected' => ['مرفوض', 'is-bad']];
 @endphp
-@if($dpProofs->isNotEmpty())
+@if($dpShown->isNotEmpty())
 <section class="card mb-3 dp-card" id="delivery-proof" dir="rtl" aria-labelledby="dp-title">
     <div class="card-body">
         <header class="dp-head">
-            <h3 id="dp-title"><i class="fi fi-rr-box-check" aria-hidden="true"></i> إثبات التسليم من التاجر</h3>
+            <h3 id="dp-title"><i class="fi fi-rr-box-check" aria-hidden="true"></i> إثبات التسليم ومستحقات التاجر</h3>
         </header>
-        @foreach($dpProofs->groupBy('order_id') as $dpOrderId => $dpOrderProofs)
+        @foreach($dpShown as $dpOrderId)
         <?php
+            $dpOrderProofs = $dpProofs->where('order_id', $dpOrderId);
             $dpPart = $dpOrders->get($dpOrderId);
             $dpSettlement = $dpSettlements->get($dpOrderId);
+            $dpPayable = $dpSettlement ? $dpSettlementService->payableAt($dpSettlement, $dpPart) : null;
             $dpConfirm = (string) ($dpPart?->customer_delivery_confirmation_status ?: 'not_applicable');
             $dpCustomer = $dpCustomers[$dpConfirm] ?? [$dpConfirm, ''];
         ?>
@@ -33,15 +38,27 @@
         </div>
         <p class="dp-dues">
             @if(!$dpSettlement)
-                مستحقات التاجر هتتسجل لما الطلب يكتمل.
-            @elseif(!$dpSettlement->due_at && data_get($dpSettlement->metadata, 'awaiting_delivery_proof'))
-                <strong>مستحقات التاجر ({{ webCurrencyConverter((float) $dpSettlement->amount) }}) مستنية اعتمادك.</strong> العدّ بيبدأ من لحظة اعتماد الإثبات.
+                مستحقات التاجر هتتسجل لما الطلب يتسلّم.
             @elseif($dpSettlement->status === \App\Models\SellerSettlement::STATUS_RELEASED)
-                المستحقات اتصرفت للتاجر.
+                مستحقات التاجر ({{ webCurrencyConverter((float) $dpSettlement->amount) }}) اتصرفت@if($dpSettlement->released_at) يوم {{ $dpSettlement->released_at->format('Y/m/d') }}@endif.
+            @elseif($dpSettlement->status !== \App\Models\SellerSettlement::STATUS_HELD)
+                مستحقات التاجر ({{ webCurrencyConverter((float) $dpSettlement->amount) }}): {{ $dpSettlement->status === \App\Models\SellerSettlement::STATUS_DISPUTED ? 'موقوفة للمراجعة' : 'اتلغت' }}.
+            @elseif($dpPayable && $dpPayable->isPast() && $dpSettlementService->needsAdminRelease($dpSettlement))
+                <strong>ميعاد مستحقات التاجر ({{ webCurrencyConverter((float) $dpSettlement->amount) }}) جه يوم {{ $dpPayable->format('Y/m/d') }} — مستنية اعتمادك للصرف.</strong>
+                {{ $dpOrderProofs->isNotEmpty() ? 'راجع الإثبات تحت.' : 'التاجر ما رفعش إثبات تسليم.' }}
+            @elseif($dpPayable)
+                مستحقات التاجر ({{ webCurrencyConverter((float) $dpSettlement->amount) }}) ميعادها يوم <strong>{{ $dpPayable->format('Y/m/d') }}</strong>@if($dpSettlementService->needsAdminRelease($dpSettlement))، ووقتها هتراجع وتعتمد الصرف@endif.
             @else
-                مستحقات التاجر ({{ webCurrencyConverter((float) $dpSettlement->amount) }}) هتكون متاحة يوم <strong>{{ $dpSettlement->due_at?->format('Y/m/d') }}</strong>.
+                مستحقات التاجر ({{ webCurrencyConverter((float) $dpSettlement->amount) }}) لسه من غير ميعاد.
             @endif
         </p>
+        @if($dpSettlement && $dpSettlement->status === \App\Models\SellerSettlement::STATUS_HELD && $dpPayable?->isPast())
+            <form method="post" action="{{ route('admin.vendors.financial-center.settlements.release', $dpSettlement->id) }}" class="dp-release">
+                @csrf
+                <button class="btn btn-success" type="submit" onclick="return confirm('صرف مستحقات التاجر لرصيده المتاح؟')"><i class="fi fi-rr-money-check-edit" aria-hidden="true"></i> اعتماد صرف المستحقات</button>
+            </form>
+        @endif
+        @if($dpOrderProofs->isEmpty())<p class="dp-muted dp-none">التاجر ما رفعش إثبات تسليم للطلب ده.</p>@endif
         <div class="dp-list">
             @foreach($dpOrderProofs as $proof)
                 <?php
@@ -64,7 +81,7 @@
                             <form method="post" action="{{ route('admin.orders.shipping-proofs.review', $proof->id) }}" class="dp-actions">
                                 @csrf
                                 <input class="form-control" name="review_note" maxlength="1000" placeholder="سبب الرفض (لو هترفض)" aria-label="ملاحظة على الإثبات">
-                                <button class="btn btn-primary" name="review_status" value="approved" type="submit" onclick="return confirm('اعتماد الإثبات؟ عدّ مستحقات التاجر هيبدأ من دلوقتي.')">اعتماد الإثبات</button>
+                                <button class="btn btn-primary" name="review_status" value="approved" type="submit" onclick="return confirm('اعتماد الإثبات؟')">اعتماد الإثبات</button>
                                 @if($proof->review_status !== 'rejected')<button class="btn btn-outline-danger" name="review_status" value="rejected" type="submit" onclick="var n=this.form.review_note;if(!n.value.trim()){n.focus();alert('اكتب سبب الرفض عشان يوصل للتاجر.');return false;}return true;">رفض</button>@endif
                             </form>
                         @endif
@@ -82,6 +99,8 @@
 .dp-card .dp-order+.dp-order{margin-top:18px;padding-top:16px;border-top:1px dashed var(--v2-border,#dbe4f0)}
 .dp-card .dp-order-head{margin-bottom:8px}
 .dp-card .dp-dues{margin:0 0 14px;padding:10px 14px;border-radius:12px;background:var(--v2-primary-soft,#eef3fb)}
+.dp-card .dp-release{margin:-4px 0 14px}
+.dp-card .dp-none{margin:0}
 .dp-card .dp-list{display:grid;gap:12px}
 .dp-card .dp-item{display:grid;grid-template-columns:160px minmax(0,1fr);gap:16px;padding:12px;border:1px solid var(--v2-border,#dbe4f0);border-radius:14px}
 .dp-card .dp-media{display:grid;place-items:center;width:160px;height:120px;overflow:hidden;border-radius:10px;background:var(--v2-surface-2,#f4f7fb);color:inherit;text-decoration:none}

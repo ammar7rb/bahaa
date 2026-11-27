@@ -62,7 +62,7 @@ class SellerFinancialCenterController extends Controller
     public function releaseSettlement(int|string $id)
     {
         try {
-            if (! $this->settlements->release((int) $id)) {
+            if (! $this->settlements->release((int) $id, approvedByAdmin: true)) {
                 throw new \DomainException('seller_settlement_not_due');
             }
             ToastMagic::success(translate('seller_settlement_released'));

@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
-/** Owner's rule (2026-11-27): the vendor's dues countdown starts when the administration approves the proof of delivery. */
+/** Owner's rule (2026-11-27): dues count from delivery; on the due date the administration reviews the proof and approves the payout. */
 class DeliveryProofApprovalTest extends TestCase
 {
     private const TABLES = ['order_financial_events', 'notifications', 'business_settings', 'orders', 'seller_settlements',
@@ -83,47 +83,47 @@ class DeliveryProofApprovalTest extends TestCase
         return [$order, $proof, $settlement];
     }
 
-    public function test_dues_wait_without_a_date_until_the_proof_is_approved_then_count_from_the_approval(): void
+    public function test_the_countdown_runs_from_delivery_and_the_due_payout_waits_for_the_administration(): void
     {
         Carbon::setTestNow('2026-11-26 10:00:00');
         [$order, $proof, $settlement] = $this->deliveredWithProof();
-        $this->assertNull($settlement->due_at);
-        $this->assertTrue(data_get($settlement->metadata, 'awaiting_delivery_proof'));
-        $this->assertSame(0, app(SellerSettlementService::class)->releaseDue(now()->addYear()), 'nothing is released before approval');
+        $settlements = app(SellerSettlementService::class);
+        $this->assertSame($settlements->calculateDueAt(now())->toDateString(), $settlement->due_at->copy()->setTimezone($settlements->calculateDueAt(now())->timezone)->toDateString());
+        $this->assertTrue($settlements->needsAdminRelease($settlement));
 
         $service = app(DeliveryProofApprovalService::class);
         $service->notifyAdministration($proof);
         $service->notifyAdministration($proof);
         $this->assertSame(1, DB::table('notifications')->where('sent_to', 'admin')->count(), 'one admin alert per proof');
 
-        Carbon::setTestNow('2026-11-30 09:00:00');
-        $proof->forceFill(['review_status' => 'approved'])->save();
-        $service->reviewed($proof->refresh());
+        Carbon::setTestNow($settlement->due_at->copy()->addDay());
+        $this->assertSame(0, $settlements->releaseDue(), 'nothing is paid out automatically');
+        $this->assertSame(0, $settlements->releaseDue());
+        $this->assertSame('held', $settlement->fresh()->status);
+        $due = DB::table('notifications')->where('customer_event_key', 'admin-order:'.$order->id.':settlement-due:'.$settlement->id)->get();
+        $this->assertCount(1, $due, 'one due alert for the administration');
+        $this->assertStringContainsString('التاجر رافع إثبات تسليم', $due->first()->description);
 
-        $settlement->refresh();
-        $expected = app(SellerSettlementService::class)->calculateDueAt(Carbon::parse('2026-11-30 09:00:00'));
-        $this->assertSame($expected->toDateString(), $settlement->due_at->copy()->setTimezone($expected->timezone)->toDateString());
-        $this->assertFalse(data_get($settlement->metadata, 'awaiting_delivery_proof'));
-        $this->assertNotNull($order->fresh()->sales_settlement_due_at);
-        $this->assertSame(1, DB::table('notifications')->where('sent_to', 'seller')->where('title', 'إثبات التسليم')->count());
+        $this->assertTrue($settlements->release($settlement->id, approvedByAdmin: true));
+        $this->assertSame('released', $settlement->fresh()->status);
     }
 
-    public function test_a_rejected_proof_keeps_the_dues_waiting_and_tells_the_vendor_why(): void
+    public function test_a_rejected_proof_tells_the_vendor_why(): void
     {
-        [, $proof, $settlement] = $this->deliveredWithProof();
+        [, $proof] = $this->deliveredWithProof();
         $proof->forceFill(['review_status' => 'rejected', 'review_note' => 'الصورة مش واضحة'])->save();
         app(DeliveryProofApprovalService::class)->reviewed($proof->refresh());
 
-        $this->assertNull($settlement->fresh()->due_at);
         $this->assertStringContainsString('الصورة مش واضحة', (string) DB::table('notifications')->where('sent_to', 'seller')->where('title', 'إثبات التسليم')->value('description'));
     }
 
-    public function test_an_order_without_a_proof_keeps_the_usual_countdown(): void
+    public function test_the_due_alert_says_when_the_vendor_uploaded_no_proof(): void
     {
         $seller = Seller::create();
         $order = Order::create(['seller_id' => $seller->id, 'seller_is' => 'seller']);
-        $settlement = app(SellerSettlementService::class)->holdDeliveredOrder($order, 40);
-        $this->assertNotNull($settlement->due_at);
-        $this->assertNull(data_get($settlement->metadata, 'awaiting_delivery_proof'));
+        $settlement = app(SellerSettlementService::class)->holdDeliveredOrder($order, 40, now()->subMinute());
+        $this->assertSame(0, app(SellerSettlementService::class)->releaseDue());
+        $this->assertStringContainsString('مفيش إثبات تسليم', (string) DB::table('notifications')->where('sent_to', 'admin')->value('description'));
+        $this->assertSame('held', $settlement->fresh()->status);
     }
 }
