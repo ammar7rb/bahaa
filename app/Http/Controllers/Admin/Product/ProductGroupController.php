@@ -68,7 +68,7 @@ class ProductGroupController extends Controller
     {
         $data = $request->validate(['product_id' => 'nullable|integer|min:1']);
         return $this->run(function () use ($groups, $group, $data) { $groups->setLeader($group, $data['product_id'] ?? null); return back(); },
-            empty($data['product_id']) ? 'رجعت المجموعة للترتيب التلقائي (الباقة الأعلى ثم الأقدم انضمامًا).' : 'تم تحديد التاجر الذي يظهر إعلانه.');
+            empty($data['product_id']) ? 'رجعت المجموعة للترتيب التلقائي (التاجر الأقدم ثم الباقة الأعلى).' : 'تم تحديد التاجر الذي يظهر إعلانه.');
     }
 
     public function dissolve(int $group, ProductGroupService $groups): RedirectResponse

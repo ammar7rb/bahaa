@@ -15,6 +15,14 @@ class SellerPackageRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        // The admin form no longer asks for it: each homepage appearance lasts as long as an ad space.
+        if (!$this->filled('homepage_promotion_duration_days') && (int) $this->input('homepage_promotion_limit', 0) > 0) {
+            $this->merge(['homepage_promotion_duration_days' => $this->input('product_duration_days') ?: 30]);
+        }
+    }
+
     public function rules(): array
     {
         $packageId = $this->route('id') ?? $this->input('id');

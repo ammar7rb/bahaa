@@ -10,10 +10,10 @@ use Illuminate\Support\Facades\Schema;
 /**
  * Same product offered by several vendors.
  * - The administration links products into a group (the system only suggests).
- * - One product per group is shown publicly (the leader):
- *     1) the administration's explicit choice, otherwise
- *     2) the vendor with the highest active package (search_priority), then
- *     3) the vendor who joined first; a tie on both needs an administration decision.
+ * - One product per group is shown publicly (the leader), chosen automatically (owner's rule, 2026-11-27):
+ *     1) the vendor who joined first, then
+ *     2) on the same join day, the vendor with the higher active package (priority, then paid price);
+ *     3) a tie on both is the administration's call: it picks one of the tied vendors.
  * - Orders arrive on the leader's product; the administration can route any order
  *   line to another vendor of the group through the existing reassignment flow.
  */
@@ -134,6 +134,9 @@ class ProductGroupService
             if ($productId && !DB::table('product_group_items')->where('product_group_id', $groupId)->where('product_id', $productId)->exists()) {
                 throw new DomainException('المنتج المختار ليس ضمن المجموعة.');
             }
+            if ($productId && !$this->tiedTop($this->members($groupId))->contains('product_id', $productId)) {
+                throw new DomainException('الإعلان الظاهر بيتحدد تلقائي: التاجر الأقدم، وبعده الباقة الأعلى. الاختيار متاح بس لما يتساووا في الاتنين.');
+            }
             DB::table('product_groups')->where('id', $groupId)->update(['admin_leader_product_id' => $productId, 'updated_at' => now()]);
             $this->refresh($groupId);
         });
@@ -158,16 +161,34 @@ class ProductGroupService
             $package = $packages[$item->seller_id] ?? null;
             $item->package_name = $package->package_name ?? null;
             $item->package_priority = (int) ($package->priority ?? 0);
+            $item->package_price = round((float) ($package->price ?? 0), 2);
             $item->has_package = (bool) $package;
             $item->vendor_products = (int) ($productCounts[$item->seller_id] ?? 0);
             $item->publishable = (int) $item->request_status === 1 && (int) $item->status === 1 && $item->seller_status === 'approved';
             return $item;
         })->sort(function ($a, $b) {
             if ($a->publishable !== $b->publishable) return $a->publishable ? -1 : 1;
-            if ($a->package_priority !== $b->package_priority) return $b->package_priority <=> $a->package_priority;
             $joined = strcmp(substr((string) $a->joined_at, 0, 10), substr((string) $b->joined_at, 0, 10));
-            return $joined !== 0 ? $joined : $a->product_id <=> $b->product_id;
+            if ($joined !== 0) return $joined;
+            return $this->packageRank($b) <=> $this->packageRank($a) ?: $a->product_id <=> $b->product_id;
         })->values();
+    }
+
+    /** Higher package first: its priority, then what the vendor paid for it. */
+    private function packageRank(object $member): array
+    {
+        return [(int) ($member->package_priority ?? 0), (float) ($member->package_price ?? 0)];
+    }
+
+    /** Publishable members tied with the top one on join day and package: only they need the administration. */
+    public function tiedTop(Collection $members): Collection
+    {
+        $eligible = $members->where('publishable', true)->values();
+        $first = $eligible->first();
+        if (!$first) return collect();
+        $tied = $eligible->filter(fn ($member) => substr((string) $member->joined_at, 0, 10) === substr((string) $first->joined_at, 0, 10)
+            && $this->packageRank($member) === $this->packageRank($first))->values();
+        return $tied->count() > 1 ? $tied : collect();
     }
 
     /**
@@ -217,17 +238,19 @@ class ProductGroupService
             $members = $this->members((int) $group->id);
             $eligible = $members->where('publishable', true)->values();
             $leader = null; $reason = null; $needsDecision = false;
-            if ($group->admin_leader_product_id && $eligible->contains('product_id', (int) $group->admin_leader_product_id)) {
-                $leader = (int) $group->admin_leader_product_id; $reason = 'اختيار الإدارة';
+            $tied = $this->tiedTop($members);
+            if ($eligible->isNotEmpty() && $tied->isNotEmpty()) {
+                // Same join day and same package: the administration's pick among the tied vendors.
+                if ($group->admin_leader_product_id && $tied->contains('product_id', (int) $group->admin_leader_product_id)) {
+                    $leader = (int) $group->admin_leader_product_id; $reason = 'نفس تاريخ الانضمام ونفس الباقة — اختيار الإدارة';
+                } else {
+                    $leader = (int) $eligible[0]->product_id; $needsDecision = true;
+                    $reason = 'نفس تاريخ الانضمام ونفس الباقة — مطلوب قرار الإدارة';
+                }
             } elseif ($eligible->isNotEmpty()) {
                 $first = $eligible[0]; $second = $eligible[1] ?? null;
                 $leader = (int) $first->product_id;
-                if ($second && $second->package_priority === $first->package_priority
-                    && substr((string) $second->joined_at, 0, 10) === substr((string) $first->joined_at, 0, 10)) {
-                    $needsDecision = true; $reason = 'تعادل في الباقة وتاريخ الانضمام — مطلوب قرار الإدارة';
-                } else {
-                    $reason = $second && $second->package_priority !== $first->package_priority ? 'الباقة الأعلى' : 'الأقدم انضمامًا';
-                }
+                $reason = $second && substr((string) $second->joined_at, 0, 10) === substr((string) $first->joined_at, 0, 10) ? 'نفس تاريخ الانضمام — الباقة الأعلى' : 'التاجر الأقدم';
             } else {
                 $reason = 'لا يوجد منتج منشور في المجموعة';
             }
@@ -236,6 +259,17 @@ class ProductGroupService
         }
         DB::afterCommit(fn () => cacheRemoveByType(type: 'products'));
         return $groups->count();
+    }
+
+    /** The group a product belongs to, for the order review: name, vendor count and who is shown and why. */
+    public function groupOf(int $productId): ?object
+    {
+        if (!$this->available() || $productId <= 0) return null;
+        $group = DB::table('product_group_items as i')->join('product_groups as g', 'g.id', '=', 'i.product_group_id')
+            ->where('i.product_id', $productId)->first(['g.id', 'g.name', 'g.leader_product_id', 'g.leader_reason', 'g.needs_admin_decision']);
+        if (!$group) return null;
+        $group->vendors = (int) DB::table('product_group_items')->where('product_group_id', $group->id)->distinct()->count('seller_id');
+        return $group->vendors > 1 ? $group : null;
     }
 
     /** Group members available for routing an order line (same group, other vendors, in stock). */
@@ -276,10 +310,12 @@ class ProductGroupService
         if ($hasPackagePriority) $query->leftJoin('seller_packages as pkg', 'pkg.id', '=', 'sub.seller_package_id');
         $priority = $hasSnapshot ? ($hasPackagePriority ? 'COALESCE(sub.search_priority, pkg.search_priority, 0)' : 'COALESCE(sub.search_priority, 0)')
             : ($hasPackagePriority ? 'COALESCE(pkg.search_priority, 0)' : '0');
-        $rows = $query->selectRaw('sub.seller_id, sub.package_name, '.$priority.' as priority')->get();
+        $price = Schema::hasColumn('seller_package_subscriptions', 'paid_package_price') ? 'COALESCE(sub.paid_package_price, 0)' : '0';
+        $rows = $query->selectRaw('sub.seller_id, sub.package_name, '.$priority.' as priority, '.$price.' as price')->get();
         $best = [];
         foreach ($rows as $row) {
-            if (!isset($best[$row->seller_id]) || (int) $row->priority > (int) $best[$row->seller_id]->priority) $best[$row->seller_id] = $row;
+            $current = $best[$row->seller_id] ?? null;
+            if (!$current || [(int) $row->priority, (float) $row->price] > [(int) $current->priority, (float) $current->price]) $best[$row->seller_id] = $row;
         }
         return $best;
     }

@@ -81,23 +81,33 @@ class ProductGroupServiceTest extends TestCase
         $this->assertCount(2, $sets);
     }
 
-    public function test_highest_package_wins_then_oldest_vendor_then_admin_choice(): void
+    public function test_oldest_vendor_wins_then_higher_package_then_admin_choice_on_a_full_tie(): void
     {
+        // Owner's rule (2026-11-27): the oldest vendor is shown; on the same join day the higher package;
+        // only a tie on both is the administration's call.
         $service = app(ProductGroupService::class);
         $this->package(1, 5);
         $group = $service->create('ضغط', [11, 12, 13], 9);
-        $this->assertSame(11, (int) DB::table('product_groups')->find($group)->leader_product_id, 'highest package wins');
+        $row = DB::table('product_groups')->find($group);
+        // Seller 1 has the best package but joined last; sellers 2 and 3 joined the same day with no package.
+        $this->assertNotSame(11, (int) $row->leader_product_id, 'a newer vendor never wins on package alone');
+        $this->assertTrue((bool) $row->needs_admin_decision);
+
+        $this->package(3, 2);
+        $service->refresh($group);
+        $row = DB::table('product_groups')->find($group);
+        $this->assertSame(13, (int) $row->leader_product_id, 'same join day: higher package');
+        $this->assertFalse((bool) $row->needs_admin_decision);
+        try { $service->setLeader($group, 12); $this->fail('no manual pick without a tie'); } catch (\DomainException) {}
 
         DB::table('seller_package_subscriptions')->delete();
         $service->refresh($group);
-        $row = DB::table('product_groups')->find($group);
-        // Sellers 2 and 3 joined the same day with no package: the administration must decide.
-        $this->assertTrue((bool) $row->needs_admin_decision);
-
         $service->setLeader($group, 13);
         $row = DB::table('product_groups')->find($group);
         $this->assertSame(13, (int) $row->leader_product_id);
-        $this->assertSame('اختيار الإدارة', $row->leader_reason);
+        $this->assertFalse((bool) $row->needs_admin_decision);
+        $this->assertStringContainsString('اختيار الإدارة', $row->leader_reason);
+        try { $service->setLeader($group, 11); $this->fail('only tied vendors can be picked'); } catch (\DomainException) {}
     }
 
     public function test_storefront_hides_every_member_except_the_leader(): void

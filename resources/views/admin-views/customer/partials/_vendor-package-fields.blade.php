@@ -14,9 +14,6 @@
         <span class="sp-unit"><input type="number" class="form-control" name="product_duration_days" value="{{ $vp?->product_duration_days }}" min="1" max="3650" required><span aria-hidden="true">يوم</span></span>
     </label>
     <label class="sp-field">ظهور في الرئيسية <small>عدد المرات، صفر = مفيش</small><input type="number" class="form-control" name="homepage_promotion_limit" value="{{ $vp?->homepage_promotion_limit ?? 0 }}" min="0" max="1000000" required></label>
-    <label class="sp-field">مدة كل ظهور
-        <span class="sp-unit"><input type="number" class="form-control" name="homepage_promotion_duration_days" value="{{ $vp?->homepage_promotion_duration_days ?: '' }}" min="1" max="3650"><span aria-hidden="true">يوم</span></span>
-    </label>
     <label class="sp-field">مدة الباقة
         <span class="sp-unit"><input type="number" class="form-control" name="package_validity_days" value="{{ $vp?->package_validity_days }}" min="1" max="3650" placeholder="بدون انتهاء"><span aria-hidden="true">يوم</span></span>
     </label>

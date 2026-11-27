@@ -194,6 +194,13 @@
                                 <small class="co-line-moves" title="المنتج اتوجّه من تاجر لتاجر">@foreach($lineMoves as $move)<a href="{{ route('admin.vendors.view', ['id' => $move->source_seller_id]) }}"><s>{{ $coMoveShops->get($move->source_seller_id) ?? 'تاجر' }}</s> <bdi>#{{ $move->source_seller_id }}</bdi></a> <i class="fi fi-rr-arrow-left" aria-label="اتحوّل إلى"></i> @endforeach<b>{{ $row['vendor']?->shop?->name ?? 'تاجر' }}</b></small>
                             @endif
                             <small class="co-line-vendor">التاجر: @if($row['vendor'])<a href="{{ route('admin.vendors.view', ['id' => $part->seller_id]) }}">{{ $row['vendor']->shop?->name ?? $row['vendor']->f_name }}</a> <bdi>#{{ $part->seller_id }}</bdi>@else{{ translate('inhouse') }}@endif @if($row['work']->get($line['line_id']) && in_array($row['work']->get($line['line_id'])->status, ['awaiting_admin', 'sent_to_vendor', 'accepted', 'overdue', 'rejected'], true)) · <a href="{{ route('admin.orders.reassignment.show', $row['work']->get($line['line_id'])->id) }}">تعيين لتاجر آخر</a>@endif</small>
+                            @php $lineGroup = app(\App\Services\ProductGroupService::class)->groupOf((int) $line['product_id']); @endphp
+                            @if($lineGroup)
+                                <small class="co-line-group"><i class="fi fi-rr-users-alt" aria-hidden="true"></i> المنتج ده عند <b>{{ $lineGroup->vendors }}</b> تجار في مجموعة
+                                    <a href="{{ route('admin.products.groups.show', $lineGroup->id) }}" target="_blank" rel="noopener">{{ \Illuminate\Support\Str::limit(strip_tags($lineGroup->name), 40) }}</a>
+                                    · {{ (int) $lineGroup->leader_product_id === (int) $line['product_id'] ? 'ده الإعلان الظاهر' : 'مش الإعلان الظاهر' }}@if($lineGroup->needs_admin_decision) · <b>مطلوب قرارك: التجار متساويين</b>@endif
+                                    · تقدر توجّهه لأي تاجر تاني</small>
+                            @endif
                             <div class="co-tags">
                                 @if($row['vendor'])
                                     @if($row['no_package'])<span class="co-tag is-bad">التاجر غير مشترك في باقة</span>@else<span class="co-tag is-good">التاجر مشترك في باقة</span>@endif
@@ -393,6 +400,7 @@
 .co-overview .co-line-moves{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;color:#9a3412}
 .co-overview .co-line-moves a{color:inherit}.co-overview .co-line-moves i{display:inline-flex;color:#f97316}
 .co-overview .co-line-vendor{color:var(--bs-secondary-color,#5b6b80);font-size:12px}
+.co-overview .co-line-group{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:12px;color:#1d4ed8}.co-overview .co-line-group a{color:inherit;font-weight:700}
 .co-overview .co-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
 .co-overview .co-prices{display:flex;gap:16px;margin:0;text-align:center}
 .co-overview .co-prices dt{font-size:11px;font-weight:600;color:var(--bs-secondary-color,#5b6b80)}
