@@ -137,6 +137,38 @@ class AccountReviewRound1Test extends TestCase
         $this->assertSame('account_suspended', $json->getData(true)['code']);
     }
 
+    private function request(string $method, string $routeName, string $uri, array $middleware = [], bool $json = false)
+    {
+        $request = Request::create($uri, $method);
+        if ($json) $request->headers->set('Accept', 'application/json');
+        $route = (new Route($method, ltrim($uri, '/'), fn () => 'ok'))->name($routeName)->middleware($middleware);
+        $route->bind($request);
+        $request->setRouteResolver(fn () => $route);
+        return (new RestrictSuspendedAccounts)->handle($request, fn () => response('page'));
+    }
+
+    public function test_a_suspended_customer_browses_the_store_but_cannot_act(): void
+    {
+        DB::table('users')->where('id', 1)->update(['is_active' => 0]);
+        auth('customer')->setUser(User::find(1));
+
+        // Store pages open to visitors stay open, including read-only helpers like the variant price.
+        $this->assertSame('page', $this->request('GET', 'home', '/')->getContent());
+        $this->assertSame('page', $this->request('GET', 'product', '/product/syringe')->getContent());
+        $this->assertSame('page', $this->request('POST', 'cart.variant_price', '/cart/variant_price', [], true)->getContent());
+        // Cart, wishlist and account pages show the suspension page.
+        $this->assertSame(route('customer.suspended'), $this->request('GET', 'shop-cart', '/shop-cart')->getTargetUrl());
+        $this->assertSame(route('customer.suspended'), $this->request('GET', 'user-account', '/user-account', ['customer'])->getTargetUrl());
+        // Actions are refused with the message: a form goes back, a script gets the code.
+        $form = $this->request('POST', 'review.store', '/review');
+        $this->assertTrue($form->isRedirect());
+        $this->assertNotSame(route('customer.suspended'), $form->getTargetUrl());
+        $this->assertSame(RestrictSuspendedAccounts::CUSTOMER_MESSAGE, session('account_suspended_message'));
+        $script = $this->request('POST', 'cart.add', '/cart/add', [], true);
+        $this->assertSame(403, $script->getStatusCode());
+        $this->assertSame('account_suspended', $script->getData(true)['code']);
+    }
+
     public function test_an_active_customer_is_not_restricted(): void
     {
         auth('customer')->setUser(User::find(1));

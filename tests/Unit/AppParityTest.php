@@ -46,6 +46,9 @@ class AppParityTest extends TestCase
         $this->assertSame('ok', $this->api('/api/v1/customer/support-ticket/get')->getContent());
         $this->assertSame('ok', $this->api('/api/v1/notifications')->getContent());
         $this->assertSame('ok', $this->api('/api/v1/auth/login')->getContent());
+        // Catalog reads stay open; cart and account calls do not.
+        $this->assertSame('ok', $this->api('/api/v1/products/latest')->getContent());
+        $this->assertSame(403, $this->api('/api/v1/cart')->getStatusCode());
         $blocked = $this->api('/api/v1/cart/add');
         $this->assertSame(403, $blocked->getStatusCode());
         $this->assertTrue($blocked->getData(true)['account_suspended']);

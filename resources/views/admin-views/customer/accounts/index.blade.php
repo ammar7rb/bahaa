@@ -99,7 +99,7 @@
                     @else
                         <input type="hidden" name="customer_id" value="{{ $customer->id }}"><input type="hidden" name="request_key" value="{{ \Illuminate\Support\Str::uuid() }}">
                     @endif
-                    @if($op==='suspend')<p>العميل هيقدر يسجّل دخول ويراسل الإدارة بس، ومش هيقدر يشتري أو يستخدم حسابه لحد ما تنشّطه.</p>@endif
+                    @if($op==='suspend')<p>العميل هيقدر يتصفح المنتجات ويراسل الإدارة بس. مش هيقدر يشتري أو يضيف للسلة أو يستخدم حسابه لحد ما تنشّطه، وهتظهر له رسالة إن حسابه موقوف.</p>@endif
                     @if($op==='reactivate')<p>الحساب هيرجع يشتغل عادي.</p>@endif
                     @if($op==='password')<label for="ca-password">كلمة السر الجديدة</label><input id="ca-password" class="form-control" type="text" name="password" maxlength="72" autocomplete="off" spellcheck="false" dir="ltr" required><small class="d-block text-muted mt-1">بتظهر وإنت بتكتبها. أي كلمة تنفع، حتى لو أرقام بس.</small>@endif
                     @if($op==='close')<p class="text-danger">إغلاق نهائي للدخول؛ لا تُمحى الأرصدة أو الديون أو المشتريات. الطلبات الجارية تمنع الإغلاق.</p>@endif
