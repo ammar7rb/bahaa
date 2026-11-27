@@ -11,8 +11,8 @@
         'ready' => 'الطلب جاهز. سيتم استلامه للشحن.',
         'shipping' => 'الطلب في الطريق للعميل.',
         'delivered' => 'تم تسليم هذا الجزء.',
-        'rejected' => 'تم رفض هذا الجزء قبل القبول.',
-        'canceled' => 'تم إلغاء هذا الجزء بعد القبول.',
+        'rejected' => 'تم رفض هذا الجزء.',
+        'canceled' => 'تم إلغاء هذا الجزء.',
         'reassigned' => 'أعادت الإدارة تعيين هذا المنتج.',
     ];
 @endphp
@@ -33,7 +33,7 @@
         <header class="vf-portion-head">
             <div>
                 <h4>جزء التنفيذ #{{ $portion['id'] }}</h4>
-                <p class="vf-portion-hint">{{ $vfHints[$vfStatus] ?? '' }}</p>
+
             </div>
             <div class="vf-portion-meta">
                 {{-- The stage is shown once, in the steps below; no separate status pill. --}}
@@ -96,22 +96,17 @@
 
                 @foreach($vfDanger as $action)
                 <details class="vf-danger-zone">
-                    <summary class="vf-danger-btn"><i class="fi fi-rr-cross-circle" aria-hidden="true"></i> {{ $action === 'reject' ? 'رفض الطلب' : 'إلغاء الطلب بعد القبول' }}</summary>
-                    <form method="post" action="{{ route('vendor.fulfillment.decide',$portion['id']) }}" @if($action === 'cancel') data-vf-confirm="هل أنت متأكد من إلغاء الطلب؟ سيتم تسجيل غرامة {{ number_format((float)($portion['cancellation_preview']['assessed_amount'] ?? 0),2) }} ج.م عليك ولا يمكن التراجع." @endif>@csrf
+                    <summary class="vf-danger-btn"><i class="fi fi-rr-cross-circle" aria-hidden="true"></i> {{ $action === 'reject' ? 'رفض الطلب' : 'إلغاء الطلب' }}</summary>
+                    <form method="post" action="{{ route('vendor.fulfillment.decide',$portion['id']) }}" @if($action === 'cancel') data-vf-confirm="هل أنت متأكد من إلغاء الطلب؟" @endif>@csrf
                         <input type="hidden" name="action" value="{{ $action }}">
                         @if($vfStatus === 'available' && $vfMultiLine)
                             <label>المنتج<select class="form-control my-2" name="line_id" required><option value="">اختر المنتج</option>@foreach($portion['line_ids'] as $lineId)@php($lineInfo = collect($row['order_details'] ?? [])->firstWhere('id', $lineId))<option value="{{ $lineId }}">{{ data_get($lineInfo, 'product_details.name', 'منتج الطلب') }} #{{ $lineId }}</option>@endforeach</select></label>
                         @endif
                         @if($action === 'cancel')
                             <input type="hidden" name="penalty_revision" value="{{ $portion['cancellation_preview']['revision'] }}">
-                            <div class="vf-penalty-box">
-                                <strong>غرامة الإلغاء: {{ number_format((float)$portion['cancellation_preview']['assessed_amount'],2) }} ج.م</strong>
-                                <span>تُخصم من رصيد المدفوعات، وأي عجز يُسجَّل مديونية عليك.
-                                @if(($portion['cancellation_preview']['mode']??'fixed')==='percentage') النسبة {{ $portion['cancellation_preview']['percentage'] }}٪ من مستحق بضائع هذا الجزء دون الشحن والضرائب وهامش الشركة. @else مبلغ ثابت لهذا الجزء. @endif</span>
-                            </div>
                         @endif
                         <label class="w-100">سبب {{ $action === 'reject' ? 'الرفض' : 'الإلغاء' }}<input class="form-control my-2" name="reason" maxlength="1000" required placeholder="اكتب السبب بوضوح"></label>
-                        <button class="btn btn-danger">{{ $action === 'reject' ? 'تأكيد الرفض' : 'تأكيد الإلغاء ودفع الغرامة' }}</button>
+                        <button class="btn btn-danger">{{ $action === 'reject' ? 'تأكيد الرفض' : 'تأكيد الإلغاء' }}</button>
                     </form>
                 </details>
                 @endforeach
@@ -127,7 +122,6 @@
             <dl class="vf-portion-facts">
                 @if(!empty($portion['accepted_at']))<div><dt>وقت القبول</dt><dd>{{ \Carbon\Carbon::parse($portion['accepted_at'])->format('Y-m-d H:i') }}</dd></div>@endif
                 @if(!empty($portion['canceled_at']))<div><dt>وقت الإلغاء</dt><dd>{{ \Carbon\Carbon::parse($portion['canceled_at'])->format('Y-m-d H:i') }}</dd></div>@endif
-                @if(!empty($portion['penalty']) && (float)($portion['penalty']['assessed_amount'] ?? 0) > 0)<div class="is-danger"><dt>الغرامة المسجلة</dt><dd>{{ number_format((float)$portion['penalty']['assessed_amount'],2) }} ج.م — المحصل {{ number_format((float)($portion['penalty']['wallet_collected']??0),2) }} — مديونية {{ number_format((float)($portion['penalty']['debt_assessed']??0),2) }}</dd></div>@endif
             </dl>
         @endif
     </article>

@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\{DB, Schema};
 class VendorFulfillmentDecisionService
 {
     public const LABELS=['locked'=>'مقيد باختيار باقة','pending_vendor'=>'معلق من جهة التاجر','available'=>'متاح للمراجعة',
-        'accepted'=>'تم القبول','preparing'=>'قيد التجهيز','ready'=>'جاهز','shipping'=>'قيد الشحن','delivered'=>'تم التسليم','rejected'=>'مرفوض قبل القبول','canceled'=>'ملغى بعد القبول','reassigned'=>'أعيد تعيين المنتج'];
+        'accepted'=>'تم القبول','preparing'=>'قيد التجهيز','ready'=>'جاهز','shipping'=>'قيد الشحن','delivered'=>'تم التسليم','rejected'=>'مرفوض','canceled'=>'ملغى','reassigned'=>'أعيد تعيين المنتج'];
 
     public function assertLegacyMutationAllowed(Order $order): void
     {
@@ -293,8 +293,8 @@ class VendorFulfillmentDecisionService
         if($penalty>0){
             // Written without "#<order>" on purpose: the vendor inbox folds "#id" notices into the order alert.
             Notification::create(['sent_by'=>'system','sent_to'=>'seller','seller_id'=>$row->seller_id,
-                'title'=>'غرامة إلغاء طلب بعد القبول',
-                'description'=>'تم تسجيل غرامة '.number_format($penalty,2).' ج.م على حسابك لإلغاء الطلب رقم '.$order->id.' بعد قبوله. '
+                'title'=>'إلغاء طلب',
+                'description'=>'تم تسجيل رسوم '.number_format($penalty,2).' ج.م على حسابك لإلغاء الطلب رقم '.$order->id.'. '
                     .'المخصوم من رصيد المدفوعات: '.number_format($collected,2).' ج.م — المسجل مديونية: '.number_format($debt,2).' ج.م. تظهر التفاصيل في المحفظة ضمن «المديونيات».',
                 'notification_count'=>1,'status'=>1]);
         }

@@ -25,9 +25,16 @@ class PaymentProofFingerprintService
         $request->attributes->set(self::CONTEXT, ['locks' => [], 'pending' => []]);
     }
 
+    /**
+     * Owner's rule (2026-11-28): a receipt is never refused for being uploaded before (same name or
+     * same picture); the administration reviews every transfer anyway. The check stays off.
+     */
+    public const ENABLED = false;
+
     /** Guard only an actual receipt selected by the payment handler. */
     public function stage(Request $request, ?UploadedFile $file): void
     {
+        if (!self::ENABLED) return;
         $context = $request->attributes->get(self::CONTEXT);
         if ($context === null || !$file || !$file->isValid()) {
             return;

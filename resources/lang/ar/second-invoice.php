@@ -11,7 +11,7 @@ return [
     'second_invoice_purchases_shipping' => 'المشتريات والشحن',
     'second_invoice_first' => 'الفاتورة الأولى',
     'second_invoice_insurance' => 'تأمين الطلب',
-    'second_invoice_tax' => 'ضريبة المنتجات',
+    'second_invoice_tax' => 'ضريبة المبيعات',
     'second_invoice_total' => 'إجمالي الفاتورة الثانية',
     'second_invoice_balance_paid' => 'المسدّد من رصيد التأمين',
     'second_invoice_remaining' => 'المتبقي للسداد',

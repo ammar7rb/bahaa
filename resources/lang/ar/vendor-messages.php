@@ -295,7 +295,7 @@ return [
     'security_deposit_balance' => 'رصيد التأمين المتاح',
     'wallet_purposes_hint' => 'ثلاثة أرصدة منفصلة، لكل منها استخدام محدد.',
     'available_purpose_hint' => 'أموال انتهت فترة استحقاقها ومتاحة للسحب.',
-    'operating_purpose_hint' => 'لشراء باقات، وتجديد باقات، وإضافة مساحات إعلانية.',
+    'operating_purpose_hint' => 'لشراء وتجديد الباقات وإضافة مساحات إعلانية.',
     'order_insurance_credit_purpose_hint' => 'لدفع تأمينات الطلبات فقط.',
     'withdraw_reserved_hint' => 'يُحجز مبلغ الطلب حتى موافقة الإدارة أو رفضه أو إلغائه.',
     'withdrawal_cancel_and_resubmit' => 'ألغِ طلب السحب المعلق ثم أرسل طلبًا جديدًا بالتفاصيل المعدلة.',

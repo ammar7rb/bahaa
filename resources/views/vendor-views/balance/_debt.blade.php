@@ -1,7 +1,7 @@
 @php
     $debtCharges = collect($vendorDebt['charges'] ?? []);
     $debtOutstanding = (float) ($vendorDebt['outstanding_debt'] ?? 0);
-    $debtKinds = ['cancellation_penalty' => 'رسوم إلغاء طلب بعد القبول', 'extra_ad' => 'مساحة إعلانية إضافية', 'administrative' => 'مديونية إدارية'];
+    $debtKinds = ['cancellation_penalty' => 'رسوم إلغاء طلب', 'extra_ad' => 'مساحة إعلانية إضافية', 'administrative' => 'مديونية إدارية'];
     // $deposits is a paginator: collect() on it would turn it into its array form
     // (current_page, data, …) instead of the deposit models, so use its items.
     $debtDepositItems = $deposits ?? [];

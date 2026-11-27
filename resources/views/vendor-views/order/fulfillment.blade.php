@@ -14,7 +14,6 @@
         <span class="vf-hero__icon" aria-hidden="true"><i class="fi fi-rr-shopping-bag"></i></span>
         <div>
             <h1>{{ $vfListMode ? 'طلباتي' : ($document ? 'مستند التوريد' : 'تفاصيل الطلب') }}</h1>
-            <p>{{ $vfListMode ? 'كل الطلبات المحالة إليك: راجعها، جهّزها وحدّث حالة التسليم.' : 'راجع المنتجات والمستحقات وبيانات التسليم، ثم كمّل خطوات التنفيذ.' }}</p>
         </div>
         @if($document)<button type="button" class="btn btn-outline-primary vf-print" onclick="window.print()"><i class="fi fi-rr-print" aria-hidden="true"></i> طباعة مستند التوريد</button>@endif
         @unless($vfListMode || $document)<a class="btn btn-outline-secondary vf-back" href="{{ route('vendor.orders.list', ['status' => 'all']) }}"><i class="fi fi-rr-angle-small-right" aria-hidden="true"></i> كل الطلبات</a>@endunless
@@ -81,20 +80,18 @@
                     @endif
                 </div>
                 <aside class="vf-sidebar">
-                    <section class="vf-section vf-dues"><h3><i class="fi fi-rr-wallet" aria-hidden="true"></i> مستحقاتك</h3>@if($row['procurement_approved'])<p class="vf-due-total"><bdi>{{ webCurrencyConverter((float) $row['vendor_procurement_amount'] + (float) $row['shipping_seller_entitlement']) }}</bdi><small><bdi>{{ webCurrencyConverter($row['vendor_procurement_amount']) }}</bdi> منتجات + <bdi>{{ webCurrencyConverter($row['shipping_seller_entitlement']) }}</bdi> شحن</small></p>@endif<dl><div><dt>توريد معتمد</dt><dd>{{ $row['procurement_approved'] ? webCurrencyConverter($row['vendor_procurement_amount']) : 'غير متاح' }}</dd></div><div><dt>استحقاق الشحن</dt><dd>{{ webCurrencyConverter($row['shipping_seller_entitlement']) }}</dd></div></dl>@if(!$row['procurement_approved'])<p class="vf-muted">قيمة التوريد المعتمدة غير محفوظة لهذا الطلب التاريخي.</p>@endif<div class="vf-dates">@foreach(['expected_delivery_date'=>'التسليم المتوقع','sales_due_at'=>'استحقاق التوريد'] as $dateKey => $dateLabel)@if(!empty($shipping[$dateKey]))<div><i class="fi fi-rr-calendar" aria-hidden="true"></i><span>{{ $dateLabel }}</span><time>{{ \Carbon\Carbon::parse($shipping[$dateKey])->timezone(config('app.timezone'))->format('Y/m/d') }}</time></div>@endif
+                    <section class="vf-section vf-dues"><h3><i class="fi fi-rr-wallet" aria-hidden="true"></i> مستحقاتك</h3>@if($row['procurement_approved'])<p class="vf-due-total"><bdi>{{ webCurrencyConverter((float) $row['vendor_procurement_amount'] + (float) $row['shipping_seller_entitlement']) }}</bdi><small><bdi>{{ webCurrencyConverter($row['vendor_procurement_amount']) }}</bdi> منتجات + <bdi>{{ webCurrencyConverter($row['shipping_seller_entitlement']) }}</bdi> شحن</small></p>@endif<dl><div><dt>توريد معتمد</dt><dd>{{ $row['procurement_approved'] ? webCurrencyConverter($row['vendor_procurement_amount']) : 'غير متاح' }}</dd></div><div><dt>استحقاق الشحن</dt><dd>{{ webCurrencyConverter($row['shipping_seller_entitlement']) }}</dd></div></dl>@if(!$row['procurement_approved'])<p class="vf-muted">قيمة التوريد المعتمدة غير محفوظة لهذا الطلب التاريخي.</p>@endif<div class="vf-dates">@foreach(['expected_delivery_date'=>'موعد التسليم','sales_due_at'=>'سداد ثمن طلب التاجر'] as $dateKey => $dateLabel)@if(!empty($shipping[$dateKey]))<div><i class="fi fi-rr-calendar" aria-hidden="true"></i><span>{{ $dateLabel }}</span><time>{{ \Carbon\Carbon::parse($shipping[$dateKey])->timezone(config('app.timezone'))->format('Y/m/d') }}</time></div>@endif
 @endforeach</div></section>
                     @if(!$document)
-                    <section class="vf-section vf-actions"><h3><i class="fi fi-rr-refresh" aria-hidden="true"></i> الخطوة التالية</h3><p class="vf-cta">{{ $row['fulfillment_cta'] }}</p><div class="vf-feedback" role="alert" hidden></div>
-                        @if($responseRequired)
-                        <p class="vf-muted">راجع المستحقات وبيانات التسليم، ثم اقبل الطلب لبدء التجهيز.</p>
-                        @endif
+                    @if(in_array('delivered', $shipping['allowed_seller_statuses'] ?? [], true))
+                    <section class="vf-section vf-actions"><h3><i class="fi fi-rr-refresh" aria-hidden="true"></i> الخطوة التالية</h3><div class="vf-feedback" role="alert" hidden></div>
                         @foreach($shipping['allowed_seller_statuses'] as $status)
                             @if($status === 'delivered')
                             <form class="vf-proof" enctype="multipart/form-data" method="post" action="{{ route('vendor.orders.shipping-proof.store', $row['id']) }}">@csrf<input type="hidden" name="shipping_status" value="delivered"><label for="vf-proof-{{ $row['id'] }}">إثبات التسليم</label><input id="vf-proof-{{ $row['id'] }}" type="file" name="proof" required accept="image/*,application/pdf,video/*" class="form-control my-2"><label for="vf-note-{{ $row['id'] }}">ملاحظة التسليم (اختياري)</label><input id="vf-note-{{ $row['id'] }}" type="text" name="note" maxlength="1000" class="form-control my-2"><button class="btn btn-primary vf-primary"><i class="fi fi-rr-check-circle" aria-hidden="true"></i> تم التسليم</button></form>
                             @endif
                         @endforeach
-                        @if(!$responseRequired && empty($shipping['allowed_seller_statuses']))<p class="vf-muted mb-0">{{ $row['order_status'] === 'delivered' ? 'اكتمل تسليم هذا الطلب.' : 'لا توجد خطوة تنفيذ متاحة حاليًا.' }}</p>@endif
                     </section>
+                    @endif
                     <a class="vf-document" href="{{ route('vendor.orders.generate-invoice', $row['id']) }}"><i class="fi fi-rr-document" aria-hidden="true"></i> مستند التوريد <i class="fi fi-rr-angle-small-left" aria-hidden="true"></i></a>
                     @endif
                 </aside>
