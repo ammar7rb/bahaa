@@ -211,3 +211,11 @@
 :root[data-ba-admin-theme="dark"] .sigma-settings-hub .sigma-hub-title { color: #edf3ff !important; }
 :root[data-ba-admin-theme="dark"] .sigma-settings-hub .sigma-hub-link { background: #101a2d; border-color: #263752; color: #edf3ff; }
 :root[data-ba-admin-theme="dark"] .sigma-settings-hub .sigma-hub-link:hover { background: var(--tone-soft); border-color: var(--tone); color: var(--tone); }
+
+/* Dark mode pass (2026-11-28): readable badges and settings widgets found by the page audit. */
+:root[data-ba-admin-theme="dark"] .badge.bg-warning{color:#2b1d00!important}
+:root[data-ba-admin-theme="dark"] .badge.text-dark.bg-body-secondary,:root[data-ba-admin-theme="dark"] .badge.bg-light.text-dark{background:var(--v2-primary-soft,#1e3355)!important;color:var(--v2-fg,#e6edf7)!important}
+:root[data-ba-admin-theme="dark"] .badge-soft-warning{background:rgba(254,150,28,.16)!important;color:#ffb257!important}
+:root[data-ba-admin-theme="dark"] .latitude-longitude-container{background:var(--v2-surface,#16233a)!important;color:var(--v2-fg,#e6edf7)!important;border-color:var(--v2-border,#2a3a55)!important}
+:root[data-ba-admin-theme="dark"] .iti__selected-dial-code,:root[data-ba-admin-theme="dark"] .iti__selected-flag{color:var(--v2-fg,#e6edf7)!important}
+:root[data-ba-admin-theme="dark"] .iti__country-list{background:var(--v2-surface,#16233a);color:var(--v2-fg,#e6edf7)}

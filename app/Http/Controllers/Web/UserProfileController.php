@@ -564,8 +564,8 @@ class UserProfileController extends Controller
     public function account_wishlist()
     {
         if (auth('customer')->check()) {
-            $wishlists = Wishlist::where('customer_id', auth('customer')->id())->get();
-            return view('web-views.products.wishlist', compact('wishlists'));
+            // The old wishlist page has no view in the current theme; the header links to "wishlists".
+            return redirect()->route('wishlists');
         } else {
             return redirect()->route('home');
         }
@@ -1015,17 +1015,8 @@ class UserProfileController extends Controller
         if (!auth('customer')->check()) return redirect()->route('customer.auth.login');
         $order_id = Order::where('customer_id', auth('customer')->id())->latest()->value('id');
         if (!$order_id) return redirect()->route('customer.tracking.index')->with('tracking_message','لا توجد طلبات لتتبعها بعد.');
-        $orderDetails = Order::with(['deliveryMan', 'orderStatusHistory' => function ($query) {
-            return $query->latest();
-        }])->where(['id' => $order_id])->first();
-
-        if ($orderDetails != null) {
-            app(\App\Services\CustomerStatusOverrideService::class)->apply(collect([$orderDetails]));
-            return view('web-views.order.tracking', compact('orderDetails'));
-        } else {
-            return redirect()->route('track-order.index')->with('Error', translate('invalid_Order_Id_or_phone_Number'));
-        }
-
+        // The current theme tracks orders on the account tracking page.
+        return redirect()->route('customer.tracking.index', ['order_id' => $order_id]);
     }
 
     public function order_cancel($id)

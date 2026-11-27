@@ -82,7 +82,7 @@
                                                 <form action="{{ route('admin.third-party.firebase-configuration.update') }}" class=""
                                                       method="post" id="sms-configuration-third-party-form">
                                                     @csrf
-                                                    <input type="hidden" name="web_api_key" value="{{ $firebaseOtpVerification['web_api_key'] }}">
+                                                    <input type="hidden" name="web_api_key" value="{{ ($firebaseOtpVerification['web_api_key'] ?? '') }}">
                                                     <input
                                                         class="form-check-input radio--input radio--input_lg custom-modal-plugin"
                                                         type="radio" value="0" name="status"
@@ -114,7 +114,7 @@
                                                 <form action="{{ route('admin.third-party.firebase-configuration.update') }}" class=""
                                                       method="post" id="sms-configuration-firebase-form">
                                                     @csrf
-                                                    <input type="hidden" name="web_api_key" value="{{ $firebaseOtpVerification['web_api_key'] }}">
+                                                    <input type="hidden" name="web_api_key" value="{{ ($firebaseOtpVerification['web_api_key'] ?? '') }}">
                                                     <input
                                                         class="form-check-input radio--input radio--input_lg custom-modal-plugin"
                                                         type="radio" value="1" name="status"
