@@ -165,6 +165,7 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['admin', '
             Route::get('/', 'index')->name('index');
             Route::post('preview', 'preview')->name('preview');
             Route::post('apply', 'apply')->name('apply');
+            Route::post('quick', 'quick')->middleware('throttle:60,1')->name('quick');
         });
     Route::prefix('settings/notifications')->name('settings.notifications.')
         ->middleware(['module:business_settings', 'module:notification_broadcast'])

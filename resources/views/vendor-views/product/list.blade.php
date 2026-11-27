@@ -84,9 +84,6 @@
                                                     <div class="media-body title-color mb-1 hover-c1" data-toggle="tooltip" title="{{ $product['name'] }}">
                                                         {{ $product['name'] }}
                                                     </div>
-                                                    @if((int) $product->request_status === 1 && (int) $product->status !== 1)
-                                                        <span class="badge bg-secondary">موقوف</span>
-                                                    @endif
                                                     @if($product?->clearanceSale)
                                                         <span class="text-secondary-base fs-12" data-placement="right" data-toggle="tooltip" title="{{ translate('Clearance_Sale') }}">
                                                             <i class="fi fi-sr-bahai"></i>

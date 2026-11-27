@@ -308,11 +308,13 @@ class VendorProductWorkspaceService
      * Status the vendor sees: every product is "active" (review states are never
      * shown to the vendor) unless an approved product's public row was switched off.
      */
+    /**
+     * What the vendor sees (owner's rule, 2026-11-27): the product always shows as active.
+     * Stopping it is an administration decision customers feel and the vendor never sees.
+     */
     public function vendorDisplayActive(VendorProductWorkspace $state): bool
     {
-        $product = Product::withoutGlobalScopes()->whereKey($state->product_id)->first(['id', 'status', 'request_status']);
-        if (!$product) return false;
-        return !((int) $product->request_status === 1 && (int) $product->status === 0);
+        return Product::withoutGlobalScopes()->whereKey($state->product_id)->exists();
     }
 
     /** Whether the product currently occupies a paid advertising slot (drives order visibility). */

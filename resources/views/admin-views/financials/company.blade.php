@@ -3,7 +3,7 @@
 @include('admin-views.financials._setup')
 @push('css_or_js')
 <link rel="stylesheet" href="{{ dynamicAsset(path: 'public/assets/back-end/css/company-financials.css') }}?v=20261022.4">
-<link rel="stylesheet" href="{{ dynamicAsset(path: 'public/assets/back-end/css/financial-activity.css') }}?v=20261022.4">
+<link rel="stylesheet" href="{{ dynamicAsset(path: 'public/assets/back-end/css/financial-activity.css') }}?v=20261127.1">
 @endpush
 @section('content')
 @php

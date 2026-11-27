@@ -10,7 +10,7 @@
     </tr></thead><tbody>
     @forelse($records as $row)
     @php($person=$names[$row->account_type]->get($row->account_id))
-    <tr><td><bdi>{{ $row->date ?: '—' }}</bdi></td><td><strong><bdi>#{{ $row->id }}</bdi></strong><small><bdi>{{ $row->reference ?: '—' }}</bdi></small>
+    <tr><td><bdi>{{ $row->date ?: '—' }}</bdi></td><td><strong><bdi>#{{ $row->id }}</bdi></strong><small><bdi>{{ \App\Support\AccountRecordLabels::reference((string) $row->reference) }}</bdi></small>
         @php($detailSource=$row->source === 'wallet_funding' ? 'wallet' : $row->source)
         @if(in_array($detailSource,['orders','deposits','vendor_deposits','customer_packages','vendor_packages','extra_ads','wallet','vendor_ledger','refunds','settlements']))<a class="cf-record-link" href="{{ route('admin.report.financials.entry',[$detailSource,$row->id]) }}" @if($statement ?? false) target="_blank" rel="noopener" @endif>{{ __('company-financials.view') }}</a>@endif
         @if($row->order_id)<small>{{ __('financials.order_link') }} <bdi>#{{ $row->order_id }}</bdi></small>@if(\App\Utils\Helpers::module_permission_check('orders'))<a class="cf-record-link" href="{{ route('admin.orders.details',$row->order_id) }}" @if($statement ?? false) target="_blank" rel="noopener" @endif>{{ __('company-financials.order') }}</a>@endif @endif

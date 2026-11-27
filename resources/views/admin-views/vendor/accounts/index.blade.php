@@ -3,9 +3,9 @@
 @push('css_or_js')<link rel="stylesheet" href="{{ dynamicAsset(path:'public/assets/back-end/css/customer-accounts.css') }}?v=20261107.5"><link rel="stylesheet" href="{{ dynamicAsset(path:'public/assets/back-end/css/vendor-accounts.css') }}?v=20261107.1"><link rel="stylesheet" href="{{ dynamicAsset(path:'public/assets/back-end/css/admin-account-directory.css') }}?v=3">
 <style>
 .vendor-accounts .va-context{position:static;margin:0 0 16px;padding:0;border:0;background:none;gap:6px}
-.vendor-accounts .va-context a.va-context-link{min-height:38px;padding:6px 14px;border:1px solid #dbe4f0;border-radius:50px;background:#fff;color:#33475f;font-weight:600}
-.vendor-accounts .va-context a.va-context-link.is-active,.vendor-accounts .va-context a.va-context-link.is-active:hover{background:#eef3fb;border-color:#1a428a;color:#1a428a!important}
-.vendor-accounts .va-context a.va-context-link:hover{transform:none;border-color:#1a428a}
+.vendor-accounts .va-context a.va-context-link{min-height:38px;padding:6px 14px;border:1px solid var(--v2-border,#dbe4f0);border-radius:50px;background:var(--v2-surface,#fff);color:var(--v2-fg,#33475f);font-weight:600}
+.vendor-accounts .va-context a.va-context-link.is-active,.vendor-accounts .va-context a.va-context-link.is-active:hover{background:var(--v2-primary-soft,#eef3fb);border-color:var(--v2-primary,#1a428a);color:var(--v2-primary,#1a428a)!important}
+.vendor-accounts .va-context a.va-context-link:hover{transform:none;border-color:var(--v2-primary,#1a428a)}
 </style>@endpush
 @section('content')
 @php

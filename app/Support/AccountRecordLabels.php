@@ -54,7 +54,7 @@ class AccountRecordLabels
         $value = trim((string) $value);
         if ($value === '') return '—';
         // Internal idempotency keys carry a random suffix after ":"; it means nothing to a person.
-        $value = preg_replace('/:[0-9a-f-]{20,}$/i', '', $value);
+        $value = preg_replace('/[-:][0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', '', $value);
         $patterns = [
             '/^customer-package-activation-(\d+)$/' => fn ($m) => 'تفعيل باقة #'.$m[1],
             '/^customer-package-(?:renewal|renew)-(\d+)$/' => fn ($m) => 'تجديد باقة #'.$m[1],
@@ -63,6 +63,9 @@ class AccountRecordLabels
             '/^seller-offline-deposit-(\d+)$/' => fn ($m) => 'شحن '.AdministrativeReferenceService::format('seller_balance_deposit', (int) $m[1]),
             '/^(?:order|order-refund|refund)-(\d+)$/' => fn ($m) => 'طلب #'.$m[1],
             '/^delivered-sales:(\d+)$/' => fn ($m) => 'مبيعات طلب #'.$m[1],
+            '/^customer-admin-adjustment$/' => fn ($m) => 'تعديل رصيد من الإدارة',
+            '/^admin-confirmed_payment$/' => fn ($m) => 'شحن أكدته الإدارة',
+            '/^reassign-(\d+)-(\d+)$/' => fn ($m) => 'إعادة تعيين طلب #'.$m[1],
         ];
         foreach ($patterns as $pattern => $render) {
             if (preg_match($pattern, $value, $match)) return $render($match);

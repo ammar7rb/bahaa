@@ -81,9 +81,12 @@
                 @endphp
                 <div class="card-header"><h3 class="mb-0"><i class="fi fi-rr-shield-check" aria-hidden="true"></i> مراجعة المنتج ونشره</h3></div>
                 <div class="card-body">
-                    <div class="spr-views">
-                        <div><span class="text-muted d-block">مشاهدات المنتج</span><strong>{{ number_format($viewCounts['total']) }}</strong> <small class="text-muted">مسجلة {{ number_format($viewCounts['actual']) }} · مضافة {{ number_format($viewCounts['added']) }}</small></div>
-                        @if(\App\Utils\Helpers::module_permission_check('product_view_adjust'))<a class="btn btn-outline-primary" href="{{ route('admin.settings.product-views.index', ['vendor_id' => $product->user_id, 'product_q' => $product->id]) }}"><i class="fi fi-rr-eye" aria-hidden="true"></i> إضافة مشاهدات</a>@endif
+                    <div class="spr-views" data-qv-product="{{ $product->id }}">
+                        <div><span class="text-muted d-block">مشاهدات المنتج</span><strong data-qv-show="total">{{ number_format($viewCounts['total']) }}</strong> <small class="text-muted">مسجلة <span data-qv-show="actual">{{ number_format($viewCounts['actual']) }}</span> · مضافة <span data-qv-show="added">{{ number_format($viewCounts['added']) }}</span></small></div>
+                        @if(\App\Utils\Helpers::module_permission_check('product_view_adjust') && (int) $product->request_status === 1)
+                            <button type="button" class="btn btn-outline-primary" data-quick-views="{{ json_encode(['id' => (int) $product->id, 'name' => $product->name, 'actual' => $viewCounts['actual'], 'added' => $viewCounts['added']]) }}"><i class="fi fi-rr-eye" aria-hidden="true"></i> إضافة مشاهدات</button>
+                            @include('admin-views.business-settings.partials._quick-views')
+                        @endif
                     </div>
                     <div class="row g-3 mb-3">
                         <div class="col-md-3"><span class="text-muted d-block">{{ translate('seller_identifier') }}</span><a href="{{ route('admin.vendors.view', $product->user_id) }}" class="fw-bold"><bdi dir="ltr">{{ \App\Services\AdministrativeReferenceService::format('seller', (int) $product->user_id) }}</bdi></a></div>

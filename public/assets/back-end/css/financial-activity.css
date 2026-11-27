@@ -3,3 +3,8 @@
 body.fa-statement-open{overflow:hidden}body.fa-statement-open .v2-main{overflow:hidden}.financials .fa-advanced{margin-block-start:14px}.financials .fa-advanced summary{display:inline-flex;align-items:center;gap:10px;cursor:pointer;min-height:36px;color:var(--v2-primary);font-size:12px}.financials .fa-advanced>.fin-filter-grid{margin-block-start:14px}.financials .fa-advanced[open] summary i{transform:rotate(180deg)}.financials .fa-advanced summary:focus-visible{outline:3px solid var(--v2-primary);outline-offset:3px}
 
 .financials .fa-statement-trigger{position:relative}.financials .fa-account-table th:last-child,.financials .fa-account-table td:last-child{position:sticky;inset-inline-end:0;z-index:1;background:var(--v2-surface);border-inline-start:1px solid var(--v2-border);text-align:center;min-width:86px}.financials .fa-account-table th:last-child{background:var(--v2-surface-2);white-space:normal}
+
+/* Same compact fit for the activity register (was 1150px wide). */
+.financials .fa-table,.financials .fin-table{min-width:0}
+.financials .fa-table td{max-width:200px}
+.financials .fa-table td.fin-number{white-space:nowrap}

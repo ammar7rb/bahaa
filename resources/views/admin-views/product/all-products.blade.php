@@ -39,7 +39,9 @@
                         $id = (int) $product->id;
                         $manual = in_array($id, $section['product_ids'], true);
                         $auto = !$manual && in_array($id, $shown[$section['key']] ?? [], true);
-                        return ($manual || $auto) ? ['label' => translate($section['label']), 'manual' => $manual] : null;
+                        $arabic = ['featured_products' => 'منتجات مميزة', 'latest_products' => 'أحدث المنتجات', 'best_selling' => 'الأكثر مبيعًا',
+                            'top_rated' => 'الأعلى تقييمًا', 'savings_offers' => 'عروض التوفير', 'featured_deals' => 'تسوّق ووفّر'][$section['key']] ?? str_replace('_', ' ', translate($section['label']));
+                        return ($manual || $auto) ? ['label' => $arabic, 'manual' => $manual] : null;
                     })->filter()->values();
                     $submission = $product->submissionWorkspace;
                     $original = $product->originalSubmission?->seller_content ?: $submission?->seller_content;
@@ -66,7 +68,18 @@
                     </td>
                     <td>@include('admin-views.product.partials._original-price')</td>
                     <td class="fw-bold"><bdi>{{ webCurrencyConverter($product->unit_price) }}</bdi></td>
-                    <td><span class="co-tag {{ $statusTone }}">{{ $statusLabel }}</span></td>
+                    <td>
+                        @if((int) $product->request_status === 1)
+                            {{-- Stop or show the product right here; customers stop seeing it at once, the vendor never sees a stop. --}}
+                            <label class="ap-switch" title="{{ $visible ? 'إيقاف المنتج' : 'تشغيل المنتج' }}">
+                                <input type="checkbox" data-ap-status data-id="{{ $product->id }}" data-name="{{ $product->name }}" @checked($visible) aria-label="ظهور {{ $product->name }} للعملاء">
+                                <span class="ap-switch-track" aria-hidden="true"></span>
+                                <span class="co-tag {{ $statusTone }}" data-ap-status-label>{{ $statusLabel }}</span>
+                            </label>
+                        @else
+                            <span class="co-tag {{ $statusTone }}">{{ $statusLabel }}</span>
+                        @endif
+                    </td>
                     <td>
                         <div class="ap-sections">
                             @forelse($homeSections as $homeSection)
@@ -108,11 +121,49 @@
 .ap-page .ap-product>div{display:flex;flex-direction:column;gap:2px;min-width:0}
 .ap-page .ap-product a{font-weight:700;overflow-wrap:anywhere}
 .ap-page .ap-product small{color:var(--bs-secondary-color,#5b6b80)}
-.ap-page .ap-sections{display:flex;flex-wrap:wrap;gap:4px;max-width:260px}
+.ap-page .ap-sections{display:flex;flex-wrap:wrap;gap:4px;max-width:200px}
+.ap-page .ap-table td,.ap-page .ap-table th{padding-inline:10px}
+.ap-page .ap-switch{display:inline-flex;align-items:center;gap:8px;margin:0;cursor:pointer}
+.ap-page .ap-switch input{position:absolute;opacity:0;width:1px;height:1px}
+.ap-page .ap-switch-track{position:relative;width:38px;height:22px;border-radius:22px;background:var(--v2-border-strong,#b8c4d6);transition:background-color .15s}
+.ap-page .ap-switch-track::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:inset-inline-start .15s}
+.ap-page .ap-switch input:checked+.ap-switch-track{background:#16a34a}
+.ap-page .ap-switch input:checked+.ap-switch-track::after{inset-inline-start:19px}
+.ap-page .ap-switch input:focus-visible+.ap-switch-track{outline:2px solid #2563eb;outline-offset:2px}
+.ap-page .ap-switch input:disabled+.ap-switch-track{opacity:.5}
+@media(prefers-reduced-motion:reduce){.ap-page .ap-switch-track,.ap-page .ap-switch-track::after{transition:none}}
 .ap-page .ap-actions{display:flex;gap:6px;justify-content:center}
 .ap-page .ap-icon{display:inline-grid;place-items:center;width:36px;height:36px;border:1px solid var(--bs-border-color,#d9e2ee);border-radius:10px;color:inherit}
 .ap-page .ap-icon:hover{border-color:#2563eb;color:#2563eb}
 .co-tag{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:50px;font-size:11px;font-weight:700;background:rgba(100,116,139,.14);color:inherit;white-space:nowrap}
 .co-tag.is-good{background:rgba(22,163,74,.14);color:#16a34a}.co-tag.is-warn{background:rgba(234,179,8,.16);color:#b98500}.co-tag.is-bad{background:rgba(220,38,38,.14);color:#dc2626}.co-tag.is-info{background:rgba(37,99,235,.14);color:#3b82f6}
 </style>
+@endpush
+
+@push('script')
+<script>
+document.addEventListener('change', async function (event) {
+    var box = event.target.closest('[data-ap-status]');
+    if (!box) return;
+    var on = box.checked;
+    if (!on && !window.confirm('إيقاف «' + box.dataset.name + '»؟ العملاء مش هيشوفوه، والتاجر هيفضل شايفه نشط عادي.')) { box.checked = true; return; }
+    box.disabled = true;
+    var body = new FormData();
+    body.append('id', box.dataset.id); body.append('status', on ? '1' : '0');
+    body.append('_token', document.querySelector('meta[name="csrf-token"]').content);
+    try {
+        var response = await fetch(@json(route('admin.products.status-update')), {method: 'POST', credentials: 'same-origin', headers: {Accept: 'application/json'}, body: body});
+        var data = await response.json();
+        if (!response.ok || !data.status) throw new Error(data.message || 'تعذر تحديث الحالة.');
+        var label = box.closest('.ap-switch').querySelector('[data-ap-status-label]');
+        label.textContent = on ? 'منشور' : 'مخفي';
+        label.className = 'co-tag ' + (on ? 'is-good' : '');
+        box.closest('.ap-switch').title = on ? 'إيقاف المنتج' : 'تشغيل المنتج';
+        if (window.toastMagic) window.toastMagic.success(on ? 'المنتج ظاهر للعملاء.' : 'المنتج اتوقف ومش ظاهر للعملاء.');
+    } catch (error) {
+        box.checked = !on;
+        if (window.toastMagic) window.toastMagic.error(error.message); else window.alert(error.message);
+    } finally { box.disabled = false; }
+});
+</script>
 @endpush

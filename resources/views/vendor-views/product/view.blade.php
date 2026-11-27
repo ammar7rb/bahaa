@@ -6,7 +6,8 @@
     @php($workspaceService = app(\App\Services\VendorProductWorkspaceService::class))
     @php($privateWorkspace = $workspaceService->state($product))
     @php($advertisingInactive = $privateWorkspace ? !$workspaceService->vendorDisplayActive($privateWorkspace) : !app(\App\Services\VendorAdvertisingAccessService::class)->visible($product))
-    @php($shownActive = $privateWorkspace ? $workspaceService->vendorDisplayActive($privateWorkspace) : ((int) $product->request_status === 1 && (int) $product->status === 1))
+    {{-- The vendor always sees the product as active; an administration stop is never shown here. --}}
+    @php($shownActive = $privateWorkspace ? $workspaceService->vendorDisplayActive($privateWorkspace) : true)
     @php($inSlot = $privateWorkspace ? $workspaceService->inAdvertisingSlot($privateWorkspace) : true)
     @php($viewTotals = app(\App\Services\ProductViewCountService::class)->totals((int) $product->id))
     @php($arabic = $product->translations->where('locale', 'ar')->pluck('value', 'key'))
@@ -84,7 +85,7 @@
             </div>
             <div class="vp-actions">
                 <a href="{{ route('vendor.products.update', [$product['id']]) }}" class="btn btn--primary"><i class="fi fi-sr-pencil" aria-hidden="true"></i> تعديل</a>
-                @if(config('vendor_advertising.creation_slots_enabled') && (int) $product['status'] !== 1 && !$privateWorkspace?->legacy_exempt)
+                @if(config('vendor_advertising.creation_slots_enabled') && !$inSlot && !$privateWorkspace?->legacy_exempt)
                     <a class="btn btn-outline-primary" href="{{ route('vendor.packages.slots') }}"><i class="fi fi-rr-apps" aria-hidden="true"></i> إدارة النشر والمساحات</a>
                 @endif
                 @if($productActive && $isActive)

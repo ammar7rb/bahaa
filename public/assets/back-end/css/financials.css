@@ -16,3 +16,9 @@
 @media(prefers-reduced-motion:reduce){.financials *{scroll-behavior:auto}}
 [data-ba-admin-theme=dark] .financials .fin-status[data-tone=success]{color:#86efac}
 .fin-summary-column{display:grid;gap:16px;align-content:start;min-width:0}
+
+/* Fit financial tables in the page instead of a sideways scroll: no fixed minimum width, tighter cells.
+   The scroll container stays only as a fallback on narrow screens. */
+.financials .fin-table,.fin-table{min-width:0}
+.financials .fin-table th,.fin-table th{padding:10px 10px}
+.financials .fin-table td,.fin-table td{padding:10px 10px;max-width:220px}

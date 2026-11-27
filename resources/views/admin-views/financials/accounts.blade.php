@@ -1,7 +1,7 @@
 @extends('layouts.admin.app')
 @section('title', __('financials.customers'))
 @include('admin-views.financials._setup')
-@push('css_or_js')<link rel="stylesheet" href="{{ dynamicAsset(path: 'public/assets/back-end/css/financial-activity.css') }}?v=20261022.4">@endpush
+@push('css_or_js')<link rel="stylesheet" href="{{ dynamicAsset(path: 'public/assets/back-end/css/financial-activity.css') }}?v=20261127.1">@endpush
 @section('content')
 @php($accountLabel=static fn($value)=>\Illuminate\Support\Facades\Lang::has('financials.labels.'.$value) ? __('financials.labels.'.$value) : ($value ?: '—'))
 <div class="content container-fluid financials financial-accounts" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}" data-financial-accounts data-date-error="{{ __('financial-activity.date_error') }}" @if($openStatement) data-open-statement="{{ $openStatement }}" @endif>

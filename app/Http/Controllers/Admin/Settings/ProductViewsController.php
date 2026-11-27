@@ -110,6 +110,34 @@ class ProductViewsController extends Controller
             ->with('success', 'اتضافت المشاهدات لـ '.count($ids).' منتج، وظهرت للتاجر فورًا.');
     }
 
+    /** One product, straight from a small window: add the number and stay on the same page. */
+    public function quick(Request $request, ProductViewCountService $counts)
+    {
+        $data = $request->validate(['product_id' => 'required|integer', 'amount' => 'required|integer|min:1|max:1000000']);
+        $product = Product::withoutGlobalScopes()->where('added_by', 'seller')->where('request_status', 1)->find($data['product_id']);
+        if (!$product) {
+            $message = 'المشاهدات بتتضاف على منتجات التجار المقبولة بس.';
+            return $request->expectsJson() ? response()->json(['message' => $message], 422) : back()->withErrors(['amount' => $message]);
+        }
+        DB::transaction(function () use ($product, $data) {
+            $key = (string) Str::uuid();
+            DB::table('product_view_adjustment_batches')->insert([
+                'request_key' => $key, 'admin_id' => auth('admin')->id(), 'vendor_id' => $product->user_id,
+                'amount' => (int) $data['amount'], 'product_count' => 1, 'reason' => 'إضافة مشاهدات من الإدارة',
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            DB::table('product_view_adjustments')->insert([
+                'product_id' => $product->id, 'admin_id' => auth('admin')->id(), 'amount' => (int) $data['amount'],
+                'reason' => 'إضافة مشاهدات من الإدارة',
+                'batch_id' => DB::table('product_view_adjustment_batches')->where('request_key', $key)->value('id'),
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }, 3);
+        $totals = $counts->totals((int) $product->id);
+        $message = 'اتضافت '.number_format((int) $data['amount']).' مشاهدة. التاجر بقى شايف '.number_format($totals['total']).'.';
+        return $request->expectsJson() ? response()->json(['message' => $message, 'totals' => $totals]) : back()->with('success', $message);
+    }
+
     private function products(array $filters)
     {
         // Views can only be added to products that are already approved/published.
