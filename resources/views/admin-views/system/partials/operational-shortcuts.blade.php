@@ -12,7 +12,6 @@
         ['group'=>'growth','permission'=>'people','label'=>'vendor_packages','icon'=>'fi fi-sr-box-open','route'=>'admin.vendors.packages.index','params'=>[]],
         ['group'=>'growth','permission'=>'catalog','label'=>'advertisements','icon'=>'fi fi-sr-megaphone','route'=>'admin.products.list','params'=>['type' => 'vendor', 'request_status' => 0]],
         ['group'=>'growth','permission'=>'reports','label'=>'finances','icon'=>'fi fi-sr-calculator','route'=>'admin.report.earning','params'=>[]],
-        ['group'=>'growth','permission'=>'reports','label'=>'insurance','icon'=>'fi fi-sr-shield-check','route'=>'admin.insurance-center.index','params'=>[]],
         ['group'=>'growth','permission'=>'marketing','label'=>'banner_Setup','icon'=>'fi fi-sr-pennant','route'=>'admin.banner.list','params'=>[]],
         ['group'=>'configuration','permission'=>'themes_and_addons','label'=>'Homepage_Section_Builder','icon'=>'fi fi-sr-layout-fluid','route'=>'admin.system-setup.theme.homepage-builder.index','params'=>[]],
         ['group'=>'configuration','permission'=>'business_settings','label'=>'display_priority_settings','icon'=>'fi fi-sr-sort-alt','route'=>'admin.business-settings.priority-setup.index','params'=>[]],

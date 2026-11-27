@@ -165,14 +165,6 @@
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link {{ Request::is('admin/orders/post-purchase-invoices*') ? 'active' : '' }}"
-                               href="{{ route('admin.orders.post-purchase-invoices.index') }}" title="{{ translate('post_purchase_invoices') }}">
-                                <span class="flex-grow-1 text-truncate">
-                                    {{ translate('post_purchase_invoices') }}
-                                </span>
-                            </a>
-                        </li>
-                        <li class="nav-item">
                             <a class="nav-link {{ Request::is('admin/orders/delivery-proofs') ? 'active' : '' }}" href="{{ route('admin.orders.delivery-proofs') }}" title="إثبات التسليم">
                                 <span class="flex-grow-1 text-truncate">إثبات التسليم</span>
                             </a>

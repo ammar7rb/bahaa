@@ -43,3 +43,33 @@
 @media(max-width:575px){.medical-device-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}.medical-device-body{padding:.75rem}.medical-device-body h2{font-size:.95rem}.medical-device-excerpt{display:none}.medical-device-price strong{font-size:1.05rem}.medical-device-info{padding:1rem}}
 @media(max-width:360px){.medical-device-grid{grid-template-columns:1fr}}
 .medical-device-cta,.medical-device-cta:hover{text-decoration:none}
+/* detail v2: tags, prominent inspection fee, steps, confirm window */
+.medical-device-detail .medical-device-info{position:sticky;top:1rem;padding:1.75rem}
+.md-tags{display:flex;flex-wrap:wrap;gap:.5rem;margin-block-end:.75rem}
+.md-tag{display:inline-flex;align-items:center;gap:.35rem;padding:.2rem .75rem;border-radius:999px;background:var(--md-soft);color:var(--md-muted);font-size:.8rem;font-weight:600}
+.medical-device-catalog .md-title{font-size:clamp(1.35rem,2.4vw,1.85rem);line-height:1.45;margin:0 0 .5rem;overflow-wrap:anywhere}
+.md-price{display:flex;align-items:baseline;gap:.6rem;margin:0 0 1.25rem;color:var(--md-muted);font-size:.9rem}.md-price bdi{font-size:1.15rem;font-weight:700;color:var(--md-ink)}
+.md-fee{display:grid;gap:.9rem;padding:1.25rem;margin-block-end:1.5rem;border:2px solid var(--md-blue);border-radius:16px;background:linear-gradient(180deg,#eef3fc,#fff)}
+.md-fee-head{display:flex;gap:.85rem;align-items:flex-start}
+.md-fee-icon{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--md-blue);color:#fff;font-size:1.2rem}
+.medical-device-catalog .md-fee-title{margin:0 0 .2rem;font-size:1.05rem;font-weight:800}
+.md-fee-note{margin:0;font-size:.88rem;line-height:1.8;color:var(--md-muted)}
+.md-fee-amount{display:flex;flex-wrap:wrap;align-items:baseline;gap:.6rem;margin:0}.md-fee-amount bdi{font-size:clamp(1.8rem,3.4vw,2.3rem);font-weight:800;color:var(--md-blue);line-height:1.2;font-variant-numeric:tabular-nums}.md-fee-amount small{color:var(--md-muted);font-size:.85rem}
+.md-fee .medical-device-cta{gap:.5rem;font-size:1rem}
+.md-steps{list-style:none;margin:0;padding:0;display:grid;gap:.5rem;counter-reset:md}
+.md-steps li{counter-increment:md;display:flex;align-items:center;gap:.65rem;font-size:.92rem;color:var(--md-muted)}
+.md-steps li::before{content:counter(md);flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:2px solid var(--md-line);background:#fff;font-weight:700;font-size:.8rem}
+.md-steps li.is-done{color:var(--md-ink)}.md-steps li.is-done::before{content:"✓";background:#16a34a;border-color:#16a34a;color:#fff}
+.md-steps li.is-current{color:var(--md-blue);font-weight:700}.md-steps li.is-current::before{border-color:var(--md-blue);color:var(--md-blue)}
+.md-specs{margin:0;padding:0;list-style:none;display:grid;gap:.4rem}.md-specs li{position:relative;padding-inline-start:1.1rem;line-height:1.8}.md-specs li::before{content:"";position:absolute;inset-inline-start:0;top:.75em;width:6px;height:6px;border-radius:50%;background:var(--md-blue)}
+.md-dialog{width:min(440px,calc(100% - 32px));padding:0;border:0;border-radius:18px;color:var(--md-ink,#172942);box-shadow:0 20px 60px rgb(5 12 25 / .25)}
+.md-dialog::backdrop{background:rgb(5 12 25 / .55)}
+.md-dialog-body{display:grid;gap:1rem;padding:1.4rem}
+.md-dialog header{display:flex;justify-content:space-between;align-items:center}.md-dialog h2{margin:0;font-size:1.15rem;font-weight:800}
+.md-close{border:0;background:none;font-size:1.6rem;line-height:1;color:#5b6b82;cursor:pointer;min-height:0!important}
+.md-sum{margin:0;display:grid;gap:.5rem}.md-sum div{display:flex;justify-content:space-between;gap:1rem;padding:.6rem .9rem;border-radius:10px;background:#f4f7fb}.md-sum dt{font-weight:600;color:#5b6b82}.md-sum dd{margin:0;font-weight:800;font-variant-numeric:tabular-nums}
+.md-sum .is-total{background:#eaf0fb}.md-sum .is-total dd{color:#1a428a}
+.md-dialog-note{margin:0;font-size:.9rem;line-height:1.8;color:#5b6b82}
+.md-dialog-warn{margin:0;padding:.7rem .9rem;border-radius:10px;background:#fdeceb;color:#a4231a;font-size:.9rem;line-height:1.8}
+.md-dialog footer{display:flex;justify-content:flex-end;gap:.5rem;flex-wrap:wrap}.md-dialog .btn-primary{background:#1a428a;border-color:#1a428a;color:#fff}
+@media(max-width:991px){.medical-device-detail .medical-device-info{position:static}}

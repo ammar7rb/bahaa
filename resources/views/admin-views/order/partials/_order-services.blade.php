@@ -11,7 +11,6 @@
         @endif
         @endif
         <a class="btn btn-outline-secondary" href="{{ route('admin.orders.package-refunds.index') }}">رد المشتريات</a>
-        <a class="btn btn-outline-secondary" href="{{ route('admin.orders.post-purchase-invoices.index') }}">فواتير ما بعد الشراء</a>
         <a class="btn btn-outline-secondary" href="{{ route('admin.orders.delivery-proofs') }}">إثبات التسليم</a>
     </div>
 </details>
