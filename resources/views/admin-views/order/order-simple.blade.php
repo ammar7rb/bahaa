@@ -35,6 +35,7 @@
     @include('admin-views.order.partials._cancel-request-alert')
     {{-- A failure in the products panel is logged and never breaks the page. --}}
     {!! rescue(fn () => view('admin-views.order.partials._checkout-overview', ['order' => $order, 'errors' => $errors ?? new \Illuminate\Support\ViewErrorBag])->render(), '<div class="alert alert-warning">تعذر عرض منتجات الطلب. افتح الصفحة التفصيلية.</div>', true) !!}
+    @include('admin-views.order.partials._delivery-proof-review')
 
     <div class="os-grid">
         <section class="card os-card" aria-labelledby="os-customer">

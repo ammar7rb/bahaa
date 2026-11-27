@@ -67,6 +67,7 @@ class OrderShippingProofService
             'note' => $note,
             'review_status' => 'pending',
         ]);
+        if ($status === 'delivered') DB::afterCommit(fn () => app(DeliveryProofApprovalService::class)->notifyAdministration($proof));
 
         $order->forceFill(['shipping_workflow_status' => $status])->save();
         if ($status === 'delivered') {
@@ -105,8 +106,9 @@ class OrderShippingProofService
             'reviewed_at' => now(),
             'review_note' => $note,
         ]);
+        app(DeliveryProofApprovalService::class)->reviewed($proof->refresh());
 
-        return $proof->refresh();
+        return $proof;
     }
 
     public function download(OrderShippingProof $proof): mixed

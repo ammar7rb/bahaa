@@ -62,6 +62,12 @@ class SellerSettlementService
                 && $order->shipping_settlement_due_at && $order->shipping_settlement_due_at->gt($dueAt)) {
                 $dueAt = $order->shipping_settlement_due_at->copy();
             }
+            // A vendor proof of delivery waits for the administration: no date (so nothing is released)
+            // until the proof is approved; DeliveryProofApprovalService starts the countdown then.
+            $proofs = app(DeliveryProofApprovalService::class);
+            $awaitingProof = $proofs->awaitingApproval((int) $order->id);
+            $administrationDueAt = $manualDueAt?->toIso8601String();
+            if ($awaitingProof) $dueAt = null;
             $timezone = $this->timezone();
             $preDueDays = $this->preDueAlertDays();
             $settlementPayload = [
@@ -81,7 +87,8 @@ class SellerSettlementService
                     'timezone' => $timezone,
                     'pre_due_alert_days' => $preDueDays,
                     'source' => 'order_delivered',
-                ] + ($breakdown ? ['commission_breakdown' => $breakdown] : []),
+                ] + ($awaitingProof ? ['awaiting_delivery_proof' => true, 'administration_due_at' => $administrationDueAt] : [])
+                  + ($breakdown ? ['commission_breakdown' => $breakdown] : []),
             ];
             $settlement = SellerSettlement::create(array_intersect_key($settlementPayload, array_flip(Schema::getColumnListing('seller_settlements'))));
 

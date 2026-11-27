@@ -19,7 +19,7 @@
     @if($pendingSettlements->isNotEmpty())
     <section class="card card-body mb-4" id="pending-sales"><h2>مبيعات معلقة حتى الاستحقاق</h2><p class="text-muted mb-3">أموال طلبات تم تسليمها، وتصبح متاحة للسحب تلقائيًا في تاريخ الاستحقاق.</p>
         <div class="table-responsive"><table class="table"><thead><tr><th>{{ translate('order') }}</th><th>{{ translate('amount') }}</th><th>تاريخ التسليم</th><th>تاريخ الاستحقاق</th><th>{{ translate('status') }}</th></tr></thead><tbody>
-        @foreach($pendingSettlements as $settlement)<tr><td><a href="{{ route('vendor.orders.details', $settlement->order_id) }}"><bdi>#{{ $settlement->order_id }}</bdi></a></td><td><bdi>{{ webCurrencyConverter(amount:$settlement->amount) }}</bdi></td><td>{{ $settlement->delivered_at?->format('Y/m/d') ?? '—' }}</td><td><strong>{{ $settlement->due_at?->format('Y/m/d') ?? '—' }}</strong></td><td>{{ $settlement->status === 'disputed' ? 'قيد مراجعة الإدارة' : 'معلق حتى الاستحقاق' }}</td></tr>@endforeach
+        @foreach($pendingSettlements as $settlement)<tr><td><a href="{{ route('vendor.orders.details', $settlement->order_id) }}"><bdi>#{{ $settlement->order_id }}</bdi></a></td><td><bdi>{{ webCurrencyConverter(amount:$settlement->amount) }}</bdi></td><td>{{ $settlement->delivered_at?->format('Y/m/d') ?? '—' }}</td><td><strong>{{ $settlement->due_at?->format('Y/m/d') ?? (data_get($settlement->metadata, 'awaiting_delivery_proof') ? 'بعد اعتماد إثبات التسليم' : '—') }}</strong></td><td>{{ $settlement->status === 'disputed' ? 'قيد مراجعة الإدارة' : 'معلق حتى الاستحقاق' }}</td></tr>@endforeach
         </tbody></table></div></section>
     @endif
 

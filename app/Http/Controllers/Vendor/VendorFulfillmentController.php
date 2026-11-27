@@ -58,6 +58,7 @@ class VendorFulfillmentController extends Controller
                 $proof=OrderShippingProof::create(['order_id'=>$row->order_id,'seller_id'=>$seller->id,'fulfillment_request_id'=>$id,
                     'shipping_status'=>'delivered','file_path'=>$path,'disk'=>'local','original_name'=>$file->getClientOriginalName(),
                     'mime_type'=>$file->getMimeType(),'sha256'=>hash_file('sha256',$file->getRealPath()),'note'=>$request->input('note'),'review_status'=>'pending']);
+                DB::afterCommit(fn()=>app(\App\Services\DeliveryProofApprovalService::class)->notifyAdministration($proof));
                 return app(VendorFulfillmentDecisionService::class)->decide($seller,$id,'delivered',$request->input('note'),$proof->id);
             },3);
             return $this->success($request,$row,'delivered');

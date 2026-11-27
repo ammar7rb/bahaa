@@ -1,5 +1,5 @@
 <details class="card mt-3" id="order-services" dir="rtl">
-    <summary class="card-header"><strong><i class="fi fi-rr-apps" aria-hidden="true"></i> خدمات الطلبات</strong><span class="text-muted ms-2">الزوار، الطلبات الخاصة والمستندات</span></summary>
+    <summary class="card-header d-flex flex-wrap align-items-center gap-2"><strong><i class="fi fi-rr-apps" aria-hidden="true"></i> خدمات الطلبات</strong><span class="text-muted">الزوار، الطلبات الخاصة والمستندات</span></summary>
     <div class="card-body d-flex flex-wrap gap-2">
         <a class="btn btn-outline-primary" href="{{ route('admin.guest-orders.index') }}">طلبات الزوار</a>
         <a class="btn btn-outline-primary" href="{{ route('admin.orders.cancellations') }}">الإلغاء والأرصدة</a>

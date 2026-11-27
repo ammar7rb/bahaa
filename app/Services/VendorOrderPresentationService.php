@@ -55,7 +55,8 @@ class VendorOrderPresentationService
                 'seller_entitlement' => $shipping, 'mode' => $order->shipping_fulfillment_mode,
                 'service_name' => $decision?->service_name, 'tracking_number' => $decision?->tracking_number,
                 'expected_delivery_date' => $decision?->expected_delivery_date?->format('Y-m-d'),
-                'instructions' => $decision?->instructions, 'sales_due_at' => $order->sales_settlement_due_at?->toIso8601String(),
+                'instructions' => $decision?->instructions, 'sales_due_at' => ($salesDueWaiting = $this->salesDueWaitingForProof($order)) ? null : $order->sales_settlement_due_at?->toIso8601String(),
+                'sales_due_waiting_proof' => $salesDueWaiting,
                 'shipping_due_at' => $order->shipping_settlement_due_at?->toIso8601String(),
                 'allowed_seller_statuses' => $next ? [$next] : [],
                 'seller_shipping_response' => ['status' => $order->seller_shipping_response_status,
@@ -146,5 +147,13 @@ class VendorOrderPresentationService
         }
         foreach ($payload as $key => $value) $payload[$key] = $this->sanitize($value, $sellerId);
         return array_is_list($payload) ? array_values(array_filter($payload, fn ($value) => $value !== null)) : $payload;
+    }
+
+    /** Dues of a delivered order wait for the administration to approve the vendor's proof of delivery. */
+    private function salesDueWaitingForProof(Order $order): bool
+    {
+        if ($order->order_status !== 'delivered' || !\Illuminate\Support\Facades\Schema::hasTable('seller_settlements')) return false;
+        $settlement = \App\Models\SellerSettlement::query()->where('order_id', $order->id)->first(['id', 'due_at', 'metadata']);
+        return $settlement && !$settlement->due_at && (bool) data_get($settlement->metadata, 'awaiting_delivery_proof');
     }
 }

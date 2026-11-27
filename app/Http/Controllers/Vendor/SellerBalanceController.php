@@ -52,7 +52,7 @@ class SellerBalanceController extends Controller
         $pendingSettlements = \Illuminate\Support\Facades\Schema::hasTable('seller_settlements')
             ? \App\Models\SellerSettlement::where('seller_id', $seller->id)
                 ->whereIn('status', [\App\Models\SellerSettlement::STATUS_HELD, \App\Models\SellerSettlement::STATUS_DISPUTED])
-                ->orderBy('due_at')->limit(50)->get(['id', 'order_id', 'amount', 'status', 'due_at', 'delivered_at'])
+                ->orderBy('due_at')->limit(50)->get(['id', 'order_id', 'amount', 'status', 'due_at', 'delivered_at', 'metadata'])
             : collect();
         $data = [
             'pendingSettlements' => $pendingSettlements,

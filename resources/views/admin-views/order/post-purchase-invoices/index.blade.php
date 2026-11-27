@@ -1,4 +1,4 @@
-@extends('layouts.back-end.app')
+@extends('layouts.admin.app')
 
 @section('title', translate('post_purchase_invoices'))
 
