@@ -80,13 +80,10 @@ class CustomerPackageWalletService
     {
         $catalog=app(CustomerPackageCatalogService::class);
         $quantity=(int)($input['quantity']??1);
-        if(!empty($input['offer_id'])){
-            if(!$active||!empty($input['package_id'])||$input['operation']!=='purchase'||$quantity<1||$quantity>5)throw new DomainException('اختر زيادة صالحة لباقة نشطة.');
-            $offer=DB::table('customer_credit_offers')->where('active',1)->lockForUpdate()->find($input['offer_id']);
-            if(!$offer||!hash_equals($catalog->token($offer,'offer'),$input['quote_token']))throw new DomainException('تغير عرض زيادة الحد. حدّث الصفحة.');
-            return ['kind'=>'increase','amount'=>round((float)$offer->price*$quantity,3),'allowance'=>round((float)$offer->allowance*$quantity,3),'name'=>$offer->name.' × '.$quantity,'package_id'=>$active->package_id,'offer_id'=>$offer->id];
-        }
-        if($quantity!==1)throw new DomainException('المضاعف متاح لعروض زيادة الحد فقط.');
+        // Owner's rule (2026-11-29): buying a credit limit increase is stopped on the website and in the app.
+        // Past increases stay in the history for reading only.
+        if(!empty($input['offer_id']))throw new DomainException('زيادة الحد الائتماني متوقفة حاليًا. اختر باقة أو جدد حد باقتك.');
+        if($quantity!==1)throw new DomainException('اختر باقة واحدة.');
         $package=$catalog->available()->lockForUpdate()->find($input['package_id']??0);
         if(!$package||!hash_equals($catalog->token($package,'package'),$input['quote_token']))throw new DomainException('تغيرت الباقة أو رسومها. حدّث الصفحة.');
         if($input['operation']==='renew_limit'){

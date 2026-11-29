@@ -9,18 +9,12 @@ class AccountDeletionController extends Controller
 {
     private function id(Request $r): int { return (int) ($r->is('api/*') ? $r->user('api')->id : auth('customer')->id()); }
     public function show() { return view('customer-account.delete'); }
-    public function confirm(Request $r, CustomerAccountDeletionService $service) {
-        try {
-            $r->validate(['confirmation' => 'required|accepted']);
-            $service->confirm($this->id($r));
-            if ($r->is('api/*')) return response()->json(['deleted' => true]);
-            auth('customer')->logout();
-            $r->session()->invalidate();
-            $r->session()->regenerateToken();
-            return redirect()->route('home');
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            return $this->error($r, 1, null, $e);
-        }
+    /**
+     * Owner's rule (2026-11-29): deleting the account always takes the password steps
+     * (begin, reason, finish), on the website and in the app. The old one-tap confirm is closed.
+     */
+    public function confirm(Request $r) {
+        return response()->json(['message' => 'حذف الحساب محتاج كلمة المرور. حدّث التطبيق وكمّل الخطوات.', 'stage' => 1], 410);
     }
     public function begin(Request $r, CustomerAccountDeletionService $service) {
         try {

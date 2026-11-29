@@ -210,19 +210,19 @@ class CustomerPackageWalletPolicyTest extends TestCase
         $this->assertSame(1,CustomerSubscriptionPayment::count());$this->assertEquals(1000,User::find(1)->wallet_balance);
     }
 
-    public function test_increase_keeps_expiry_and_revision_blocks_a_second_key_from_the_same_screen(): void
+    public function test_limit_increase_is_stopped_and_never_debits(): void
     {
+        // Owner's rule (2026-11-29): no credit limit increase on the website or in the app.
         $service=app(\App\Services\CustomerPackageWalletService::class);$service->transact(1,$this->purchase());
-        $sub=CustomerMonthlySubscription::first();$expiry=$sub->expires_at->toIso8601String();
+        $sub=CustomerMonthlySubscription::first();
         $id=DB::table('customer_credit_offers')->insertGetId(['name'=>'More','price'=>50,'allowance'=>1000,'active'=>1]);
         $offer=DB::table('customer_credit_offers')->find($id);
         $input=$this->purchase(['package_id'=>null,'offer_id'=>$id,'quantity'=>2,'expected_subscription_id'=>$sub->id,
             'quote_token'=>app(CustomerPackageCatalogService::class)->token($offer,'offer'),'expected_amount'=>100]);
-        $payment=$service->transact(1,$input);
-        $this->assertSame('increase',$payment->purchase_kind);$this->assertEquals(5000,$payment->allowance_after);
-        $this->assertSame($expiry,$sub->fresh()->expires_at->toIso8601String());
-        try{$service->transact(1,array_replace($input,['request_key'=>(string)Str::uuid()]));$this->fail('Duplicate screen transaction accepted');}catch(\DomainException $e){$this->assertStringContainsString('حالة',$e->getMessage());}
-        $this->assertEquals(800,User::find(1)->wallet_balance);$this->assertSame(2,DB::table('wallet_transactions')->count());
+        try{$service->transact(1,$input);$this->fail('Limit increase accepted');}catch(\DomainException $e){$this->assertStringContainsString('متوقفة',$e->getMessage());}
+        $this->assertEquals(900,User::find(1)->wallet_balance);$this->assertSame(1,DB::table('wallet_transactions')->count());
+        $this->actingAs(User::find(1),'api')->postJson('http://localhost/api/v1/customer/subscription/transact',array_replace($input,['request_key'=>(string)Str::uuid()]))->assertStatus(422);
+        $this->getJson('http://localhost/api/v1/customer/subscription')->assertOk()->assertJsonMissingPath('increase_offers');
     }
 
     public function test_day_twenty_renewal_restores_three_thousand_without_starting_a_new_month_or_erasing_usage(): void

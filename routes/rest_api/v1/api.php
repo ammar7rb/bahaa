@@ -59,7 +59,8 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api_lang', 'strip_vendor_custo
     Route::get('medical-devices', [\App\Http\Controllers\RestAPI\v1\MedicalDeviceApiController::class, 'index']);
     Route::get('medical-devices/{device}', [\App\Http\Controllers\RestAPI\v1\MedicalDeviceApiController::class, 'show'])->whereNumber('device');
     Route::post('medical-devices/{device}/report-payment', [\App\Http\Controllers\RestAPI\v1\MedicalDeviceApiController::class, 'payReport'])->whereNumber('device')->middleware(['auth:api', 'throttle:10,1']);
-    Route::post('medical-devices/{device}/purchase-request', [\App\Http\Controllers\RestAPI\v1\MedicalDeviceApiController::class, 'purchase'])->whereNumber('device')->middleware(['auth:api', 'throttle:10,1']);
+    Route::post('medical-devices/{device}/add-to-cart', [\App\Http\Controllers\RestAPI\v1\MedicalDeviceApiController::class, 'addToCart'])->whereNumber('device')->middleware(['auth:api', 'throttle:20,1']);
+    Route::post('medical-devices/{device}/purchase-request',[\App\Http\Controllers\RestAPI\v1\MedicalDeviceApiController::class, 'purchase'])->whereNumber('device')->middleware(['auth:api', 'throttle:10,1']);
     Route::get('credit-products', [\App\Http\Controllers\RestAPI\v1\CreditProductApiController::class, 'index']);
     Route::get('credit-products/my-requests', [\App\Http\Controllers\RestAPI\v1\CreditProductApiController::class, 'mine'])->middleware(['auth:api', 'throttle:60,1']);
     Route::post('credit-limit-request', [\App\Http\Controllers\RestAPI\v1\CreditProductApiController::class, 'limitRequest'])->middleware(['auth:api', 'throttle:10,1']);
@@ -187,7 +188,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api_lang', 'strip_vendor_custo
             Route::delete('remove-all', 'remove_all_from_cart');
             Route::post('select-cart-items', 'updateCheckedCartItems');
             Route::post('product-restock-request', 'addProductRestockRequest');
-            Route::post('get-referral-discount-redeem', 'getReferralDiscountRedeem');
+            Route::post('get-referral-discount-redeem', \App\Http\Controllers\RestAPI\v1\RetiredFeatureController::class);
             Route::post('get-merge-guest-cart', 'getMergeGuestCart');
         });
     });
@@ -275,12 +276,10 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api_lang', 'strip_vendor_custo
         });
 
         Route::group(['prefix' => 'seller', 'middleware' => ['hide_public_seller_information']], function () {
-            Route::controller(SellerController::class)->group(function () {
-                Route::get('{slug}/products', 'getVendorProducts');
-                Route::get('{slug}/seller-best-selling-products', 'get_seller_best_selling_products');
-                Route::get('{slug}/seller-featured-product', 'get_sellers_featured_product');
-                Route::get('{slug}/seller-recommended-products', 'get_sellers_recommended_products');
-            });
+            // Public shops are removed (owner, 2026-11-29).
+            foreach (['{slug}/products', '{slug}/seller-best-selling-products', '{slug}/seller-featured-product', '{slug}/seller-recommended-products'] as $retired) {
+                Route::get($retired, \App\Http\Controllers\RestAPI\v1\RetiredFeatureController::class);
+            }
         });
 
         Route::group(['prefix' => 'categories'], function () {
@@ -361,12 +360,11 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api_lang', 'strip_vendor_custo
         });
 
         Route::group(['prefix' => 'compare'], function () {
-            Route::controller(CompareController::class)->group(function () {
-                Route::get('list', 'list');
-                Route::post('product-store', 'compare_product_store');
-                Route::delete('clear-all', 'clear_all');
-                Route::get('product-replace', 'compare_product_replace');
-            });
+            // Product compare is removed (owner, 2026-11-29).
+            Route::get('list', \App\Http\Controllers\RestAPI\v1\RetiredFeatureController::class);
+            Route::post('product-store', \App\Http\Controllers\RestAPI\v1\RetiredFeatureController::class);
+            Route::delete('clear-all', \App\Http\Controllers\RestAPI\v1\RetiredFeatureController::class);
+            Route::get('product-replace', \App\Http\Controllers\RestAPI\v1\RetiredFeatureController::class);
         });
 
         Route::group(['prefix' => 'wish-list'], function () {
@@ -417,10 +415,9 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api_lang', 'strip_vendor_custo
 
         //loyalty
         Route::group(['prefix' => 'loyalty'], function () {
-            Route::controller(UserLoyaltyController::class)->group(function () {
-                Route::get('list', 'list');
-                Route::post('loyalty-exchange-currency', 'loyalty_exchange_currency');
-            });
+            // Loyalty points are removed (owner, 2026-11-29).
+            Route::get('list', \App\Http\Controllers\RestAPI\v1\RetiredFeatureController::class);
+            Route::post('loyalty-exchange-currency', \App\Http\Controllers\RestAPI\v1\RetiredFeatureController::class);
         });
 
     });
@@ -472,25 +469,21 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api_lang', 'strip_vendor_custo
     });
 
     Route::group(['prefix' => 'seller', 'middleware' => ['hide_public_seller_information']], function () {
-        Route::controller(SellerController::class)->group(function () {
-            Route::get('/', 'get_seller_info');
-            Route::get('list/{type}', 'getSellerList');
-            Route::get('more', 'more_sellers');
-        });
+        // Public shops are removed (owner, 2026-11-29).
+        Route::get('/', \App\Http\Controllers\RestAPI\v1\RetiredFeatureController::class);
+        Route::get('list/{type}', \App\Http\Controllers\RestAPI\v1\RetiredFeatureController::class);
+        Route::get('more', \App\Http\Controllers\RestAPI\v1\RetiredFeatureController::class);
     });
 
     Route::group(['prefix' => 'coupon', 'middleware' => 'auth:api'], function () {
-        Route::controller(CouponController::class)->group(function () {
-            Route::get('apply', 'apply');
-        });
+        Route::get('apply', \App\Http\Controllers\RestAPI\v1\RetiredFeatureController::class);
     });
 
 
-    Route::controller(CouponController::class)->group(function () {
-        Route::get('coupon/list', 'list')->middleware('auth:api');
-        Route::get('coupon/applicable-list', 'applicable_list')->middleware('auth:api');
-        Route::get('coupons/{slug}/seller-wise-coupons', 'getSellerWiseCoupon')->middleware('hide_public_seller_information');
-    });
+    // Coupons are removed (owner, 2026-11-29).
+    Route::get('coupon/list', \App\Http\Controllers\RestAPI\v1\RetiredFeatureController::class)->middleware('auth:api');
+    Route::get('coupon/applicable-list', \App\Http\Controllers\RestAPI\v1\RetiredFeatureController::class)->middleware('auth:api');
+    Route::get('coupons/{slug}/seller-wise-coupons', \App\Http\Controllers\RestAPI\v1\RetiredFeatureController::class);
 
     //map api
     Route::group(['prefix' => 'mapapi'], function () {

@@ -49,10 +49,7 @@ class CustomerAccountDeletionTest extends TestCase
         DB::table('orders')->insert(['customer_id'=>1,'order_status'=>'delivered']);
         DB::table('oauth_access_tokens')->insert([['id'=>'owner','user_id'=>1],['id'=>'other','user_id'=>2]]);
         DB::table('oauth_refresh_tokens')->insert(['access_token_id'=>'owner']);
-        $request = \Illuminate\Http\Request::create('/api/v1/customer/account-deletion/confirm','POST',['confirmation'=>true,'customer_id'=>2]);
-        $request->setUserResolver(fn () => \App\Models\User::find(1));
-        $response = app(\App\Http\Controllers\Customer\AccountDeletionController::class)->confirm($request,app(CustomerAccountDeletionService::class));
-        $this->assertTrue($response->getData(true)['deleted']);
+        app(CustomerAccountDeletionService::class)->confirm(1);
         $first = DB::table('users')->where('id',1)->first();
         app(CustomerAccountDeletionService::class)->confirm(1);
         $this->assertSame($first->password,DB::table('users')->where('id',1)->value('password'));
@@ -64,18 +61,16 @@ class CustomerAccountDeletionTest extends TestCase
         $this->assertEquals(0,DB::table('oauth_access_tokens')->where('id','other')->value('revoked'));
         $this->assertNull(DB::table('users')->where('id',2)->value('account_deleted_at'));
     }
-    public function test_confirmation_is_required_and_cancellation_does_not_close_account(): void {
-        foreach (['no',false,null] as $confirmation) {
+    public function test_the_one_tap_api_confirm_is_closed_and_never_deletes(): void {
+        // Owner's rule (2026-11-29): the app deletes with the password steps like the website.
+        foreach ([true,'yes',null] as $confirmation) {
             $request = \Illuminate\Http\Request::create('/api/v1/customer/account-deletion/confirm','POST',['confirmation'=>$confirmation]);
             $request->setUserResolver(fn () => \App\Models\User::find(1));
-            try {
-                app(\App\Http\Controllers\Customer\AccountDeletionController::class)->confirm($request,app(CustomerAccountDeletionService::class));
-                $this->fail('Explicit confirmation is required');
-            } catch (\Illuminate\Validation\ValidationException $e) {
-                $this->assertArrayHasKey('confirmation',$e->errors());
-            }
+            $response = app(\App\Http\Controllers\Customer\AccountDeletionController::class)->confirm($request);
+            $this->assertSame(410,$response->getStatusCode());
         }
         $this->assertNull(DB::table('users')->where('id',1)->value('account_deleted_at'));
+        $this->assertEquals(1,DB::table('users')->where('id',1)->value('is_active'));
     }
     public function test_open_orders_block_single_confirmation_without_partial_changes(): void {
         DB::table('orders')->insert(['customer_id'=>1,'order_status'=>'processing']);

@@ -35,7 +35,6 @@ class MonthlySubscriptionController extends Controller
             'wallet_policy_version'=>2,
             'auto_renew_enabled' => (bool) $customer->package_auto_renew,
             'packages' => \Illuminate\Support\Facades\Schema::hasTable('customer_purchase_packages') ? app(\App\Services\CustomerPackageCatalogService::class)->available()->get()->map(function($package){$package->setAttribute('quote_token',app(\App\Services\CustomerPackageCatalogService::class)->token($package,'package'));return $package;}) : collect(),
-            'increase_offers' => \Illuminate\Support\Facades\Schema::hasTable('customer_credit_offers') ? \Illuminate\Support\Facades\DB::table('customer_credit_offers')->where('active',true)->get()->map(function($offer){$offer->quote_token=app(\App\Services\CustomerPackageCatalogService::class)->token($offer,'offer');return $offer;}) : collect(),
             'subscription' => $this->subscriptions->status($id),
             'offline_methods' => collect(),
             'purchase_wallet_enabled' => getWebConfig('wallet_status') == 1,

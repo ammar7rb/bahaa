@@ -5,6 +5,7 @@ namespace Tests\Unit;
 use App\Models\CompanyMedicalDevice;
 use App\Models\Product;
 use App\Models\User;
+use App\Http\Controllers\RestAPI\v1\MedicalDeviceApiController;
 use App\Services\MedicalDeviceCartService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +16,7 @@ use Tests\TestCase;
 /** Owner's rule (2026-11-27): after the technical report the customer can buy the device through the normal cart. */
 class MedicalDeviceCartTest extends TestCase
 {
-    private const TABLES = ['company_medical_devices', 'medical_device_report_purchases', 'products', 'carts', 'order_details', 'orders', 'business_settings', 'translations', 'reviews'];
+    private const TABLES = ['company_medical_devices', 'medical_device_report_purchases', 'products', 'carts', 'order_details', 'orders', 'business_settings', 'translations', 'reviews', 'medical_device_inquiries', 'users'];
 
     protected function setUp(): void
     {
@@ -46,6 +47,8 @@ class MedicalDeviceCartTest extends TestCase
         Schema::create('business_settings', function (Blueprint $t) { $t->id(); $t->string('type'); $t->text('value')->nullable(); $t->timestamps(); });
         Schema::create('translations', function (Blueprint $t) { $t->id(); $t->string('translationable_type'); $t->unsignedBigInteger('translationable_id'); $t->string('locale'); $t->string('key'); $t->text('value')->nullable(); $t->timestamps(); });
         Schema::create('reviews', function (Blueprint $t) { $t->id(); $t->unsignedBigInteger('product_id')->nullable(); $t->unsignedBigInteger('delivery_man_id')->nullable(); $t->integer('status')->default(1); $t->timestamps(); });
+        Schema::create('medical_device_inquiries', function (Blueprint $t) { $t->id(); $t->unsignedBigInteger('device_id'); $t->unsignedBigInteger('customer_id'); $t->unsignedBigInteger('support_ticket_id')->nullable(); $t->string('device_name')->default(''); $t->timestamps(); });
+        Schema::create('users', function (Blueprint $t) { $t->id(); $t->string('f_name')->nullable(); $t->decimal('wallet_balance', 24, 3)->default(0); $t->boolean('is_active')->default(true); $t->timestamp('account_deleted_at')->nullable(); $t->timestamps(); });
         DB::table('business_settings')->insert(['type' => 'language', 'value' => '[{"code":"en","default":true,"direction":"ltr"}]']);
         DB::table('company_medical_devices')->insert(['id' => 1, 'name' => 'Scanner', 'price' => 1500, 'report_price' => 800, 'images' => '[]']);
     }
@@ -58,7 +61,8 @@ class MedicalDeviceCartTest extends TestCase
 
     private function report(int $customerId, bool $sent = true): void
     {
-        DB::table('medical_device_report_purchases')->insert(['device_id' => 1, 'customer_id' => $customerId, 'confirmed_at' => now(), 'report_sent_at' => $sent ? now() : null]);
+        $inquiry = DB::table('medical_device_inquiries')->insertGetId(['device_id' => 1, 'customer_id' => $customerId, 'support_ticket_id' => 40 + $customerId]);
+        DB::table('medical_device_report_purchases')->insert(['device_id' => 1, 'customer_id' => $customerId, 'inquiry_id' => $inquiry, 'confirmed_at' => now(), 'report_sent_at' => $sent ? now() : null]);
     }
 
     public function test_only_the_customer_with_the_report_may_buy_the_hidden_device_product(): void
@@ -105,5 +109,43 @@ class MedicalDeviceCartTest extends TestCase
         $this->report(8, sent: false);
         $this->expectException(ValidationException::class);
         app(MedicalDeviceCartService::class)->addToCart(1, 8);
+    }
+
+    private function showFor(?int $customerId): array
+    {
+        if ($customerId) {
+            DB::table('users')->insertOrIgnore(['id' => $customerId, 'f_name' => 'C', 'wallet_balance' => 900]);
+            auth('api')->setUser(User::findOrFail($customerId));
+        }
+        return app(MedicalDeviceApiController::class)->show(1, app(MedicalDeviceCartService::class))->getData(true);
+    }
+
+    public function test_app_device_page_shows_the_same_steps_as_the_website(): void
+    {
+        $this->report(7);
+        $guest = $this->showFor(null);
+        $this->assertSame(['id', 'name', 'description', 'specifications', 'price', 'report_price', 'condition', 'origin', 'image_url', 'images'], array_keys($guest['device']));
+        $this->assertSame(800, (int) $guest['device']['report_price']);
+        $this->assertFalse($guest['signed_in']);
+        $this->assertNull($guest['request']);
+
+        $owner = $this->showFor(7);
+        $this->assertSame(900, (int) $owner['wallet_balance']);
+        $this->assertSame('available', $owner['cart_state']);
+        $this->assertSame(4, $owner['request']['step']);
+        $this->assertSame('إضافة الجهاز للسلة والدفع', $owner['request']['steps'][3]);
+        $this->assertSame(47, $owner['request']['conversation_id']);
+    }
+
+    public function test_another_customer_cannot_add_the_device_from_the_app(): void
+    {
+        $this->report(7);
+        $other = $this->showFor(8);
+        $this->assertNull($other['request'], 'no request of their own');
+        $this->assertSame('unavailable', $other['cart_state']);
+        $request = \Illuminate\Http\Request::create('/api/v1/medical-devices/1/add-to-cart', 'POST');
+        $request->setUserResolver(fn () => User::findOrFail(8));
+        $this->expectException(ValidationException::class);
+        app(MedicalDeviceApiController::class)->addToCart($request, 1, app(MedicalDeviceCartService::class));
     }
 }

@@ -358,6 +358,9 @@ class ProductController extends Controller
             $restockRequestedIds = $this->restockProductRepo->getListWhere(filters: ['product_id' => $product['id']], dataLimit: 'all')?->pluck('id')->toArray() ?? [];
 
             $product = Helpers::product_data_formatting($product, false);
+            // The gallery as the website shows it: the main image first when it is not already in the gallery.
+            $mainImage = $product->mainImageMissingFromGallery();
+            $product['gallery_full_url'] = array_values(array_merge($mainImage ? [$mainImage] : [], $product->images_full_url ?? []));
             if (isset($product->reviews) && !empty($product->reviews)) {
                 $overallRating = getOverallRating($product?->reviews);
                 $product['average_review'] = $overallRating[0];

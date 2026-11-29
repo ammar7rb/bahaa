@@ -6,6 +6,7 @@ use App\Models\Cart;
 use App\Models\CompanyMedicalDevice;
 use App\Models\MedicalDeviceReportPurchase;
 use App\Models\Product;
+use App\Models\User;
 use App\Utils\CartManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -82,7 +83,10 @@ class MedicalDeviceCartService
         if ($device->price === null || (float) $device->price <= 0) $this->deny('سعر الجهاز لسه مش محدد. تواصل مع فريق الدعم.');
 
         $product = $this->product($device);
-        $result = CartManager::add_to_cart(new Request(['id' => $product->id, 'quantity' => 1, 'buy_now' => 0]));
+        $cartRequest = new Request(['id' => $product->id, 'quantity' => 1, 'buy_now' => 0]);
+        // The app has no web session: the cart finds the customer through the request's user.
+        $cartRequest->setUserResolver(fn () => User::query()->find($customerId));
+        $result = CartManager::add_to_cart($cartRequest);
         if ((int) ($result['status'] ?? 0) === 0) $this->deny($result['message'] ?? 'تعذر إضافة الجهاز للسلة.');
 
         if (!$purchase->purchase_requested_at) {

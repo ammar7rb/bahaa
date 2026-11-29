@@ -198,7 +198,10 @@ class OrderController extends Controller
             return $query->latest();
         }])->where(['id' => $request['order_id']])->first();
 
-        if ($data) app(\App\Services\CustomerStatusOverrideService::class)->apply(collect([$data]));
+        if ($data) {
+            app(\App\Services\CustomerStatusOverrideService::class)->apply(collect([$data]));
+            \App\Support\CustomerOrderStage::attach($data);
+        }
         $data = json_decode(json_encode($data), true);
         return response()->json($data, 200);
     }

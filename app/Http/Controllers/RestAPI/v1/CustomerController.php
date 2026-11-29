@@ -476,6 +476,7 @@ class CustomerController extends Controller
             $data = $groups->presentAsOne($group->lead, $group->orders);
             $data->setAttribute('order_details_count', (int) $data->details->sum('qty'));
             $this->attachRefundSummary($data);
+            \App\Support\CustomerOrderStage::attach($data);
             return $data;
         })->values();
 
@@ -510,6 +511,7 @@ class CustomerController extends Controller
             ->whereIn('order_id', $this->checkoutOrderIds($request, $user))
             ->get();
         app(\App\Services\CustomerStatusOverrideService::class)->apply(collect($detailsList->pluck('order')->filter()->all()));
+        $detailsList->pluck('order')->filter()->unique('id')->each(fn ($order) => \App\Support\CustomerOrderStage::attach($order));
 
         $detailsList->map(function ($query) use ($user) {
             $query['variation'] = is_array($query['variation']) ? $query['variation'] : json_decode($query['variation'], true);
@@ -575,6 +577,8 @@ class CustomerController extends Controller
                 ->map(fn (Order $part) => (int) $part->id === (int) $order->id ? $order : $part->loadCount('orderDetails')));
             app(\App\Services\CustomerOrderGroupService::class)->presentAsOne($order, $parts);
             $order->setAttribute('order_details_count', (int) $parts->sum('order_details_count'));
+            \App\Support\CustomerOrderStage::attach($order);
+            $order->setAttribute('shipments', $this->customerShipments($parts));
         }
         if (isset($order['offlinePayments'])) {
             $order['offlinePayments']->payment_info = $order->offlinePayments->payment_info;
@@ -620,6 +624,31 @@ class CustomerController extends Controller
         ])->first();
         if (!$order) return [(int) $request['order_id']];
         return app(\App\Services\CustomerOrderGroupService::class)->siblings($order)->pluck('id')->map(fn ($id) => (int) $id)->all();
+    }
+
+    /**
+     * «شحنات الطلب» as the website's order page lists them (_care-overview): one row per vendor shipment the
+     * customer sees, each opening its own order details by id. Never names the vendor.
+     */
+    private function customerShipments(\Illuminate\Support\Collection $parts): array
+    {
+        $shipments = app(\App\Services\CustomerOrderGroupService::class)->customerShipments($parts)->values();
+
+        return $shipments->map(function (Order $part, int $index) {
+            $part->loadMissing('details.productAllStatus');
+            \App\Support\CustomerOrderStage::attach($part);
+
+            return [
+                'order_id' => (int) $part->id,
+                'number' => $index + 1,
+                'customer_status' => $part->customer_status,
+                'customer_status_label' => $part->customer_status_label,
+                'items' => $part->details->map(fn ($line) => [
+                    'name' => $line->productAllStatus?->name ?? (json_decode($line->product_details ?? '{}', true)['name'] ?? 'منتج'),
+                    'qty' => (int) $line->qty,
+                ])->values()->all(),
+            ];
+        })->all();
     }
 
     private function attachRefundSummary(Order $order): void
