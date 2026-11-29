@@ -20,7 +20,7 @@ class AccountRecordLabels
         'loyalty_point' => 'نقاط ولاء', 'withdraw' => 'سحب', 'withdrawal' => 'سحب', 'debt_repayment' => 'سداد دين',
         'customer_canceled_waiting_for_package' => 'العميل لغى الطلب وهو مستني الباقة',
         'customer_canceled' => 'إلغاء من العميل', 'admin_canceled' => 'إلغاء من الإدارة', 'vendor_canceled' => 'إلغاء من التاجر',
-        'purchase_wallet' => 'رصيد المشتريات', 'wallet_balance' => 'رصيد المحفظة', 'customer_wallet' => 'رصيد المحفظة',
+        'purchase_wallet' => 'رصيد المحفظة', 'wallet_balance' => 'رصيد المحفظة', 'customer_wallet' => 'رصيد المحفظة',
         'pending' => 'قيد المراجعة', 'confirmed' => 'تم التأكيد', 'processing' => 'جاري التجهيز',
         'out_for_delivery' => 'جاري الشحن', 'delivered' => 'تم التسليم', 'canceled' => 'ملغي', 'cancelled' => 'ملغي',
         'returned' => 'مرتجع', 'failed' => 'تعذّر التسليم', 'paid' => 'مدفوع', 'unpaid' => 'غير مدفوع',

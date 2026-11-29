@@ -25,7 +25,7 @@
         </div>
     </header>
     <dl class="care-order-summary__facts">
-        <div><dt>{{ orderUiText('order_status') }}</dt><dd>{{ orderUiLabel('states', $groupStatus) }}</dd></div>
+        <div><dt>{{ orderUiText('order_status') }}</dt><dd>{{ \App\Support\CustomerOrderStage::ofGroup($shipments, $groupStatus)['label'] }}</dd></div>
         <div><dt>{{ orderUiText('payment_status') }}</dt><dd><span class="care-order-summary__status care-order-summary__status--{{ $paymentTone }}">{{ orderUiLabel('states', $paymentState) }}</span></dd></div>
         <div><dt>{{ orderUiText('payment_method') }}</dt><dd>{{ customerOrderPaymentMethod($order) }}</dd></div>
         @if($paymentPresentation['refunded_amount'] > 0)
@@ -42,7 +42,7 @@
                         <a href="{{ route('account-order-details', ['id' => $part->id]) }}" @if((int) $part->id === (int) $order->id) aria-current="page" @endif>
                             <strong>شحنة {{ $loop->iteration }}</strong>
                             <span>{{ $part->details->map(fn ($line) => $line->productAllStatus?->name ?? (json_decode($line->product_details ?? '{}', true)['name'] ?? 'منتج'))->take(2)->implode('، ') }}@if($part->details->count() > 2) و{{ $part->details->count() - 2 }} أخرى@endif</span>
-                            <small>{{ orderUiLabel('states', $part->order_status) }}</small>
+                            <small>{{ \App\Support\CustomerOrderStage::ofGroup([$part], $part->order_status)['label'] }}</small>
                         </a>
                     </li>
                 @endforeach

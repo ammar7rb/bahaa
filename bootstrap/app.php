@@ -58,6 +58,7 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\RestrictSuspendedAccounts::class,
             \Illuminate\View\Middleware\ShareErrorsFromSession::class,
             \App\Http\Middleware\BlockRetiredPointOfSale::class,
+            \App\Http\Middleware\BlockRetiredCustomerFeatures::class,
             \App\Http\Middleware\VerifyCsrfToken::class,
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
             \App\Http\Middleware\Localization::class,

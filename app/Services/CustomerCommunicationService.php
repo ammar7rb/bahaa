@@ -147,10 +147,9 @@ class CustomerCommunicationService
         if (data_get($order, 'is_guest') || !$customerId || !$orderId) return;
         // A vendor's cancellation or a redirect to another vendor is handled by the administration; the customer is never told.
         if ($this->silentForCustomer($order)) return;
-        $labels = ['pending' => 'قيد مراجعة الإدارة', 'confirmed' => 'تم تأكيد الطلب وإرساله للتاجر', 'processing' => 'تم قبول الطلب وجارٍ تجهيزه',
-            'out_for_delivery' => 'في الطريق للتسليم', 'delivered' => 'تم التسليم', 'returned' => 'تم الإرجاع',
-            'failed' => 'تعذر التسليم', 'canceled' => 'ملغي'];
-        $status = $labels[$orderStatus] ?? $orderStatus;
+        // The approved stage names (CustomerOrderStage). Confirmed is still «قيد المراجعة», so it sends nothing new.
+        if ($orderStatus === 'confirmed') return;
+        $status = \App\Support\CustomerOrderStage::label(\App\Support\CustomerOrderStage::fromStatus($orderStatus), 'ar');
         $version = hash('sha256', (string) data_get($order, 'updated_at').'|'.$orderStatus);
         $this->record($customerId, 'order-status-'.$orderId.'-'.$version,
             'تحديث الطلب #'.$this->customerNumber($order), 'حالة طلبك: '.$status);
@@ -242,7 +241,7 @@ class CustomerCommunicationService
         $text = [
             'placed' => 'تم استلام طلبك، وهو الآن قيد مراجعة الإدارة. سنبلغك بكل خطوة.',
             'payment_accepted' => 'تم قبول الدفع، وجارٍ معالجة طلبك.',
-            'ready' => 'طلبك جاهز وسيتم تسليمه للشحن قريبًا.',
+            'ready' => 'جاهز للشحن، وهيتسلّم لشركة الشحن قريب.',
         ][$stage] ?? null;
         if (!$text) return;
         if ($stage === 'ready' && $this->hasForcedStatus((int) data_get($order, 'id'), (string) data_get($order, 'order_status'))) return;

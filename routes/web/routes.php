@@ -322,9 +322,10 @@ Route::group(['namespace' => 'Web', 'middleware' => ['maintenance_mode', 'guestC
     // Commerce contract v3: this second invoice is reached after the
     // merchandise payment and before an order can be released to its seller.
     Route::group(['prefix' => 'post-purchase-invoices', 'as' => 'post-purchase-invoices.', 'middleware' => 'customer'], function () {
-        Route::get('/', [PostPurchaseInvoiceController::class, 'index'])->name('index');
-        Route::get('{invoice}', [PostPurchaseInvoiceController::class, 'show'])->name('show');
-        Route::get('{invoice}/state', [PostPurchaseInvoiceController::class, 'state'])->name('state');
+        // Post-purchase invoices are a dead feature (owner, 2026-11-27): old links open the orders page.
+        Route::redirect('/', '/account-order', 301)->name('index');
+        Route::redirect('{invoice}', '/account-order', 301)->name('show');
+        Route::redirect('{invoice}/state', '/account-order', 301)->name('state');
         Route::post('{invoice}/pay-digital', [\App\Http\Controllers\Customer\RetiredAdditionalOrderPaymentController::class, '__invoke'])->name('pay-digital');
         Route::post('{invoice}/use-insurance-balance', [\App\Http\Controllers\Customer\RetiredAdditionalOrderPaymentController::class, '__invoke'])->name('use-insurance-balance');
         Route::post('{invoice}/offline-payment', [\App\Http\Controllers\Customer\RetiredAdditionalOrderPaymentController::class, '__invoke'])->name('offline-payment');

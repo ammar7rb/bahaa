@@ -37,6 +37,12 @@ class PageController extends Controller
             $filter += ['status' => 1];
         }
         $businessPage = $this->businessPageRepo->getFirstWhere(params: $filter, relations: ['banner']);
+        // The header always links these two pages and their content is built in (device grid, BNPL body),
+        // so they open even before the admin creates their page record. A page the admin turned off stays off.
+        $builtIn = ['medical-devices-accessories' => 'الأجهزة والمستلزمات الطبية', 'buy-now-pay-later' => 'اشترِ الآن وادفع لاحقًا'];
+        if (!$businessPage && isset($builtIn[$request['slug']]) && !$this->businessPageRepo->getFirstWhere(params: ['slug' => $request['slug']])) {
+            $businessPage = new \App\Models\BusinessPage(['slug' => $request['slug'], 'title' => $builtIn[$request['slug']], 'description' => '']);
+        }
         if (!$businessPage) {
             Toastr::error(translate('Page_not_found'));
             return redirect()->route('home');

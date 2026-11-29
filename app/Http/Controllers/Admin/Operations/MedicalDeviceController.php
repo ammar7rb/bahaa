@@ -38,6 +38,7 @@ class MedicalDeviceController extends Controller
         unset($data['remove_images']);
         $data['images'] = $images;
         $device->fill($data)->save();
+        app(\App\Services\MedicalDeviceCartService::class)->syncProduct($device);
 
         return redirect()->route('admin.operations.medical-devices.index')->with('operations_success', __('operations.saved'));
     }

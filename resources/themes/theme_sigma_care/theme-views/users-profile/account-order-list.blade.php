@@ -31,7 +31,7 @@
                 $payment = $payments->first();
                 $refunded = $payments->sum('refunded_amount');
                 $orderClosed = $members->every(fn ($member) => in_array($member->order_status, ['canceled', 'failed', 'returned'], true));
-                $stage = ['pending' => 1, 'confirmed' => 2, 'processing' => 2, 'out_for_delivery' => 3, 'delivered' => 4][$groupStatus] ?? null;
+                $customerStage = \App\Support\CustomerOrderStage::ofGroup($members, $groupStatus);
                 $showHelp = $state && !$order->customer_eligible_at && !$orderClosed
                     && !in_array($state['stage'] ?? null, ['payment_under_review', 'waiting_for_package', 'waiting_for_suitable_package'], true)
                     && !in_array($groupStatus, ['delivered'], true);
@@ -40,7 +40,7 @@
                 @php
                     $paymentLabel = $refunded > 0
                         ? orderUiText('refund_amount_display', ['amount' => formatOrderMoney($refunded)])
-                        : ($orderClosed ? ($payment['refund_pending'] ? orderUiText('canceled_refund_pending') : orderUiLabel('states', $groupStatus)) : orderUiLabel('states', $payment['status']));
+                        : ($orderClosed ? ($payment['refund_pending'] ? orderUiText('canceled_refund_pending') : $customerStage['label']) : orderUiLabel('states', $payment['status']));
                     $paymentTone = in_array($payment['status'], ['paid', 'refunded', 'partially_refunded'], true) ? 'good' : ($payment['status'] === 'payment_rejected' ? 'danger' : 'waiting');
                     $waitingPackage = in_array($state['stage'] ?? null, ['waiting_for_package', 'waiting_for_suitable_package'], true);
                 @endphp
@@ -52,25 +52,25 @@
                     <div class="customer-order-band__amount"><small>إجمالي الطلب</small><strong><bdi>{{ webCurrencyConverter(amount: $groupTotal) }}</bdi></strong></div>
                 </header>
                 <dl class="customer-order-facts">
-                    <div><dt>حالة الطلب</dt><dd>{{ orderUiLabel('states', $groupStatus) }}</dd></div>
+                    <div><dt>حالة الطلب</dt><dd>{{ $customerStage['label'] }}</dd></div>
                     <div><dt>حالة الدفع</dt><dd><span class="customer-order-pill customer-order-pill--{{ $paymentTone }}">{{ $paymentLabel }}</span></dd></div>
                     @if($members->count() > 1)<div><dt>الشحنات</dt><dd>{{ $members->count() }} شحنات</dd></div>@endif
                 </dl>
                 @if($waitingPackage)
                     <div class="customer-order-warning"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i><span>يجب الاشتراك في باقة لاستكمال الطلب.</span><a href="{{ route('customer.subscription.index') }}">الباقات</a></div>
                 @endif
-                @if($stage)
+                @if($customerStage['steps'])
                     <ol class="customer-order-stages list-unstyled" aria-label="مراحل الطلب">
-                        @foreach(['تم الطلب', 'جاري التجهيز', 'جاري الشحن', 'تم التسليم'] as $label)
-                            <li @class(['customer-order-stage', 'is-complete' => $loop->iteration < $stage, 'is-current' => $loop->iteration === $stage])
-                                @if($loop->iteration === $stage) aria-current="step" @endif>{{ $label }}</li>
+                        @foreach($customerStage['steps'] as $step)
+                            <li @class(['customer-order-stage', 'is-complete' => $step['done'] && !$step['current'], 'is-current' => $step['current']])
+                                @if($step['current']) aria-current="step" @endif>{{ $step['label'] }}</li>
                         @endforeach
                     </ol>
                 @endif
                 <div class="customer-order-products">
                     @foreach($details->take(4) as $detail)
                         @php $snapshot = json_decode($detail->product_details ?? '{}',true) ?: []; @endphp
-                        <div class="customer-order-product"><img src="{{ getStorageImages(path:$detail->productAllStatus?->thumbnail_full_url, type:'product') }}" alt="{{ $detail->productAllStatus?->name ?? ($snapshot['name'] ?? 'منتج') }}" loading="lazy" width="72" height="72"><div><strong>{{ $detail->productAllStatus?->name ?? ($snapshot['name'] ?? 'منتج') }}</strong><span>الكمية: {{ $detail->qty }} @if($detail->variant) · {{ $detail->variant }} @endif</span>@if($members->count() > 1)@php $linePart = $members->firstWhere('id', $detail->order_id); $lineTone = in_array($linePart?->order_status, ['delivered'], true) ? 'good' : (in_array($linePart?->order_status, ['canceled', 'failed', 'returned'], true) ? 'danger' : 'waiting'); @endphp<span class="customer-order-pill customer-order-pill--{{ $lineTone }}">{{ orderUiLabel('states', $linePart?->order_status ?? 'pending') }}@if($linePart?->customer_cancel_request_status === 'pending') · طلب إلغاء قيد المراجعة@endif</span>@endif</div></div>
+                        <div class="customer-order-product"><img src="{{ getStorageImages(path:$detail->productAllStatus?->thumbnail_full_url, type:'product') }}" alt="{{ $detail->productAllStatus?->name ?? ($snapshot['name'] ?? 'منتج') }}" loading="lazy" width="72" height="72"><div><strong>{{ $detail->productAllStatus?->name ?? ($snapshot['name'] ?? 'منتج') }}</strong><span>الكمية: {{ $detail->qty }} @if($detail->variant) · {{ $detail->variant }} @endif</span>@if($members->count() > 1)@php $linePart = $members->firstWhere('id', $detail->order_id); $lineTone = in_array($linePart?->order_status, ['delivered'], true) ? 'good' : (in_array($linePart?->order_status, ['canceled', 'failed', 'returned'], true) ? 'danger' : 'waiting'); @endphp<span class="customer-order-pill customer-order-pill--{{ $lineTone }}">{{ \App\Support\CustomerOrderStage::ofGroup(array_filter([$linePart]), $linePart?->order_status ?? 'pending')['label'] }}@if($linePart?->customer_cancel_request_status === 'pending') · طلب إلغاء قيد المراجعة@endif</span>@endif</div></div>
                     @endforeach
                     @if($details->count() > 4)<p>و{{ $details->count() - 4 }} منتجات أخرى</p>@endif
                 </div>

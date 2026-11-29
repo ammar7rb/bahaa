@@ -206,7 +206,7 @@
 </dl>
 <section class="care-detail-about"><h2>{{ $careArabic ? 'عن هذا المنتج' : 'About this product' }}</h2><p>{{ \Illuminate\Support\Str::limit(html_entity_decode(strip_tags($product->details ?? ''), ENT_QUOTES, 'UTF-8'), 450) }}</p><a href="#careFullDescription">{{ $careArabic ? 'عرض تفاصيل المنتج كاملة' : 'View full product details' }}</a></section>
 <div class="care-detail-benefits">
-<a href="{{ route('buy-now-pay-later') }}"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 9h18M7 14h4"/></svg></span>{{ $careArabic ? 'اشترِ الآن وادفع لاحقًا' : 'Buy now, pay later' }}</a>
+@unless($product->medical_device_id)<a href="{{ route('buy-now-pay-later') }}"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 9h18M7 14h4"/></svg></span>{{ $careArabic ? 'اشترِ الآن وادفع لاحقًا' : 'Buy now, pay later' }}</a>@endunless
 <a href="#careSupportPanel" data-bs-toggle="offcanvas"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13v-1a8 8 0 0116 0v5a3 3 0 01-3 3h-3M4 12H2v6h4v-6zm16 0h2v6h-4v-6z"/></svg></span>{{ $careArabic ? 'تواصل مع الإدارة' : 'Contact our team' }}</a>
 </div>
 <a class="care-detail-support" href="#careSupportPanel" data-bs-toggle="offcanvas">{{ $careArabic ? 'هل لديك مشكلة مع هذا المنتج؟' : 'Having a problem with this product?' }}</a>
@@ -410,6 +410,8 @@
                                                                     {{translate('add_to_cart')}}
                                                                 </button>
                                                             @else
+                                                                {{-- A company medical device is only added to the cart (owner, 2026-11-29). --}}
+                                                                @unless($product->medical_device_id)
                                                                 <button type="button"
                                                                         class="btn btn-secondary fs-16 product-buy-now-button"
                                                                         data-form=".add-to-cart-details-form"
@@ -418,6 +420,7 @@
                                                                 >
                                                                     {{translate('buy_now')}}
                                                                 </button>
+                                                                @endunless
                                                                 <button type="button"
                                                                         class="btn btn-primary fs-16 text-capitalize product-add-to-cart-button"
                                                                         type="button"
@@ -429,7 +432,7 @@
                                                             @endif
                                                         </div>
 
-                                                        @if(($product['product_type'] == 'physical') && !$product->is_credit_listing)
+                                                        @if(($product['product_type'] == 'physical') && !$product->is_credit_listing && !$product->medical_device_id)
                                                             <div class="product-restock-request-section collapse" {!! $firstVariationQuantity <= 0 ? 'style="display: block;"' : '' !!}>
                                                                 <button type="button"
                                                                         class="btn request-restock-btn btn-outline-primary fw-semibold product-restock-request-button"

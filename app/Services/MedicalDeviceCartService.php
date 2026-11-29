@@ -96,6 +96,19 @@ class MedicalDeviceCartService
         return $result;
     }
 
+    /**
+     * After the admin edits a device: its hidden product and the carts that hold it take the new name and
+     * price, so the product page, the cart and checkout always show the device's own price.
+     */
+    public function syncProduct(CompanyMedicalDevice $device): void
+    {
+        if (!$this->enabled() || !Product::query()->where('medical_device_id', $device->id)->exists()) return;
+        $product = $this->product($device);
+        $line = array_filter(['price' => (float) $device->price, 'name' => $device->name],
+            fn (string $column) => Schema::hasColumn('carts', $column), ARRAY_FILTER_USE_KEY);
+        if ($line) Cart::query()->where('product_id', $product->id)->update($line);
+    }
+
     /** The device's hidden company product, kept in step with the device's name, price and description. */
     public function product(CompanyMedicalDevice $device): Product
     {

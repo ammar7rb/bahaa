@@ -51,7 +51,7 @@
                                     @if((float) $line->discount > 0)<span class="od-line__discount">خصم <bdi>{{ $odMoney($line->discount) }}</bdi></span>@endif
                                     @if($refundLabel)<span class="od-pill">{{ orderUiLabel('states', $refundLabel) }}</span>@endif
                                     @if($odParts->count() > 1)
-                                        <span class="od-pill od-pill--{{ $part->order_status === 'delivered' ? 'good' : (in_array($part->order_status, ['canceled', 'failed', 'returned'], true) ? 'danger' : 'waiting') }}">{{ orderUiLabel('states', $part->order_status ?: 'pending') }}@if($part->customer_cancel_request_status === 'pending') · طلب إلغاء قيد المراجعة@endif</span>
+                                        <span class="od-pill od-pill--{{ $part->order_status === 'delivered' ? 'good' : (in_array($part->order_status, ['canceled', 'failed', 'returned'], true) ? 'danger' : 'waiting') }}">{{ \App\Support\CustomerOrderStage::ofGroup([$part], $part->order_status ?: 'pending')['label'] }}@if($part->customer_cancel_request_status === 'pending') · طلب إلغاء قيد المراجعة@endif</span>
                                     @endif
                                 </div>
                                 <strong class="od-line__total"><bdi>{{ $odMoney($lineTotal) }}</bdi></strong>

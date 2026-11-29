@@ -133,7 +133,8 @@ class CustomerStatusOverrideService
     private function tellCustomer(Order $lead, string $status, int $eventId): void
     {
         if ($lead->is_guest || !$lead->customer_id) return;
-        $text = 'حالة طلبك: '.(self::STATUSES[$status] ?? orderUiLabel('states', $status));
+        // The customer reads the approved stage names (CustomerOrderStage), whatever the admin list calls them.
+        $text = 'حالة طلبك: '.\App\Support\CustomerOrderStage::label(\App\Support\CustomerOrderStage::fromStatus($status), 'ar');
         try {
             app(CustomerCommunicationService::class)->recordForcedStatus((int) $lead->customer_id, (int) $lead->id, $eventId, $text);
             $customer = $lead->customer()->first();

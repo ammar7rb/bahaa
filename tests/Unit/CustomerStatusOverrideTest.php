@@ -61,7 +61,7 @@ class CustomerStatusOverrideTest extends TestCase
         $notice = DB::table('notifications')->get();
         $this->assertCount(1, $notice, 'one checkout, one notice');
         $this->assertStringStartsWith('order-status-100-admin-', $notice[0]->customer_event_key);
-        $this->assertSame('حالة طلبك: جاري الشحن', $notice[0]->description);
+        $this->assertSame('حالة طلبك: في الطريق للتسليم', $notice[0]->description);
     }
 
     public function test_a_forced_value_is_never_saved_and_vendor_steps_stay_quiet(): void

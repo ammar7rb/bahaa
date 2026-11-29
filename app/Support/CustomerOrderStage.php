@@ -63,6 +63,20 @@ final class CustomerOrderStage
         ], self::STEPS, array_keys(self::STEPS));
     }
 
+    /**
+     * The stage of a checkout (or one shipment) the website shows: pass the parts and the status already
+     * worked out for the customer (CustomerOrderGroupService::status).
+     *
+     * @return array{stage: string, label: string, steps: array}
+     */
+    public static function ofGroup(iterable $orders, ?string $status, ?string $locale = null): array
+    {
+        $ids = collect($orders)->map(fn ($order) => (int) data_get($order, 'id'))->filter()->values()->all();
+        $stage = self::fromStatus($status, $status === 'processing' && self::partsReady($ids));
+
+        return ['stage' => $stage, 'label' => self::label($stage, $locale), 'steps' => self::steps($stage, $locale)];
+    }
+
     /** Adds customer_status, customer_status_label and tracking_steps to an order shown to its customer. */
     public static function attach(Model $order, ?string $locale = null): Model
     {

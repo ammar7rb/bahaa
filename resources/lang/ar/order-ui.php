@@ -3,7 +3,7 @@
 return [
     'order_number' => 'طلب #:id',
     'order_number_label' => 'طلب',
-    'purchase_balance' => 'رصيد المشتريات',
+    'purchase_balance' => 'رصيد المحفظة',
     'payment_confirmation' => 'تفاصيل الدفع',
     'payment_note' => 'ملاحظة الدفع',
     'receipt_image' => 'إيصال الدفع',

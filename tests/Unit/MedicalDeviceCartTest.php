@@ -41,7 +41,7 @@ class MedicalDeviceCartTest extends TestCase
             $t->integer('current_stock')->default(0); $t->integer('minimum_order_qty')->default(1); $t->integer('status')->default(1); $t->integer('request_status')->default(1);
             $t->string('thumbnail')->nullable(); $t->unsignedBigInteger('medical_device_id')->nullable()->unique(); $t->timestamps();
         });
-        Schema::create('carts', function (Blueprint $t) { $t->id(); $t->unsignedBigInteger('customer_id'); $t->boolean('is_guest')->default(false); $t->unsignedBigInteger('product_id'); $t->timestamps(); });
+        Schema::create('carts', function (Blueprint $t) { $t->id(); $t->decimal('price', 24, 3)->default(0); $t->unsignedBigInteger('customer_id'); $t->boolean('is_guest')->default(false); $t->unsignedBigInteger('product_id'); $t->timestamps(); });
         Schema::create('orders', function (Blueprint $t) { $t->id(); $t->unsignedBigInteger('customer_id'); $t->boolean('is_guest')->default(false); $t->string('order_status')->default('pending'); $t->timestamps(); });
         Schema::create('order_details', function (Blueprint $t) { $t->id(); $t->unsignedBigInteger('order_id'); $t->unsignedBigInteger('product_id'); $t->timestamps(); });
         Schema::create('business_settings', function (Blueprint $t) { $t->id(); $t->string('type'); $t->text('value')->nullable(); $t->timestamps(); });
@@ -147,5 +147,19 @@ class MedicalDeviceCartTest extends TestCase
         $request->setUserResolver(fn () => User::findOrFail(8));
         $this->expectException(ValidationException::class);
         app(MedicalDeviceApiController::class)->addToCart($request, 1, app(MedicalDeviceCartService::class));
+    }
+
+    public function test_editing_the_device_updates_its_product_and_cart_price(): void
+    {
+        $this->report(7);
+        $service = app(MedicalDeviceCartService::class);
+        $product = $service->product(CompanyMedicalDevice::findOrFail(1));
+        DB::table('carts')->insert(['customer_id' => 7, 'product_id' => $product->id, 'price' => 1500]);
+        DB::table('company_medical_devices')->where('id', 1)->update(['price' => 1250000]);
+
+        $service->syncProduct(CompanyMedicalDevice::findOrFail(1));
+
+        $this->assertEquals(1250000, $product->fresh()->unit_price);
+        $this->assertEquals(1250000, DB::table('carts')->value('price'));
     }
 }

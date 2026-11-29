@@ -44,9 +44,6 @@
                     @endif
                     <li><a href="{{ route('featured-products') }}">{{ translate('featured_products') }}</a></li>
                     <li><a href="{{ route('latest-products') }}">{{ translate('latest_products') }}</a></li>
-                    @if(Route::has('frontend.blog.index') && getWebConfig(name: 'blog_feature_active_status'))
-                        <li><a href="{{ route('frontend.blog.index') }}">{{ translate('blogs') }}</a></li>
-                    @endif
                 </ul>
             </nav>
             @if(count($careFooterPages))

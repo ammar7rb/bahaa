@@ -27,7 +27,7 @@
                 @include('customer-subscription.payment-dialogs')
             @elseif($subscription['payment_available'])
                                 <div class="monthly-channels" aria-label="وسائل دفع الاشتراك">
-                    @if($purchase_wallet_enabled)<span>@include('customer-subscription.icon',['name'=>'wallet']) محفظة المشتريات</span>@endif
+                    @if($purchase_wallet_enabled)<span>@include('customer-subscription.icon',['name'=>'wallet']) رصيد المحفظة</span>@endif
                     @foreach($offline_methods->unique('payment_channel') as $method)<span>@include('customer-subscription.icon',['name'=>$method->payment_channel === 'instapay' ? 'transfer' : 'wallet']) {{ $method->payment_channel === 'instapay' ? 'InstaPay' : 'محفظة إلكترونية' }}</span>@endforeach
                 </div>
                 <form method="post" action="{{ route('customer.subscription.checkout') }}">@csrf<input type="hidden" name="request_key" value="{{ \Illuminate\Support\Str::uuid() }}"><button class="monthly-button" type="submit">@include('customer-subscription.icon',['name'=>'card']) المتابعة إلى الدفع</button></form>

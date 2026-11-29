@@ -96,7 +96,7 @@ class OrderPresentationFollowupTest extends TestCase
         $this->assertStringNotContainsString('internal-account', $html);
         $this->assertStringNotContainsString('test-file.webp', $html);
         $order->payment_method = 'pay_by_wallet';
-        $this->assertSame('رصيد المشتريات', customerOrderPaymentMethod($order));
+        $this->assertSame('رصيد المحفظة', customerOrderPaymentMethod($order));
         $this->assertNull(customerOrderPaymentProof(['payment_proof' => ['image_name' => '../not-a-receipt.webp']]));
     }
 
