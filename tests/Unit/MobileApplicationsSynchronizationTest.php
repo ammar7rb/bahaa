@@ -74,7 +74,8 @@ class MobileApplicationsSynchronizationTest extends TestCase
         $this->assertSame([], glob($this->customerApp.'\lib\features\customer_packages\*\*.dart') ?: []);
         $this->assertDartDoesNotContain($this->customerApp.'\lib', 'purchase-packages');
         $this->assertDartContains($this->customerApp.'\lib', 'CustomerActivationBannerWidget');
-        $this->assertDartContains($this->customerApp.'\lib', 'OrderInsuranceQuoteModel');
+        // Phase 4 retired customer insurance quotes from the app.
+        $this->assertDartDoesNotContain($this->customerApp.'\lib', 'OrderInsuranceQuoteModel');
         $this->assertDartContains($this->customerApp.'\lib', 'confirmOrderReceiptUri');
         $this->assertDartContains($this->customerApp.'\lib', 'customerDeliveryConfirmationStatus');
         $this->assertDartContains($this->customerApp.'\lib', 'shipmentReference');

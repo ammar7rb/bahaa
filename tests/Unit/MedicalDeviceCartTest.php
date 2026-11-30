@@ -115,9 +115,14 @@ class MedicalDeviceCartTest extends TestCase
     {
         if ($customerId) {
             DB::table('users')->insertOrIgnore(['id' => $customerId, 'f_name' => 'C', 'wallet_balance' => 900]);
-            auth('api')->setUser(User::findOrFail($customerId));
         }
-        return app(MedicalDeviceApiController::class)->show(1, app(MedicalDeviceCartService::class))->getData(true);
+        $request = \Illuminate\Http\Request::create('/api/v1/medical-devices/1');
+        $customer = $customerId ? (new \App\User())->forceFill(['id' => $customerId, 'wallet_balance' => 900]) : null;
+        $request->setUserResolver(fn ($guard) => $guard === 'api' ? $customer : null);
+        $response = app(MedicalDeviceApiController::class)->show($request, 1, app(MedicalDeviceCartService::class));
+        $this->assertTrue($response->headers->hasCacheControlDirective('no-store'));
+
+        return $response->getData(true);
     }
 
     public function test_app_device_page_shows_the_same_steps_as_the_website(): void

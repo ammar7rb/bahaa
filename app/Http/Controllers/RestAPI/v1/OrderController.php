@@ -184,6 +184,22 @@ class OrderController extends Controller
         ];
     }
 
+    public function trackCustomerStatus(Request $request): JsonResponse
+    {
+        $order = $request->attributes->get('customerTrackingOrder');
+        abort_unless($order instanceof Order, 404);
+        $groups = app(\App\Services\CustomerOrderGroupService::class);
+        $parts = $groups->forCustomer($groups->siblings($order));
+        $status = \App\Support\CustomerOrderStage::ofGroup($groups->customerShipments($parts), $groups->status($parts));
+
+        return response()->json([
+            'id' => (int) $order->id,
+            'customer_status' => $status['stage'],
+            'customer_status_label' => $status['label'],
+            'tracking_steps' => $status['steps'],
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
     public function track_by_order_id(Request $request)
     {
         $validator = Validator::make($request->all(), [

@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\CompanyMedicalDevice;
 use App\Models\MedicalDeviceInquiry;
 use App\Models\MedicalDeviceReportPurchase;
-use App\Models\User;
 use App\Services\MedicalDeviceCartService;
 use App\Services\MedicalDeviceReportService;
 use Illuminate\Http\JsonResponse;
@@ -30,10 +29,10 @@ class MedicalDeviceApiController extends Controller
         return response()->json($devices);
     }
 
-    public function show(int $device, MedicalDeviceCartService $carts): JsonResponse
+    public function show(Request $request, int $device, MedicalDeviceCartService $carts): JsonResponse
     {
         $record = CompanyMedicalDevice::published()->findOrFail($device);
-        $customer = $this->customer();
+        $customer = $request->user('api');
         $purchase = $customer
             ? MedicalDeviceReportPurchase::where('device_id', $device)->where('customer_id', $customer->id)->first()
             : null;
@@ -47,7 +46,7 @@ class MedicalDeviceApiController extends Controller
             'cart_state' => $cart['state'],
             'can_request_purchase' => (bool) ($purchase?->report_sent_at && !$purchase->report_hidden_at),
             'purchase_message' => self::PURCHASE_MESSAGE,
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function payReport(Request $request, int $device, MedicalDeviceReportService $service): JsonResponse
@@ -127,14 +126,6 @@ class MedicalDeviceApiController extends Controller
         $ticket = MedicalDeviceInquiry::query()->whereKey($purchase->inquiry_id)->value('support_ticket_id');
 
         return $ticket ? (int) $ticket : null;
-    }
-
-    /** The device pages are public, so the customer is read from the token when one is sent. */
-    private function customer(): ?User
-    {
-        $user = rescue(fn () => auth('api')->user(), null, false);
-
-        return $user instanceof User ? $user : null;
     }
 
     private function denyInactive(Request $request): void

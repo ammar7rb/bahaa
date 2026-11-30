@@ -456,10 +456,12 @@ class CustomerController extends Controller
         $filtered = Order::query()
             ->where(['customer_id' => $request->user()->id, 'is_guest' => '0'])
             ->when($request->status && $request->status != 'all', function ($query) use ($request, $status) {
-                $query->whereIn('order_status', $status[$request->status] ?? [])
-                    ->when($request->type == 'reorder', function ($query) use ($request) {
-                        $query->where('order_type', 'default_type');
-                    });
+                if ($request->status === 'past') {
+                    $query->whereNotIn('order_status', $status['ongoing']);
+                } else {
+                    $query->whereIn('order_status', $status[$request->status] ?? []);
+                }
+                $query->when($request->type == 'reorder', fn ($orders) => $orders->where('order_type', 'default_type'));
             });
         // One checkout split between vendors is one customer order in the app too.
         $groups = app(\App\Services\CustomerOrderGroupService::class);
@@ -513,30 +515,36 @@ class CustomerController extends Controller
         app(\App\Services\CustomerStatusOverrideService::class)->apply(collect($detailsList->pluck('order')->filter()->all()));
         $detailsList->pluck('order')->filter()->unique('id')->each(fn ($order) => \App\Support\CustomerOrderStage::attach($order));
 
-        $detailsList->map(function ($query) use ($user) {
-            $query['variation'] = is_array($query['variation']) ? $query['variation'] : json_decode($query['variation'], true);
-            $currentProduct = Product::with(['digitalVariation', 'clearanceSale' => function ($query) {
-                return $query->active();
-            }])->where('id', $query['product_id'])->first();
-            $product = json_decode($query['product_details'], true);
-            $product['thumbnail_full_url'] = $currentProduct?->thumbnail_full_url;
-            if (isset($product['product_type']) && $product['product_type'] == 'digital' && $product['digital_product_type'] == 'ready_product' && $product['digital_file_ready']) {
-                $checkFilePath = storageLink('product/digital-product', $product['digital_file_ready'], ($product['storage_path'] ?? 'public'));
-                $product['digital_file_ready_full_url'] = $checkFilePath;
-            }
-            $query['product_details'] = Helpers::product_data_formatting_for_json_data($product);
+        $reviews = $user === 'offline' ? collect() : Review::query()
+            ->where('customer_id', $user->id)->whereNull('delivery_man_id')
+            ->whereIn('order_id', $detailsList->pluck('order_id')->unique())
+            ->whereIn('product_id', $detailsList->pluck('product_id')->unique())
+            ->orderBy('id')->get()
+            ->keyBy(fn (Review $review) => $review->order_id.':'.$review->product_id);
 
-            $reviews = Review::where(['product_id' => $query['product_id'], 'customer_id' => $user->id])->whereNull('delivery_man_id')->get();
-            $reviewData = null;
-            foreach ($reviews as $review) {
-                if ($review->order_id == $query['order_id']) {
-                    $reviewData = $review;
-                }
+        return response()->json($detailsList->map(
+            fn (OrderDetail $detail) => $this->customerOrderLine($detail, $reviews->get($detail->order_id.':'.$detail->product_id))
+        ), 200);
+    }
+
+    private function customerOrderLine(OrderDetail $detail, ?Review $review): array
+    {
+        // The model stores a JSON string. Only the response presents it as an object.
+        $row = $detail->toArray();
+        $product = json_decode($row['product_details'] ?? '', true);
+        if (is_array($product)) {
+            $product['thumbnail_full_url'] = $detail->productAllStatus?->thumbnail_full_url;
+            if (($product['product_type'] ?? null) === 'digital'
+                && ($product['digital_product_type'] ?? null) === 'ready_product' && !empty($product['digital_file_ready'])) {
+                $product['digital_file_ready_full_url'] = storageLink(
+                    'product/digital-product', $product['digital_file_ready'], $product['storage_path'] ?? 'public'
+                );
             }
-            $query['reviewData'] = $reviewData;
-            return $query;
-        });
-        return response()->json($detailsList, 200);
+        }
+        $row['product_details'] = Helpers::product_data_formatting_for_json_data(is_array($product) ? $product : null);
+        $row['reviewData'] = $review;
+
+        return $row;
     }
 
     public function getOrderInvoice(Request $request):JsonResponse
@@ -575,10 +583,17 @@ class CustomerController extends Controller
             // Totals, status and line count describe the whole checkout, as the order list does.
             $parts = app(\App\Services\CustomerOrderGroupService::class)->forCustomer(app(\App\Services\CustomerOrderGroupService::class)->siblings($order)
                 ->map(fn (Order $part) => (int) $part->id === (int) $order->id ? $order : $part->loadCount('orderDetails')));
+            // Snapshot shipment rows before the lead order is mutated with checkout totals and status.
+            $shipments = $this->customerShipments($parts);
+            $order->loadMissing('details.refundRequest');
+            $payment = app(\App\Services\OrderPaymentSummaryService::class)->forCustomerDetails($order);
+            $order->setAttribute('customer_payment_status_label', orderUiLabel('states', $payment['status']));
+            $order->setAttribute('customer_payment_method_label', customerOrderPaymentMethod($order));
+            $order->unsetRelation('details');
             app(\App\Services\CustomerOrderGroupService::class)->presentAsOne($order, $parts);
             $order->setAttribute('order_details_count', (int) $parts->sum('order_details_count'));
             \App\Support\CustomerOrderStage::attach($order);
-            $order->setAttribute('shipments', $this->customerShipments($parts));
+            $order->setAttribute('shipments', $shipments);
         }
         if (isset($order['offlinePayments'])) {
             $order['offlinePayments']->payment_info = $order->offlinePayments->payment_info;
@@ -634,15 +649,17 @@ class CustomerController extends Controller
     {
         $shipments = app(\App\Services\CustomerOrderGroupService::class)->customerShipments($parts)->values();
 
+        $shipments->each(fn (Order $part) => $part->loadMissing('details.productAllStatus'));
+
         return $shipments->map(function (Order $part, int $index) {
-            $part->loadMissing('details.productAllStatus');
-            \App\Support\CustomerOrderStage::attach($part);
+            $status = \App\Support\CustomerOrderStage::ofGroup([$part], $part->order_status);
 
             return [
                 'order_id' => (int) $part->id,
                 'number' => $index + 1,
-                'customer_status' => $part->customer_status,
-                'customer_status_label' => $part->customer_status_label,
+                'customer_status' => $status['stage'],
+                'customer_status_label' => $status['label'],
+                'tracking_steps' => $status['steps'],
                 'items' => $part->details->map(fn ($line) => [
                     'name' => $line->productAllStatus?->name ?? (json_decode($line->product_details ?? '{}', true)['name'] ?? 'منتج'),
                     'qty' => (int) $line->qty,

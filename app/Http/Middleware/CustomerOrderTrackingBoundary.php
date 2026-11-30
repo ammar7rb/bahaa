@@ -12,7 +12,12 @@ class CustomerOrderTrackingBoundary
 {
     public function handle(Request $request, Closure $next): mixed
     {
-        $request->validate(['order_id'=>['required','integer','min:1']]);
+        $method = $request->route()?->getActionMethod();
+        $rules = ['order_id' => ['required', 'integer', 'min:1']];
+        if ($method === 'trackCustomerStatus') {
+            $rules['phone_number'] = ['required', 'string', 'max:32'];
+        }
+        $request->validate($rules);
         $order = Order::find($request->input('order_id'));
         abort_unless($order,404);
         $customer = auth('api')->user() ?? auth('customer')->user();
@@ -21,13 +26,18 @@ class CustomerOrderTrackingBoundary
             $owner = hash_equals((string)$order->customer_id,(string)$request->input('guest_id'))
                 && $this->guestTokenMatches((int)$order->customer_id, (string)$request->input('guest_token'));
         }
-        $method = $request->route()?->getActionMethod();
         $phone = preg_replace('/\D/', '', (string)$request->input('phone_number'));
         $phones = [(string)data_get($order->shipping_address_data,'phone'), (string)data_get($order->billing_address_data,'phone')];
         $phoneMatch = false;
         foreach ($phones as $value) {
             $stored = preg_replace('/\D/','',$value);
             if (strlen($phone)>=10 && strlen($stored)>=10 && hash_equals(substr($stored,-10),substr($phone,-10))) $phoneMatch=true;
+        }
+        if ($method === 'trackCustomerStatus') {
+            abort_unless($phoneMatch, 404);
+            $request->attributes->set('customerTrackingOrder', $order);
+
+            return $next($request);
         }
         if (in_array($method, ['order_cancel', 'getOrderById', 'get_order_details', 'getOrderInvoice'], true)) abort_unless($owner,404);
         else abort_unless($owner || $phoneMatch,404);
@@ -72,7 +82,8 @@ class CustomerOrderTrackingBoundary
         if (!is_array($value)) return $value;
         foreach (['vendor_unit_price_snapshot','vendor_content_revision','admin_commission','shipping_seller_cost',
             'shipping_seller_entitlement','seller_shipping_allocation','admin_order_review_note','shipping_decision_note',
-            'pickup_address_snapshot','shipping_price_snapshot','seller_order_insurance','admin_gate_decisions','shipping_decisions'] as $key) unset($value[$key]);
+            'pickup_address_snapshot','shipping_price_snapshot','seller_order_insurance','admin_gate_decisions','shipping_decisions',
+            'seller_restricted_access_token'] as $key) unset($value[$key]);
         foreach ($value as $key=>$item) $value[$key]=$this->sanitize($item);
         return $value;
     }

@@ -44,7 +44,8 @@ final class CustomerOrderStage
 
     public static function label(string $stage, ?string $locale = null): string
     {
-        $locale = str_starts_with((string) ($locale ?? app()->getLocale()), 'ar') ? 'ar' : 'en';
+        $locale = strtolower($locale ?? app()->getLocale());
+        $locale = $locale === 'sa' || str_starts_with($locale, 'ar') ? 'ar' : 'en';
 
         return self::LABELS[$locale][$stage] ?? self::LABELS[$locale]['review'];
     }

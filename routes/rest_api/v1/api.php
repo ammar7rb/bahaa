@@ -55,6 +55,8 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api_lang', 'strip_vendor_custo
         Route::get('status','status')->middleware('auth:api');
         Route::post('change','change')->middleware(['auth:api','throttle:5,1,customer-recovery-change:']);
     });
+    Route::post('customer/account-settings/password', [\App\Http\Controllers\Customer\AccountSettingsController::class, 'password'])
+        ->middleware(['auth:api', 'throttle:5,1,customer-settings-password:']);
     Route::get('customer/communication', [\App\Http\Controllers\Customer\CommunicationController::class, 'index'])->middleware(['auth:api', 'throttle:60,1']);
     Route::get('medical-devices', [\App\Http\Controllers\RestAPI\v1\MedicalDeviceApiController::class, 'index']);
     Route::get('medical-devices/{device}', [\App\Http\Controllers\RestAPI\v1\MedicalDeviceApiController::class, 'show'])->whereNumber('device');
@@ -443,6 +445,8 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api_lang', 'strip_vendor_custo
     Route::post('order/cancel-order', [\App\Http\Controllers\Customer\OrderCancellationRequestController::class, 'store'])
         ->middleware(['auth:api', 'throttle:10,1']);
 
+    Route::post('order/customer-status', [OrderController::class, 'trackCustomerStatus'])
+        ->middleware(['throttle:10,1,customer-order-status:', \App\Http\Middleware\CustomerOrderTrackingBoundary::class]);
     Route::group(['prefix' => 'order', 'middleware' => [\App\Http\Middleware\CustomerOrderTrackingBoundary::class]], function () {
         Route::controller(OrderController::class)->group(function () {
             Route::get('track', 'track_by_order_id');
