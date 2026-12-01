@@ -993,11 +993,8 @@ class CartManager
 
     public static function getAppliedShippingTaxIds($taxConfig = []): array
     {
-        if (!isset($taxConfig['is_included']) || $taxConfig['is_included']) {
-            return [];
-        }
-
-        return collect($taxConfig['SystemTaxVat']['additionalData'])->toArray();
+        // Legacy callers still expect this field. Shipping is never taxed.
+        return [];
     }
 
     public static function getAppliedTaxAmount($product = null, $taxConfig = [], $totalDiscountedPrice = 0, $appliedDiscountedAmount = 0): float|int
@@ -1037,24 +1034,8 @@ class CartManager
 
     public static function getAppliedShippingTaxAmount($taxConfig = [], $totalShippingCost = 0, $totalDiscountedPrice = 0, $applicableShippingAmount = 0): float|int
     {
-        if (!isset($taxConfig['is_included']) || $taxConfig['is_included']) {
-            return 0;
-        }
-
-        $allTaxIds = collect($taxConfig['SystemTaxVat']['additionalData'])
-            ->pluck('tax_ids')->flatten()->toArray();
-
-        if (is_array($taxConfig['taxVats'])) {
-            $taxRate = collect($taxConfig['taxVats'])->whereIn('id', $allTaxIds)->sum('tax_rate');
-        } else {
-            $taxRate = $taxConfig['taxVats']->whereIn('id', $allTaxIds)->sum('tax_rate');
-        }
-
-        if ($totalShippingCost <= 0 || $applicableShippingAmount <= 0) {
-            return 0;
-        }
-
-        return ((($totalShippingCost * $totalDiscountedPrice) / $applicableShippingAmount) * $taxRate) / 100;
+        // Old tax settings must never add tax to a new shipping charge.
+        return 0;
     }
 
     public static function getCartListTaxAmount(array $data  = [], ?string $cartGroupId = null): array
