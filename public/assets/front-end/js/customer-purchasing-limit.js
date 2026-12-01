@@ -21,7 +21,8 @@
     const percent = Math.max(0,Math.min(100,ratio*100));
     element.querySelector('[data-limit-progress]').style.width = `${percent}%`;
     element.querySelector('[role="progressbar"]').setAttribute('aria-valuenow',String(Math.round(percent)));
-    status.textContent = projected < 0 ? 'الحد الائتماني غير كافٍ' : ratio > .5 ? 'الحد المتبقي متاح' : ratio > .1 ? 'انخفض الحد المتبقي' : 'الحد المتبقي منخفض';
+    const labels = JSON.parse(element.dataset.labels);
+    status.textContent = projected < 0 ? labels.insufficient : ratio > .5 ? labels.available_status : ratio > .1 ? labels.reduced_status : labels.low_status;
     element.dataset.insufficient = String(projected < 0);
     const help = element.querySelector('[data-limit-help]');
     if (help) help.hidden = projected >= 0;
@@ -73,12 +74,22 @@
     const strip = document.querySelector('[data-purchasing-limit][data-insufficient="true"]');
     if (proceed && strip) {
       event.preventDefault(); event.stopImmediatePropagation();
+      const labels = JSON.parse(strip.dataset.labels);
       if (!dialog) {
-        dialog = document.createElement('dialog'); dialog.className='credit-limit-dialog'; dialog.setAttribute('dir','rtl'); dialog.setAttribute('aria-label','الحد الائتماني غير كافٍ');
-        dialog.innerHTML = '<h2>الحد الائتماني غير كافٍ</h2><p data-available-message></p><p>جدّد حدك الائتماني أو رقّي باقتك، أو قلّل المنتجات في سلة المشتريات.</p><a href="/customer/subscription#renew-current-limit">تجديد الحد الائتماني</a><a class="is-secondary" href="/customer/subscription#monthly-plans">ترقية الباقة</a><button type="button">تقليل المنتجات والعودة للسلة</button>';
-        dialog.querySelector('button').onclick = () => dialog.close(); document.body.append(dialog);
+        dialog = document.createElement('dialog');
+        dialog.className = 'credit-limit-dialog';
+        dialog.innerHTML = '<h2></h2><p data-available-message></p><p data-credit-advice></p><a href="/customer/subscription#renew-current-limit"></a><a class="is-secondary" href="/customer/subscription#monthly-plans"></a><button type="button"></button>';
+        dialog.querySelector('button').onclick = () => dialog.close();
+        document.body.append(dialog);
       }
-      dialog.querySelector('[data-available-message]').textContent = `الحد الائتماني المتاح ${format(strip.dataset.available)} ج.م`;
+      dialog.dir = strip.dir;
+      dialog.setAttribute('aria-label', labels.insufficient);
+      dialog.querySelector('h2').textContent = labels.insufficient;
+      dialog.querySelector('[data-available-message]').textContent = labels.available + ' ' + format(strip.dataset.available) + ' ' + labels.currency;
+      dialog.querySelector('[data-credit-advice]').textContent = labels.advice;
+      dialog.querySelector('a').textContent = labels.renew_or_upgrade;
+      dialog.querySelector('a.is-secondary').textContent = labels.upgrade;
+      dialog.querySelector('button').textContent = labels.return_to_cart;
       dialog.showModal();
     }
   }, true);

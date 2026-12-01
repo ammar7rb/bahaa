@@ -21,7 +21,7 @@
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <div class="wallet-heading">
                     <span class="wallet-icon-tile">@include('web-views.users-profile.partials.wallet-icon', ['icon' => 'purchase'])</span>
-                    <div><h1 class="h4 mb-1">{{ 'الأرصدة' }}</h1><p class="text-muted mb-0 small">{{ translate('wallet_overview_subtitle') }}</p></div>
+                    <div><h1 class="h4 mb-1">{{ orderUiText('customer.account_wallet') }}</h1><p class="text-muted mb-0 small">{{ translate('wallet_overview_subtitle') }}</p></div>
                 </div>
                 <button type="button" class="profile-aside-btn btn btn--primary d-lg-none">{{ translate('profile_info') }}</button>
             </div>
@@ -29,17 +29,17 @@
                 @foreach(['purchase'] as $walletType)
                     <div class="col-12 mb-3" id="{{ $walletType }}-balance">
                         <div class="card h-100 wallet-balance-card wallet-balance-{{ $walletType }}"><div class="card-body">
-                            <div class="wallet-card-heading"><h2 class="h6 mb-0">{{ translate($walletType . '_balance_title') }}</h2><span class="wallet-icon-tile">@include('web-views.users-profile.partials.wallet-icon', ['icon' => $walletType])</span></div>
+                            <div class="wallet-card-heading"><h2 class="h6 mb-0">{{ orderUiText('customer.wallet_balance') }}</h2><span class="wallet-icon-tile">@include('web-views.users-profile.partials.wallet-icon', ['icon' => $walletType])</span></div>
                             <p class="wallet-amount my-3"><bdi>{{ webCurrencyConverter( $purchaseBalance) }}</bdi></p>
 
                             <div class="d-flex flex-wrap gap-2">
-                            <button type="button" class="wallet-deposit-open" data-deposit-open="deposit-dialog-{{ $walletType }}">@include('web-views.users-profile.partials.wallet-icon', ['icon' => 'plus']) {{ translate('deposit_to_' . $walletType . '_balance') }}</button>
+                            <button type="button" class="wallet-deposit-open" data-deposit-open="deposit-dialog-{{ $walletType }}">@include('web-views.users-profile.partials.wallet-icon', ['icon' => 'plus']) {{ orderUiText('customer.wallet_deposit_action') }}</button>
                             <a class="wallet-deposit-open text-decoration-none" href="{{ route('customer.withdrawals.index') }}"><i class="bi bi-cash-coin" aria-hidden="true"></i> طلب سحب</a>
                             </div>
                             <dialog class="deposit-dialog" id="deposit-dialog-{{ $walletType }}" aria-labelledby="deposit-dialog-title-{{ $walletType }}" dir="rtl">
                                 <div class="deposit-dialog__head">
                                     <button type="button" class="deposit-dialog__back" data-deposit-back hidden aria-label="رجوع لاختيار طريقة الدفع"><i class="bi bi-arrow-right" aria-hidden="true"></i></button>
-                                    <h2 id="deposit-dialog-title-{{ $walletType }}">{{ translate('deposit_to_' . $walletType . '_balance') }}</h2>
+                                    <h2 id="deposit-dialog-title-{{ $walletType }}">{{ orderUiText('customer.wallet_deposit_action') }}</h2>
                                     <button type="button" class="deposit-dialog__close" data-deposit-close aria-label="إغلاق"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
                                 </div>
                                 <div class="deposit-dialog__choices" data-deposit-choices>
@@ -88,7 +88,7 @@
                                                 @endforeach
                                             </select>
                                             <p class="small text-muted">{{ translate('balance_credited_after_payment_confirmation') }}</p>
-                                            <button class="btn btn--primary w-100" type="submit">{{ translate('continue_to_payment') }}</button>
+                                            <button class="btn btn--primary w-100" type="submit">{{ orderUiText('customer.continue_to_payment') }}</button>
                                         </form>
                                     </div>
                                 @endif
@@ -102,7 +102,7 @@
             <div class="wallet-history-heading">@include('web-views.users-profile.partials.wallet-icon', ['icon' => 'history'])<h2 class="h5 mb-0">{{ translate('wallet_activity') }}</h2></div>
             <nav class="wallet-history-nav" aria-label="{{ translate('wallet_activity') }}">
                 @foreach(['deposits' => 'wallet_deposits_tab', 'balances' => 'wallet_balances_tab'] as $tab => $label)
-                    <a href="{{ route('wallet', ['wallet_tab' => $tab]) }}" @if($walletTab === $tab) aria-current="page" @endif>{{ $tab === 'balances' ? 'الأرصدة' : translate($label) }}</a>
+                    <a href="{{ route('wallet', ['wallet_tab' => $tab]) }}" @if($walletTab === $tab) aria-current="page" @endif>{{ $tab === 'balances' ? orderUiText('customer.wallet_balances') : translate($label) }}</a>
                 @endforeach
             </nav>
             <div class="card mb-3 wallet-history" @if($walletTab !== 'deposits') hidden @endif><div class="card-body">

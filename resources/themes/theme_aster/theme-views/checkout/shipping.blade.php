@@ -202,7 +202,7 @@
                                                         </div>
                                                          <div class="col-sm-6">
                                                              <div class="form-group mb-4">
-                                                                 <label for="city">المدينة / المركز <span class="text-danger">*</span></label>
+                                                                 <label for="city">{{ orderUiText('customer.address_city_center') }} <span class="text-danger">*</span></label>
                                                                  <input type="text" name="city" id="city"
                                                                        placeholder="اسم المدينة أو المركز"
                                                                        class="form-control" required>
@@ -210,7 +210,7 @@
                                                          </div>
                                                          <div class="col-sm-6">
                                                              <div class="form-group mb-4">
-                                                                 <label for="district">الحي أو القسم <span class="text-danger">*</span></label>
+                                                                 <label for="district">{{ orderUiText('customer.address_district') }} <span class="text-danger">*</span></label>
                                                                  <input type="text" name="district" id="district" class="form-control" required placeholder="اسم الحي أو القسم">
                                                              </div>
                                                          </div>
@@ -228,14 +228,14 @@
                                                          </div>
                                                          <div class="col-sm-6">
                                                              <div class="form-group mb-4">
-                                                                 <label for="building-number">رقم العقار <span class="text-danger">*</span></label>
-                                                                 <input type="text" name="building_number" id="building-number" class="form-control" required placeholder="رقم العقار">
+                                                                 <label for="building-number">{{ orderUiText('customer.address_building_number') }} <span class="text-danger">*</span></label>
+                                                                 <input type="text" name="building_number" id="building-number" class="form-control" required placeholder="{{ orderUiText('customer.address_building_number') }}">
                                                              </div>
                                                          </div>
                                                          <div class="col-sm-6">
                                                              <div class="form-group mb-4">
                                                                  <label for="address-floor">الدور (اختياري)</label><input class="form-control" id="address-floor" name="floor" type="text" maxlength="100" placeholder="رقم الدور" value="{{ old('floor', data_get($shippingAddress ?? null,'floor')) }}">
-</div></div><div class="col-sm-6"><div class="form-group mb-4"><label for="landmark">أقرب علامة مميزة</label>
+</div></div><div class="col-sm-6"><div class="form-group mb-4"><label for="landmark">{{ orderUiText('customer.address_landmark') }}</label>
                                                                  <input type="text" name="landmark" id="landmark" class="form-control" placeholder="علامة تساعد في الوصول">
                                                              </div>
                                                          </div>

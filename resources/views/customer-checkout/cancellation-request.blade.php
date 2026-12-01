@@ -11,9 +11,9 @@
 @endphp
 @if($cancelActive->isNotEmpty())
     @if($cancelPending)
-        <p class="customer-order-cancel-note" role="status">{{ $cancelDone->isNotEmpty() ? 'طلب إلغاء المنتجات اللي لسه ما اتسلمتش قيد مراجعة الإدارة.' : 'طلب الإلغاء قيد مراجعة الإدارة.' }}</p>
+        <p class="customer-order-cancel-note" role="status">{{ $cancelDone->isNotEmpty() ? 'طلب إلغاء المنتجات اللي لسه ما اتسلمتش قيد مراجعة الإدارة.' : orderUiText('customer.order_cancel_pending') }}</p>
     @elseif($cancelRejected && !$cancelActive->contains(fn ($o) => !$o->customer_cancel_request_status))
-        <p class="customer-order-cancel-note">تم رفض طلب الإلغاء. يجري استكمال الطلب.</p>
+        <p class="customer-order-cancel-note">{{ orderUiText('customer.order_cancel_rejected') }}</p>
     @else
         <form class="customer-order-cancel" method="post"
               action="{{ $cancelForPackage ? route('customer.order.package-cancellation', $order->id) : route('customer.order.cancellation', $order->id) }}"

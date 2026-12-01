@@ -1,12 +1,12 @@
 @php
     $customer_info = auth('customer')->user();
     $asideMenu = [
-        ['user-profile', 'user-profile|user-account|account-address*', 'bi-person', 'الملف الشخصي'],
-        ['account-oder', 'account-oder|account-order*|customer/tracking*', 'bi-box-seam', 'الطلبات'],
-        ['wallet', 'wallet*', 'bi-wallet2', 'المحفظة'],
-        ['customer.subscription.index', 'customer/subscription*', 'bi-calendar-check', 'الاشتراكات'],
-        ['customer.settings', 'account-settings|customer/account-deletion*', 'bi-gear', 'الإعدادات'],
-        ['customer.messages.index', 'account-messages|account-tickets|support-ticket*', 'bi-headset', 'الدعم الفني'],
+        ['user-profile', 'user-profile|user-account|account-address*', 'bi-person', orderUiText('customer.account_profile')],
+        ['account-oder', 'account-oder|account-order*|customer/tracking*', 'bi-box-seam', orderUiText('customer.account_orders')],
+        ['wallet', 'wallet*', 'bi-wallet2', orderUiText('customer.account_wallet')],
+        ['customer.subscription.index', 'customer/subscription*', 'bi-calendar-check', orderUiText('customer.account_subscriptions')],
+        ['customer.settings', 'account-settings|customer/account-deletion*', 'bi-gear', orderUiText('customer.account_settings')],
+        ['customer.messages.index', 'account-messages|account-tickets|support-ticket*', 'bi-headset', orderUiText('customer.account_support')],
     ];
 @endphp
 @once
@@ -43,7 +43,7 @@
                     @endphp
                     <li @class(['active' => $asideActive])><a href="{{ route($menuRoute) }}" @if($asideActive) aria-current="page" @endif><i class="bi {{ $icon }}" aria-hidden="true"></i><span>{{ $label }}</span></a></li>
                 @endforeach
-                <li class="cd-aside__logout"><a href="{{ route('customer.auth.logout') }}"><i class="bi bi-box-arrow-left" aria-hidden="true"></i><span>تسجيل الخروج</span></a></li>
+                <li class="cd-aside__logout"><a href="{{ route('customer.auth.logout') }}"><i class="bi bi-box-arrow-left" aria-hidden="true"></i><span>{{ orderUiText('customer.account_sign_out') }}</span></a></li>
             </ul>
         </div>
         <div class="aside-overlay"></div>

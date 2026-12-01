@@ -84,7 +84,7 @@
                                             </div>
 
                                             <div class="form-group mb-3">
-                                                <label for="city">المدينة / المركز</label>
+                                                <label for="city">{{ orderUiText('customer.address_city_center') }}</label>
                                                 <input class="form-control" type="text" id="city" name="city" value="{{ $shippingAddress->city }}" required>
                                             </div>
 
@@ -130,16 +130,16 @@
                                                 </div>
                                             </div>
                                             <div class="form-group">
-                                                <label for="district">الحي أو القسم</label>
+                                                <label for="district">{{ orderUiText('customer.address_district') }}</label>
                                                 <input name="district" id="district" class="form-control mb-3" required value="{{ $shippingAddress->district }}">
                                                 <label for="area">المنطقة</label>
                                                 <input name="area" id="area" class="form-control mb-3" required value="{{ $shippingAddress->area }}">
                                                 <label for="street">الشارع</label>
                                                 <input name="street" id="street" class="form-control mb-3" required value="{{ $shippingAddress->street }}">
-                                                <label for="building-number">رقم العقار</label>
+                                                <label for="building-number">{{ orderUiText('customer.address_building_number') }}</label>
                                                 <input name="building_number" id="building-number" class="form-control mb-3" required value="{{ $shippingAddress->building_number }}">
                                                 @include('customer-account.address-extra-fields',['addressDetails'=>$shippingAddress ?? null])
-<label for="landmark">أقرب علامة مميزة</label>
+<label for="landmark">{{ orderUiText('customer.address_landmark') }}</label>
                                                 <input name="landmark" id="landmark" class="form-control mb-3" value="{{ $shippingAddress->landmark }}">
                                                 <label for="address">تفاصيل إضافية للعنوان</label>
                                                 <textarea name="address" id="address" rows="5" class="form-control"

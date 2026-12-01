@@ -289,7 +289,7 @@
 <script src="{{ theme_asset('assets/js/care-home.js') }}?v=9" defer></script>
 @stack('script')
 @include('web-views.users-profile.partials.profile-image-shortcut')
-<script src="{{ asset('assets/front-end/js/customer-purchasing-limit.js') }}?v=20261127.1" defer></script>
+<script src="{{ asset('assets/front-end/js/customer-purchasing-limit.js') }}?v=20261201" defer></script>
 
 <script src="{{ asset('assets/front-end/js/egypt-phone-validation.js') }}?v=20261121.2" defer></script>
 <script src="{{ asset('assets/front-end/js/customer-transfer.js') }}?v=20261010.4" defer></script>

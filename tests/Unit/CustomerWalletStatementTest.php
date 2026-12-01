@@ -52,11 +52,17 @@ class CustomerWalletStatementTest extends \Tests\TestCase {
         Schema::create('business_settings',function(Blueprint $t){$t->id();$t->string('type');$t->text('value');});
         DB::table('currencies')->insert(['id'=>1,'code'=>'EGP','symbol'=>'ج.م','exchange_rate'=>1]);
         foreach(['currency_model'=>'single_currency','system_default_currency'=>'1']as$key=>$value)DB::table('business_settings')->insert(['type'=>$key,'value'=>$value]);
+        app()->setLocale('ar');
         session()->put(['local'=>'ar','direction'=>'rtl']);
         $entry=WalletTransaction::create(['user_id'=>1,'transaction_id'=>'QA-REF','transaction_type'=>'order_place','debit'=>800,'balance'=>1200,'customer_note'=>'تمت مطابقة شراء المستلزمات','payment_method'=>'wallet_balance']);
         $rows=app(CustomerWalletStatementService::class)->decorate([$entry]);
         $html=view('customer-wallet.statement',['purchaseEntries'=>new \Illuminate\Pagination\LengthAwarePaginator($rows,1,10)])->render();
         $this->assertStringContainsString('شراء منتجات',$html);$this->assertStringContainsString('تمت مطابقة شراء المستلزمات',$html);$this->assertStringContainsString('QA-REF',$html);
+        app()->setLocale('en');
+        $english = view('customer-wallet.statement', ['purchaseEntries' => new \Illuminate\Pagination\LengthAwarePaginator($rows, 1, 10)])->render();
+        $this->assertStringContainsString('Product purchase', $english);
+        $this->assertStringContainsString('Credit limit renewal', $english);
+        $this->assertStringContainsString('QA-REF', $english);
         $directory=base_path('output/customer-stage68');if(!is_dir($directory))mkdir($directory,0777,true);
         file_put_contents($directory.'/wallet.html','<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/assets/back-end/css/bootstrap.min.css"><style>body{padding:24px;font-family:Tahoma;background:#f4f7fb}main{background:white;padding:24px;max-width:1200px;margin:auto}</style><main>'.$html.'</main></html>');
     }

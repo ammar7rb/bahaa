@@ -5,7 +5,7 @@
     <p id="care-shipping-status" class="small mb-3" role="status" aria-live="polite">أكمل العنوان واختر الشحن لتحديث الإجمالي.</p>
     @if($checkoutShippingEnabled)
     <div class="{{ $checkoutTheme === 'default' ? 'd-flex flex-wrap gap-2' : 'care-shipping-grid' }}">
-        @foreach(['normal' => 'شحن عادي', 'sigma' => 'شحن سيجما'] as $key => $title)
+        @foreach(['normal' => orderUiText('customer.normal_shipping'), 'sigma' => 'شحن سيجما'] as $key => $title)
         <label class="{{ $checkoutTheme === 'default' ? 'border rounded p-3 flex-fill' : 'care-shipping-choice' }}">
             <input type="radio" name="preferred_shipping_option" value="{{ $key }}" @checked(session('checkout_shipping_option') === $key)>
             @if($checkoutTheme === 'default')

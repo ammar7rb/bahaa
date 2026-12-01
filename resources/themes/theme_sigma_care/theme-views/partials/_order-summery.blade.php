@@ -97,7 +97,7 @@
                             data-route="{{ route('checkout-payment') }}" data-type="{{ 'checkout-payment' }}"
                             {{ isset($isProductNullStatus) && $isProductNullStatus == 1 ? 'disabled' : '' }}
                             type="button">
-                        {{ translate('continue_to_payment') }}
+                        {{ orderUiText('customer.continue_to_payment') }}
                     </button>
                 @else
                     <button class="btn btn-primary text-capitalize {{ $cart->count() <= 0 ? 'custom-disabled' : '' }}"
@@ -106,7 +106,7 @@
                             data-checkout-payment="{{ route('checkout-payment') }}"
                             {{ isset($isProductNullStatus) && $isProductNullStatus == 1 ? 'disabled' : '' }}
                             type="button">
-                        {{ translate('continue_to_payment') }}
+                        {{ orderUiText('customer.continue_to_payment') }}
                     </button>
                 @endif
             </div>
