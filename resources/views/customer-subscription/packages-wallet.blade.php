@@ -2,7 +2,7 @@
 @section('title','الباقات الشهرية')
 @push('css_or_js')
 <link rel="stylesheet" href="{{ asset('assets/front-end/css/customer-subscription.css') }}">
-<link rel="stylesheet" href="{{ asset('assets/front-end/css/customer-packages.css') }}?v=20261121">
+<link rel="stylesheet" href="{{ asset('assets/front-end/css/customer-packages.css') }}?v=20261201">
 @endpush
 @section('content')
 @php
@@ -30,25 +30,27 @@
     @endphp
     <section class="package-account" aria-label="باقتك الحالية">
         <div class="package-account-title"><h2>{{ $subscription['package_name'] }}</h2>
-            @if($currentPackage)<form method="post" action="{{ route('customer.subscription.transact') }}" data-package-transaction>@csrf
-                @include('customer-subscription.transaction-fields', ['operation'=>'purchase','quoteToken'=>$currentPackage->quote_token,'quoteAmount'=>$currentPackage->package_price])
-                <input type="hidden" name="package_id" value="{{ $currentPackage->id }}"><button type="submit" class="monthly-button" @disabled(!$purchase_wallet_enabled)>تجديد</button>
-            </form>@endif
-            <span class="package-paid">مدفوع</span><p>بدأت {{ \Carbon\Carbon::parse($subscription['starts_at'])->format('Y/m/d') }} · تنتهي {{ \Carbon\Carbon::parse($subscription['expires_at'])->format('Y/m/d') }} · متبقي {{ $subscription['remaining_days'] }} يومًا</p></div>
+            @if($auto_renew_enabled)
+                <span class="package-auto-on">التجديد التلقائي مفعّل</span>
+            @else
+                <form method="post" action="{{ route('customer.subscription.auto-renew') }}">@csrf
+                    <input type="hidden" name="auto_renew" value="1"><button type="submit" class="monthly-button">تجديد تلقائي</button>
+                </form>
+            @endif
+            <p>بدأت {{ \Carbon\Carbon::parse($subscription['starts_at'])->format('Y/m/d') }} · تنتهي {{ \Carbon\Carbon::parse($subscription['expires_at'])->format('Y/m/d') }} · متبقي {{ $subscription['remaining_days'] }} يومًا</p></div>
         <dl class="package-account-facts">@foreach(['base_limit'=>'حد الباقة الأساسي','committed_limit'=>'المستخدم أو المحجوز خلال الاشتراك','available_limit'=>'المتاح الآن'] as $key=>$label)<div><dt>{{ $label }}</dt><dd><bdi>{{ $money($subscription['allowance'][$key]) }}</bdi> <small>ج.م</small></dd>
             @if($key === 'available_limit' && $currentPackage && $currentPackage->renewal_price > 0)<form method="post" action="{{ route('customer.subscription.transact') }}" data-package-transaction>@csrf
                 @include('customer-subscription.transaction-fields', ['operation'=>'renew_limit','quoteToken'=>$currentPackage->quote_token,'quoteAmount'=>$currentPackage->renewal_price])
-                <input type="hidden" name="package_id" value="{{ $currentPackage->id }}"><button type="submit" class="monthly-button" @disabled(!$purchase_wallet_enabled)>تجديد</button>
+                <input type="hidden" name="package_id" value="{{ $currentPackage->id }}"><button type="submit" class="monthly-button" @disabled(!$purchase_wallet_enabled)>تجديد الحد</button>
             </form>@endif
         </div>@endforeach</dl>
     </section>
     @endif
-    @if($subscription['active'] && !$auto_renew_enabled)
-        <form class="package-auto-renew" method="post" action="{{ route('customer.subscription.auto-renew') }}">
-            @csrf
-            <label><input type="checkbox" name="auto_renew" value="1" required onchange="if(this.checked) { if(this.form.requestSubmit) this.form.requestSubmit(); else this.form.submit(); }"> تجديد تلقائي من رصيد المحفظة عند انتهاء الباقة</label>
-            <noscript><button type="submit" class="monthly-button">تفعيل التجديد التلقائي</button></noscript>
-        </form>
+    @if(!$subscription['active'] && $auto_renew_waiting)
+        <p class="monthly-notice" role="status">التجديد التلقائي مفعّل. باقتك متوقفة، وبمجرد إيداع قيمتها في المحفظة تتجدد تلقائيًا.</p>
+    @endif
+    @if(session('auto_renew_activated'))
+        <dialog open class="package-auto-dialog" aria-labelledby="package-auto-title"><div><h2 id="package-auto-title">تم تفعيل التجديد التلقائي</h2><form method="dialog"><button class="monthly-button">حسنًا</button></form></div></dialog>
     @endif
     @if($subscription['legacy_open_payment'] ?? null)<p class="monthly-notice">توجد عملية سابقة محفوظة في السجل. لا تُخصم تلقائيًا؛ تابع حالتها مع الإدارة.</p>@endif
     <section id="monthly-plans" class="package-plans" aria-labelledby="plans-title"><h2 id="plans-title">{{ $subscription['active'] ? 'باقتك والترقية' : 'اختر باقتك' }}</h2><div class="package-grid">
@@ -60,14 +62,9 @@
             <p class="package-description">{{ $package->description }}</p><div class="package-price"><bdi>{{ $money($current ? $subscription['allowance']['package_price'] : $package->package_price) }}</bdi><span>ج.م</span></div><p class="package-price-label">سعر الباقة · الاشتراك الجديد 30 يومًا</p>
             <div class="package-credit"><span>الحد الائتماني</span><strong><bdi>{{ $money($current ? $subscription['allowance']['base_limit'] : $package->purchase_limit) }}</bdi> ج.م</strong></div>
             @if($current)
-                <form id="renew-current-package" method="post" action="{{ route('customer.subscription.transact') }}" data-package-transaction>
-                    @csrf
-                    @include('customer-subscription.transaction-fields', ['operation' => 'purchase', 'quoteToken' => $package->quote_token, 'quoteAmount' => $package->package_price])
-                    <input type="hidden" name="package_id" value="{{ $package->id }}">
-                    <button class="monthly-button" type="submit" @disabled(!$purchase_wallet_enabled)>تجديد الباقة بـ{{ $money($package->package_price) }} ج.م</button>
-                </form>
                 @if($package->renewal_price>0)<form id="renew-current-limit" method="post" action="{{ route('customer.subscription.transact') }}" data-package-transaction>@csrf
-                    @include('customer-subscription.transaction-fields',['operation'=>'renew_limit','quoteToken'=>$package->quote_token,'quoteAmount'=>$package->renewal_price])<input type="hidden" name="package_id" value="{{ $package->id }}"><button class="monthly-button" type="submit" @disabled(!$purchase_wallet_enabled)>تجديد الحد بـ{{ $money($package->renewal_price) }} ج.م</button></form>
+                    @include('customer-subscription.transaction-fields',['operation'=>'renew_limit','quoteToken'=>$package->quote_token,'quoteAmount'=>$package->renewal_price])<input type="hidden" name="package_id" value="{{ $package->id }}"><button class="monthly-button" type="submit" @disabled(!$purchase_wallet_enabled)>تجديد الحد الائتماني بـ{{ $money($package->renewal_price) }} ج.م</button></form>
+                    <p class="package-limit-note">يعود الحد الائتماني كاملًا، وتبقى مدة الباقة كما هي.</p>
                 @endif
             @else
                 <form method="post" action="{{ route('customer.subscription.transact') }}" data-package-transaction>@csrf

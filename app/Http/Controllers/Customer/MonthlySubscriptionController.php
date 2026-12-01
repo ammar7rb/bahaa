@@ -34,6 +34,8 @@ class MonthlySubscriptionController extends Controller
         $payload = [
             'wallet_policy_version'=>2,
             'auto_renew_enabled' => (bool) $customer->package_auto_renew,
+            // Stopped package that renews as soon as the wallet covers its price.
+            'auto_renew_waiting' => $customer->package_auto_renew && $customer->package_auto_renew_failed_at !== null,
             'packages' => \Illuminate\Support\Facades\Schema::hasTable('customer_purchase_packages') ? app(\App\Services\CustomerPackageCatalogService::class)->available()->get()->map(function($package){$package->setAttribute('quote_token',app(\App\Services\CustomerPackageCatalogService::class)->token($package,'package'));return $package;}) : collect(),
             'subscription' => $this->subscriptions->status($id),
             'offline_methods' => collect(),
@@ -58,7 +60,7 @@ class MonthlySubscriptionController extends Controller
 
         return $request->is('api/*')
             ? response()->json(['auto_renew_enabled' => true])
-            : back()->with('subscription_message', 'تم تفعيل التجديد التلقائي للباقة.');
+            : back()->with('auto_renew_activated', true);
     }
 
     public function checkout(Request $request)

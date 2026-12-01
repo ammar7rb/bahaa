@@ -118,6 +118,10 @@ class CustomerManager
             $user->save();
             $wallet_transaction->save();
             DB::commit();
+            // A confirmed deposit renews a package that was waiting for the balance.
+            if ($transaction_type === 'add_fund' && \Illuminate\Support\Facades\Schema::hasColumn('users', 'package_auto_renew')) {
+                DB::afterCommit(fn () => rescue(fn () => app(\App\Services\CustomerPackageAutoRenewalService::class)->renewIfDue((int) $user_id)));
+            }
             if (in_array($transaction_type, ['loyalty_point', 'order_place', 'add_fund_by_admin', 'add_fund', 'due_payment_for_order','return_order_amount_by_admin'])) return $wallet_transaction;
             return true;
         } catch (\Exception $ex) {

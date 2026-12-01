@@ -14,7 +14,7 @@ class CustomerManualCreditService
         $signature=hash('sha256',json_encode([$id,$units,$kind,trim($reference),trim($reason)]));
         // A single approval reference has one globally unique request key, including concurrent requests.
         $hash=hash('sha256',$kind.':'.trim($reference));$key=substr($hash,0,8).'-'.substr($hash,8,4).'-'.substr($hash,12,4).'-'.substr($hash,16,4).'-'.substr($hash,20,12);
-        return DB::transaction(function()use($id,$amount,$reason,$admin,$key,$kind,$reference,$signature){
+        $entry = DB::transaction(function()use($id,$amount,$reason,$admin,$key,$kind,$reference,$signature){
             $user=User::lockForUpdate()->findOrFail($id);
             $prior=DB::table('customer_account_actions')->where('request_key',$key)->first();
             if($prior){if($prior->signature!==$signature)throw new DomainException('مرجع الاعتماد مستخدم لعملية مختلفة.');return WalletTransaction::where('user_id',$id)->where('reference',$prior->financial_reference)->firstOrFail();}
@@ -27,5 +27,7 @@ class CustomerManualCreditService
             $message=$allocation['recovered']>0?'تم تأكيد شحن '.$allocation['gross'].'؛ سداد المديونية '.$allocation['recovered'].'؛ المضاف للمحفظة '.$allocation['net'].'؛ الدين المتبقي '.$allocation['remaining_debt'].'.':($kind==='return_credit'?'تمت إضافة مبلغ المرتجع ':'تمت إضافة مبلغ ').$allocation['net'].' إلى رصيدكم بنجاح.';
             app(CustomerPaymentNotificationService::class)->notify($id,$financial,$message);return $entry;
         },3);
+        app(CustomerPackageAutoRenewalService::class)->renewIfDue($id);
+        return $entry;
     }
 }

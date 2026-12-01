@@ -12,7 +12,8 @@ class CustomerPackageAutoRenewalService
 {
     public function run(): void
     {
-        User::query()->where('package_auto_renew', true)->whereNull('package_auto_renew_failed_at')
+        // Customers waiting for a deposit stay in the list until the renewal succeeds.
+        User::query()->where('package_auto_renew', true)
             ->where('is_active', true)->whereNull('account_deleted_at')
             ->whereExists(function ($query) {
                 $query->selectRaw('1')->from('customer_monthly_subscriptions as subscription')
@@ -37,7 +38,7 @@ class CustomerPackageAutoRenewalService
     {
         DB::transaction(function () use ($id) {
             $customer = User::lockForUpdate()->find($id);
-            if (!$customer?->package_auto_renew || $customer->package_auto_renew_failed_at || !$customer->is_active || $customer->account_deleted_at) {
+            if (!$customer?->package_auto_renew || !$customer->is_active || $customer->account_deleted_at) {
                 return;
             }
 
@@ -61,10 +62,15 @@ class CustomerPackageAutoRenewalService
                     'expected_amount' => $package->package_price,
                 ]);
             } catch (DomainException $error) {
+                // The package stays stopped and the next deposit or scheduled run
+                // tries again. The customer is told once per ended subscription.
+                if ($customer->package_auto_renew_failed_at) {
+                    return;
+                }
                 $customer->package_auto_renew_failed_at = now();
                 $customer->save();
                 app(CustomerPaymentNotificationService::class)->notify($id, 'package-renew-failed-'.$subscription->id,
-                    'تعذر التجديد التلقائي. '.$error->getMessage().' راجع صفحة الباقات للتجديد يدويًا.');
+                    'تعذر التجديد التلقائي. '.$error->getMessage().' باقتك متوقفة، وبمجرد إيداع قيمة الباقة في محفظتك تتجدد تلقائيًا.');
             }
         }, 3);
     }

@@ -1,7 +1,7 @@
 @php($tabs=['current'=>'الاشتراكات الحالية','subscriptions'=>'سجل المعاملات','actions'=>'إجراءات الإدارة'])@include('admin-views.customer.accounts.tabs')
 @if($customer && $can('subscriptions_manage'))
 <section class="ca-panel"><h2>إدارة باقة العميل</h2><p>خصم وتفعيل تلقائي عند كفاية المحفظة. الاشتراك والتجديد والترقية والتخفيض تبدأ مدة جديدة من 30 يومًا بالسعر الحالي. تجديد الحد لا يمحو الاستخدام ولا يمدد المدة.</p>
-<p>التجديد التلقائي: <strong>{{ $customer->package_auto_renew?'مفعّل':'معطّل' }}</strong>@if($customer->package_auto_renew_failed_at) — توقف بعد تعذر التجديد؛ يلزم تجديد يدوي.@endif</p>
+<p>التجديد التلقائي: <strong>{{ $customer->package_auto_renew?'مفعّل':'معطّل' }}</strong>@if($customer->package_auto_renew_failed_at) — الباقة متوقفة بانتظار إيداع كافٍ، وتتجدد تلقائيًا بعده.@endif</p>
 <div class="ca-actions">
 @foreach(['activation'=>'اشتراك جديد','renew_package'=>'تجديد الباقة','upgrade'=>'ترقية الباقة','downgrade'=>'تخفيض الباقة','renew_limit'=>'تجديد الحد الشرائي'] as $intent=>$intentLabel)
 @php($available=match($intent){'activation'=>!$active,'renew_package'=>(bool)$latestSubscription,'upgrade'=>$active && $catalog->contains(fn($p)=>(float)$p->purchase_limit>(float)$active->granted_allowance),'downgrade'=>$active && $catalog->contains(fn($p)=>(float)$p->purchase_limit<(float)$active->granted_allowance),'renew_limit'=>(bool)$active})
