@@ -77,7 +77,7 @@ return [
         'account_profile' => 'Profile',
         'account_orders' => 'Orders',
         'account_wallet' => 'Wallet',
-        'account_subscriptions' => 'Subscriptions',
+        'account_subscriptions' => 'Packages',
         'account_settings' => 'Settings',
         'account_support' => 'Messages & support',
         'account_sign_out' => 'Sign out',

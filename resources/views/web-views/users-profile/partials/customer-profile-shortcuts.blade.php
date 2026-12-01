@@ -2,7 +2,7 @@
 @php($profileSubscription = app(\App\Services\CustomerMonthlySubscriptionService::class)->status((int)auth('customer')->id()))
 <section class="container py-4" dir="rtl" aria-label="اختصارات الملف الشخصي">
     <div class="customer-profile-shortcuts">
-        <a href="{{ route('customer.subscription.index') }}">@include('customer-subscription.icon',['name'=>$profileSubscription['active'] ? 'check' : 'calendar'])<strong>الباقة الشهرية</strong><span class="{{ $profileSubscription['active'] ? 'profile-paid' : '' }}">{{ $profileSubscription['active'] ? 'مدفوع · '.$profileSubscription['package_name'] : 'اختيار باقة' }}</span>@if($profileSubscription['active'])<small>متبقي {{ $profileSubscription['remaining_days'] }} يومًا</small>@endif</a>
+        <a href="{{ route('customer.subscription.index') }}">@include('customer-subscription.icon',['name'=>$profileSubscription['active'] ? 'check' : 'calendar'])<strong>الباقة</strong><span class="{{ $profileSubscription['active'] ? 'profile-paid' : '' }}">{{ $profileSubscription['active'] ? 'مدفوع · '.$profileSubscription['package_name'] : 'اختيار باقة' }}</span>@if($profileSubscription['active'])<small>متبقي {{ $profileSubscription['remaining_days'] }} يومًا</small>@endif</a>
         <a href="{{ route('account-oder') }}">@include('customer-subscription.icon',['name'=>'orders'])<strong>طلبات</strong><span>متابعة طلباتك</span></a>
         <a href="{{ route('wishlists') }}">@include('customer-subscription.icon',['name'=>'heart'])<strong>المفضلة</strong><span>المنتجات المحفوظة</span></a>
         <a href="{{ route('wallet') }}">@include('customer-subscription.icon',['name'=>'wallet'])<strong>رصيد المحفظة</strong><span>{{ webCurrencyConverter(auth('customer')->user()->wallet_balance) }}</span></a>

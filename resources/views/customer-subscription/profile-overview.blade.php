@@ -2,7 +2,7 @@
 <section class="profile-overview" aria-label="ملخص حسابك">
     <a class="profile-subscription {{ $monthly['active'] ? 'profile-subscription-paid' : '' }}" href="{{ route('customer.subscription.index') }}">
         <span class="profile-overview-icon" aria-hidden="true">@include('customer-subscription.icon',['name'=>$monthly['active'] ? 'check' : 'calendar'])</span>
-        <span class="profile-subscription-copy"><strong>{{ $monthly['active'] ? $monthly['package_name'] : 'الباقة الشهرية' }}</strong><span>{{ $monthly['active'] ? 'متبقي '.$monthly['remaining_days'].' يومًا · تنتهي '.\Carbon\Carbon::parse($monthly['expires_at'])->format('Y/m/d') : ($monthly['status'] === 'expired' ? 'انتهت الباقة' : 'لم تبدأ باقتك بعد') }}</span><small>{{ $monthly['active'] ? 'إدارة الباقة' : 'اختيار الباقة والدفع' }} <span aria-hidden="true">←</span></small></span>
+        <span class="profile-subscription-copy"><strong>{{ $monthly['active'] ? $monthly['package_name'] : 'الباقة' }}</strong><span>{{ $monthly['active'] ? 'متبقي '.$monthly['remaining_days'].' يومًا · تنتهي '.\Carbon\Carbon::parse($monthly['expires_at'])->format('Y/m/d') : ($monthly['status'] === 'expired' ? 'انتهت الباقة' : 'لم تبدأ باقتك بعد') }}</span><small>{{ $monthly['active'] ? 'إدارة الباقة' : 'اختيار الباقة والدفع' }} <span aria-hidden="true">←</span></small></span>
         <span class="profile-subscription-status">{{ $monthly['active'] ? 'مدفوع' : ($monthly['status'] === 'expired' ? 'منتهية' : 'غير فعالة') }}</span>
     </a>
     <div class="profile-account-metrics">

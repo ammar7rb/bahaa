@@ -77,7 +77,7 @@ return [
         'account_profile' => 'الملف الشخصي',
         'account_orders' => 'الطلبات',
         'account_wallet' => 'المحفظة',
-        'account_subscriptions' => 'الاشتراكات',
+        'account_subscriptions' => 'الباقات',
         'account_settings' => 'الإعدادات',
         'account_support' => 'الرسائل والدعم الفني',
         'account_sign_out' => 'تسجيل الخروج',
