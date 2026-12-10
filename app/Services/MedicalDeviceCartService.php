@@ -34,6 +34,11 @@ class MedicalDeviceCartService
     /** Devices whose report the signed-in customer received (web or app), once per request. */
     public function viewerDeviceIds(): array
     {
+        // Vendor API tokens are handled by the seller middleware, not Passport.
+        if (request()->is('api/v3/seller/*', 'api/v2/seller/*')) {
+            return [];
+        }
+
         $customerId = auth('customer')->id() ?? rescue(fn () => auth('api')->id(), null, false);
         if (!$customerId) return [];
         return $this->viewerIds[$customerId] ??= MedicalDeviceReportPurchase::query()->where('customer_id', $customerId)

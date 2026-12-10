@@ -8,6 +8,8 @@ use App\Models\User;
 use App\Http\Controllers\RestAPI\v1\MedicalDeviceApiController;
 use App\Services\MedicalDeviceCartService;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
@@ -102,6 +104,14 @@ class MedicalDeviceCartTest extends TestCase
         $owner = new User(); $owner->id = 7;
         auth('customer')->setUser($owner);
         $this->assertContains($product->id, $listed(), 'its customer keeps it in cart and checkout');
+    }
+
+    public function test_vendor_requests_do_not_send_the_seller_token_to_passport(): void
+    {
+        $this->app->instance('request', Request::create('/api/v3/seller/inbox'));
+        Auth::shouldReceive('guard')->never();
+
+        $this->assertSame([], app(MedicalDeviceCartService::class)->viewerDeviceIds());
     }
 
     public function test_adding_before_the_report_is_refused(): void
