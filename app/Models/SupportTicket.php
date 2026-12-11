@@ -116,6 +116,14 @@ class SupportTicket extends Model
         return $this->belongsTo(User::class, 'customer_id');
     }
 
+    /** Newest activity first: the last message, then the ticket's own dates. */
+    public function scopeLatestActivity(Builder $query): Builder
+    {
+        return $query->orderByRaw(
+            'COALESCE((SELECT MAX(c.created_at) FROM support_ticket_convs c WHERE c.support_ticket_id = support_tickets.id), support_tickets.updated_at, support_tickets.created_at) DESC'
+        )->orderByDesc('support_tickets.id');
+    }
+
     public function scopeVisibleToSubject(Builder $query): Builder
     {
         return Schema::hasColumn($this->getTable(), 'hidden_from_subject_at')

@@ -241,7 +241,9 @@ class CartController extends Controller
     {
         $user = Helpers::getCustomerInformation();
 
-        $cartItem = Cart::where(['id' => $request->key, 'customer_id' => ($user == 'offline' ? session('guest_id') : auth('customer')->id())])->first();
+        $items = Cart::where('customer_id', $user == 'offline' ? session('guest_id') : $user->id)
+            ->where('is_guest', $user == 'offline');
+        $cartItem = (clone $items)->find($request->key);
         if ($cartItem && app(\App\Services\CustomerThreeStepShippingService::class)->isEnabled()) {
             CartShipping::where('cart_group_id', $cartItem->cart_group_id)->delete();
         }
@@ -255,7 +257,7 @@ class CartController extends Controller
         session()->forget('shipping_method_id');
         session()->forget('order_note');
 
-        $cart = Cart::where(['customer_id' => ($user == 'offline' ? session('guest_id') : auth('customer')->id())])->select(['id', 'variant'])->get();
+        $cart = $items->get(['id', 'variant']);
 
         return response()->json([
             'data' => view(VIEW_FILE_NAMES['products_cart_details_partials'], compact('request'))->render(),
@@ -293,7 +295,7 @@ class CartController extends Controller
         session()->forget('coupon_discount');
         session()->forget('coupon_seller_id');
 
-        $product = Cart::find($request['key']);
+        $product = $cart->firstWhere('id', $request['key']);
 
         if (!$product) {
             return response()->json([
@@ -455,7 +457,10 @@ class CartController extends Controller
         ])->first();
 
         if (isset($cart) == false) {
-            $cart = Cart::find($request->id);
+            $cart = Cart::where('customer_id', $user == 'offline' ? session('guest_id') : $user->id)
+                ->where('is_guest', $user == 'offline')
+                ->where('product_id', $product->id)
+                ->findOrFail($request->id);
             $cart['color'] = $request->has('color') ? $request['color'] : null;
             $cart['choices'] = json_encode($choices);
 

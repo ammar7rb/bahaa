@@ -51,7 +51,8 @@ class UserWalletController extends Controller
                     'payment_due_at' => $invoice->payment_due_at?->toIso8601String(),
                 ])->values(),
             'offline_methods' => $canDeposit && (getWebConfig('offline_payment')['status'] ?? 0)
-                ? \App\Models\OfflinePaymentMethod::where('status', 1)->get(['id', 'method_name', 'payment_channel', 'method_fields', 'method_informations']) : [],
+                ? \App\Models\OfflinePaymentMethod::where('status', 1)->whereIn('payment_channel', ['wallet', 'instapay'])
+                    ->get(['id', 'method_name', 'payment_channel', 'method_fields', 'method_informations']) : [],
             'digital_methods' => $canDeposit && (getWebConfig('digital_payment')['status'] ?? 0)
                 ? \App\Utils\payment_gateways()->map(fn ($gateway) => ['key' => $gateway->key_name])->values() : [],
             'deposits' => \App\Models\CustomerBalanceDeposit::where('customer_id', $customerId)->where('wallet_type', 'purchase')->latest('id')

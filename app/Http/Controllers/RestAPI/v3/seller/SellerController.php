@@ -348,32 +348,12 @@ class SellerController extends Controller
     {
         $seller = $request->seller;
 
-        $old_image = Seller::where(['id' => $seller['id']])->first()->image;
-        $image = $request->file('image');
-        if ($image != null) {
-            $imageName = ImageManager::update('seller/', $old_image, 'webp', $request->file('image'));
-        } else {
-            $imageName = $old_image;
+        $profile = $request->safe()->only(['f_name', 'l_name', 'bank_name', 'branch', 'account_no', 'holder_name']);
+        if ($request->hasFile('image')) {
+            $profile['image'] = ImageManager::update('seller/', $seller->image, 'webp', $request->file('image'));
         }
 
-        Seller::where(['id' => $seller['id']])->update([
-            'f_name' => $request['f_name'],
-            'l_name' => $request['l_name'],
-            'bank_name' => $request['bank_name'],
-            'branch' => $request['branch'],
-            'account_no' => $request['account_no'],
-            'holder_name' => $request['holder_name'],
-            'phone' => $request['phone'],
-            'password' => $request['password'] != null ? bcrypt($request['password']) : Seller::where(['id' => $seller['id']])->first()->password,
-            'image' => $imageName,
-            'updated_at' => now()
-        ]);
-
-        if ($request['password'] != null) {
-            Seller::where(['id' => $seller['id']])->update([
-                'auth_token' => null
-            ]);
-        }
+        Seller::whereKey($seller->id)->update($profile);
 
         return response()->json(translate('Info updated successfully!'), 200);
     }

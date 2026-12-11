@@ -21,6 +21,23 @@ class GuestUser extends Model
 {
     use HasFactory;
 
+    public static function verifiedId(mixed $id, mixed $token): ?int
+    {
+        if (!is_int($id) && !is_string($id)) {
+            return null;
+        }
+
+        $guestId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($guestId === false || !is_string($token) || strlen($token) !== 64) {
+            return null;
+        }
+
+        $hash = self::query()->find($guestId)?->access_token_hash;
+        return is_string($hash) && hash_equals($hash, hash('sha256', $token))
+            ? $guestId
+            : null;
+    }
+
     /**
      * The attributes that are mass assignable.
      *

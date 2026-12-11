@@ -131,7 +131,7 @@ Route::group(['namespace' => 'Web', 'middleware' => ['maintenance_mode', 'guestC
         Route::post('digital-product-download-otp-verify', 'getDigitalProductDownloadOtpVerify')->name('digital-product-download-otp-verify');
         Route::post('digital-product-download-otp-reset', 'getDigitalProductDownloadOtpReset')->name('digital-product-download-otp-reset');
         Route::get('pay-offline-method-list', 'pay_offline_method_list')->name('pay-offline-method-list')->middleware('guestCheck');
-        Route::get('checkout-complete-wallet', 'checkout_complete_wallet')->name('checkout-complete-wallet');
+        Route::post('checkout-complete-wallet', 'checkout_complete_wallet')->middleware('throttle:10,1')->name('checkout-complete-wallet');
 
         Route::post('subscription', 'subscription')->name('subscription');
         // Seller discovery is intentionally unavailable to customers on this platform.
@@ -246,7 +246,7 @@ Route::group(['namespace' => 'Web', 'middleware' => ['maintenance_mode', 'guestC
         Route::get('account-order-details-vendor-info', 'account_order_details_seller_info')->name('account-order-details-vendor-info')->middleware(['customer', 'hide_public_seller_information']);
         Route::get('account-order-details-delivery-man-info', 'account_order_details_delivery_man_info')->name('account-order-details-delivery-man-info')->middleware('customer');
         Route::get('account-order-details-reviews', 'getAccountOrderDetailsReviewsView')->name('account-order-details-reviews')->middleware('customer');
-        Route::get('generate-invoice/{id}', 'generate_invoice')->name('generate-invoice');
+        Route::get('generate-invoice/{id}', 'generate_invoice')->whereNumber('id')->middleware('customer')->name('generate-invoice');
         Route::get('account-wishlist', 'account_wishlist')->name('account-wishlist'); //add to card not work
         Route::get('refund-request/{id}', 'refund_request')->whereNumber('id')->middleware('customer')->name('refund-request');
         Route::get('refund-details/{id}', 'refund_details')->whereNumber('id')->middleware('customer')->name('refund-details');
@@ -365,7 +365,7 @@ Route::group(['namespace' => 'Web', 'middleware' => ['maintenance_mode', 'guestC
     });
 });
 
-Route::group(['prefix' => 'cart', 'as' => 'cart.', 'namespace' => 'Web'], function () {
+Route::group(['prefix' => 'cart', 'as' => 'cart.', 'namespace' => 'Web', 'middleware' => 'guestCheck'], function () {
     Route::controller(CartController::class)->group(function () {
         Route::post('variant_price', 'getVariantPrice')->name('variant_price');
         Route::post('add', 'addToCart')->name('add');

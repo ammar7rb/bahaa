@@ -12,6 +12,11 @@ class CustomerMonthlyAllowanceService
 {
     public function enabled(): bool { return Schema::hasColumn('customer_monthly_subscriptions', 'package_id'); }
 
+    public function enforcesCheckoutLimit(): bool
+    {
+        return config('customer_purchase_packages.enforce_checkout_limit') && $this->enabled();
+    }
+
     public function active(int $customerId): ?CustomerMonthlySubscription
     {
         return CustomerMonthlySubscription::where('customer_id', $customerId)->whereNotNull('package_id')
@@ -20,6 +25,10 @@ class CustomerMonthlyAllowanceService
 
     public function summary(int $customerId, float $cartAmount = 0, bool $provisional = false): array
     {
+        $eligibility = app(CustomerPurchaseEligibilityService::class);
+        if ($customerId && $eligibility->enabled()) {
+            $eligibility->expireAbandonedCheckout($customerId);
+        }
         $sub = $customerId ? $this->active($customerId) : null;
         // An initial prepaid checkout has no credit allowance until a package is selected.
         $unlimited = !$sub && $provisional;
@@ -36,7 +45,7 @@ class CustomerMonthlyAllowanceService
         $projected = round($available - max(0, $cartAmount - $cartReservation), 3);
         $ratio = $granted > 0 ? $projected / $granted : 0;
         return ['has_active_package' => (bool) $sub, 'provisional' => $unlimited,
-            'unlimited_initial_checkout' => $unlimited, 'show_credit_indicator' => !$unlimited,
+            'unlimited_initial_checkout' => $unlimited, 'show_credit_indicator' => $this->enforcesCheckoutLimit() && !$unlimited,
             'package_name' => $sub?->package_name, 'subscription_id' => $sub?->id,
             'base_limit' => $sub ? (float) $sub->granted_allowance : 0.0,
             'package_price' => $sub ? (float) $sub->package_price : null,
@@ -44,7 +53,8 @@ class CustomerMonthlyAllowanceService
             'cart_amount' => $cartAmount, 'projected_remaining' => $projected,
             'cart_reserved_amount' => $cartReservation,
             'open_checkout_reserved_amount' => $openReservation,
-            'can_checkout' => $unlimited || ($sub && $projected >= 0),
+            'enforcement_enabled' => $this->enforcesCheckoutLimit(),
+            'can_checkout' => !$this->enforcesCheckoutLimit() || $unlimited || ($sub && $projected >= 0),
             'indicator' => $unlimited ? null : ($ratio > .5 ? 'green' : ($ratio > .1 ? 'orange' : 'red'))];
     }
 
@@ -59,7 +69,7 @@ class CustomerMonthlyAllowanceService
     /** Lock customer before calling; order reservation is a ledger entry, never wallet money. */
     public function canCoverInitialOperation(int $customerId, string $operationId): bool
     {
-        if (!$this->enabled()) return true;
+        if (!$this->enforcesCheckoutLimit()) return true;
         $operation = DB::table('customer_checkout_operations')->where('id', $operationId)->where('customer_id', $customerId)->first();
         if (!$operation?->first_exception) return true;
         $subscription = $this->active($customerId);
@@ -76,6 +86,8 @@ class CustomerMonthlyAllowanceService
     /** Lock customer before calling; order reservation is a ledger entry, never wallet money. */
     public function reserveOrder(Order $order): bool
     {
+        if (!$this->enforcesCheckoutLimit()) return true;
+
         return DB::transaction(function () use ($order) {
             \App\Models\User::lockForUpdate()->findOrFail($order->customer_id);
             $existing = DB::table('customer_monthly_limit_entries')->where('order_id', $order->id)->first();

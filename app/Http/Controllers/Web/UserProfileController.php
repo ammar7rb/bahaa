@@ -44,6 +44,9 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Mpdf\Mpdf;
+use Mpdf\Output\Destination;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use function App\Utils\payment_gateways;
@@ -463,16 +466,17 @@ class UserProfileController extends Controller
 
     public function account_order_details_seller_info(Request $request)
     {
-        $paymentGatewayList = payment_gateways();
-        $offlinePaymentMethods = OfflinePaymentMethod::where('status', 1)->get();
-        $offlinePaymentStatus = getWebConfig(name: 'offline_payment');
-        $cashOnDeliveryStatus = getWebConfig(name: 'cash_on_delivery');
-
-        $order = $this->order->with(['seller.shop'])->find($request->id);
+        $order = $this->order->with(['seller.shop'])
+            ->where(['customer_id' => auth('customer')->id(), 'is_guest' => 0])->find($request->id);
         if (!$order) {
             Toastr::warning(translate('invalid_order'));
             return redirect()->route('account-oder');
         }
+
+        $paymentGatewayList = payment_gateways();
+        $offlinePaymentMethods = OfflinePaymentMethod::where('status', 1)->get();
+        $offlinePaymentStatus = getWebConfig(name: 'offline_payment');
+        $cashOnDeliveryStatus = getWebConfig(name: 'cash_on_delivery');
 
         $productIds = $this->product->active()->where(['added_by' => $order->seller_is])->where('user_id', $order->seller_id)->pluck('id')->toArray();
         $rating = $this->review->active()->whereIn('product_id', $productIds);
@@ -493,19 +497,19 @@ class UserProfileController extends Controller
 
     public function account_order_details_delivery_man_info(Request $request)
     {
-        $paymentGatewayList = payment_gateways();
-        $offlinePaymentMethods = OfflinePaymentMethod::where('status', 1)->get();
-        $offlinePaymentStatus = getWebConfig(name: 'offline_payment');
-        $cashOnDeliveryStatus = getWebConfig(name: 'cash_on_delivery');
-
         $order = $this->order->with(['verificationImages', 'details.product', 'deliveryMan.rating', 'deliveryManReview', 'deliveryMan' => function ($query) {
             return $query->withCount('review');
-        }])->find($request->id);
+        }])->where(['customer_id' => auth('customer')->id(), 'is_guest' => 0])->find($request->id);
 
         if (!$order) {
             Toastr::warning(translate('invalid_order'));
             return redirect()->route('account-oder');
         }
+
+        $paymentGatewayList = payment_gateways();
+        $offlinePaymentMethods = OfflinePaymentMethod::where('status', 1)->get();
+        $offlinePaymentStatus = getWebConfig(name: 'offline_payment');
+        $cashOnDeliveryStatus = getWebConfig(name: 'cash_on_delivery');
 
         if (theme_root_path() == 'theme_fashion' || theme_root_path() == 'default') {
             foreach ($order->details as $details) {
@@ -1123,12 +1127,28 @@ class UserProfileController extends Controller
         });
     }
 
-    public function generate_invoice($id)
+    public function generate_invoice(int $id): Response
     {
-        $order = Order::with('seller', 'latestEditHistory')->with('shipping')->where('id', $id)->first();
+        $customerId = auth('customer')->id();
+        abort_unless($customerId, 404);
+
+        $order = Order::with('seller', 'latestEditHistory', 'shipping')
+            ->where('customer_id', $customerId)
+            ->where('is_guest', 0)
+            ->findOrFail($id);
         $invoiceSettings = getWebConfig(name: 'invoice_settings');
-        $mpdf_view = \View::make(VIEW_FILE_NAMES['order_invoice'], compact('order', 'invoiceSettings'));
-        $this->generatePdf(view: $mpdf_view, filePrefix: 'order_invoice_', filePostfix: $order['id'], pdfType: 'invoice', requestFrom: 'web');
+        $invoice = view(VIEW_FILE_NAMES['order_invoice'], compact('order', 'invoiceSettings'));
+        $pdf = new Mpdf(['default_font' => 'FreeSerif', 'mode' => 'utf-8', 'format' => [190, 250]]);
+        $pdf->autoScriptToLang = true;
+        $pdf->autoLangToFont = true;
+        $pdf->SetHTMLFooter($this->footerHtml('web'));
+        $pdf->WriteHTML($invoice->render());
+
+        return response($pdf->Output('', Destination::STRING_RETURN), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="order_invoice_'.$order->id.'.pdf"',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     public function refund_details($id)

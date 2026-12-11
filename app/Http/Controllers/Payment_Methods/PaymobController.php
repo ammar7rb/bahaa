@@ -4,11 +4,14 @@ namespace App\Http\Controllers\Payment_Methods;
 
 use App\Models\PaymentRequest;
 use App\Models\User;
+use App\Services\CustomerLegacyPaymentService;
+use App\Services\CustomerPurchaseEligibilityService;
 use App\Traits\Processor;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 class PaymobController extends Controller
@@ -81,7 +84,17 @@ class PaymobController extends Controller
             return response()->json($this->response_formatter(GATEWAYS_DEFAULT_204), 200);
         }
 
-        session()->put('payment_id', $payment_data->id);
+        $additional = json_decode($payment_data->additional_data ?? '{}', true) ?: [];
+        $operationId = $additional['customer_checkout_operation_id'] ?? null;
+        $secondsRemaining = null;
+        if ($operationId) {
+            $operation = DB::table('customer_checkout_operations')->where('id', $operationId)
+                ->where('customer_id', $payment_data->payer_id)->first();
+            $secondsRemaining = $operation ? app(CustomerPurchaseEligibilityService::class)->paymentSecondsRemaining($operation) : 0;
+            if ($secondsRemaining === 0) {
+                return response()->json(['message' => __('payments.checkout_link_expired')], 410);
+            }
+        }
 
         if ($payment_data['additional_data'] != null) {
             $business = json_decode($payment_data['additional_data']);
@@ -124,7 +137,7 @@ class PaymobController extends Controller
                 "last_name" => !empty($payer->name) ? $payer->name : "rashed",
                 "state" => "N/A",
             ],
-            'special_reference' => time(),
+            'special_reference' => (string) \Illuminate\Support\Str::uuid(),
             'customer' => [
                 'first_name' => !empty($payer->name) ? $payer->name : "rashed",
                 'last_name' => !empty($payer->name) ? $payer->name : "rashed",
@@ -138,6 +151,9 @@ class PaymobController extends Controller
             ],
             "redirection_url" => route('paymob.callback'),
         ];
+        if ($secondsRemaining !== null) {
+            $data['expiration'] = $secondsRemaining;
+        }
 
         $ch = curl_init($url);
 
@@ -151,11 +167,25 @@ class PaymobController extends Controller
 
         $response = curl_exec($ch);
         $result = json_decode($response, true);
-        if (!isset($result['client_secret'])) {
+        curl_close($ch);
+        $providerOrderId = $result['intention_order_id'] ?? $result['payment_keys'][0]['order_id'] ?? null;
+        if (!isset($result['client_secret']) || !ctype_digit((string) $providerOrderId)) {
             return response()->json($this->response_formatter(GATEWAYS_DEFAULT_204), 200);
         }
+        $linked = DB::transaction(function () use ($payment_data, $providerOrderId) {
+            $payment = $this->payment->newQuery()->lockForUpdate()->findOrFail($payment_data->id);
+            if ($payment->is_paid) return false;
+
+            $additional = json_decode($payment->additional_data ?? '{}', true) ?: [];
+            $additional['paymob_order_ids'][] = (string) $providerOrderId;
+            $payment->update(['additional_data' => json_encode($additional)]);
+            return true;
+        }, 3);
+        if (!$linked) {
+            return response()->json($this->response_formatter(GATEWAYS_DEFAULT_204), 200);
+        }
+        session()->put('payment_id', $payment_data->id);
         $secret_key = $result['client_secret'];
-        curl_close($ch);
         $publicKey = $config['public_key'];
         $urlRedirect = $this->base_url . "/unifiedcheckout/?publicKey=$publicKey&clientSecret=$secret_key";
         return redirect()->to($urlRedirect);
@@ -227,7 +257,10 @@ class PaymobController extends Controller
     {
         $data = $request->all();
         ksort($data);
-        $hmac = $data['hmac'];
+        $hmac = $data['hmac'] ?? '';
+        if (!is_string($hmac) || !ctype_digit((string) ($data['order'] ?? ''))) {
+            return response()->json(['message' => 'Invalid payment response'], 400);
+        }
         $array = [
             'amount_cents',
             'created_at',
@@ -259,25 +292,56 @@ class PaymobController extends Controller
         $secret = is_array($this->config_values) ? $this->config_values['hmac'] : $this->config_values->hmac;
         $hased = hash_hmac('sha512', $connectedString, $secret);
 
-        if ($hased == $hmac && $data['success'] === "true") {
+        if (!hash_equals($hased, $hmac)) {
+            return response()->json(['message' => 'Invalid payment response'], 400);
+        }
 
-            $this->payment::where(['id' => session('payment_id')])->update([
-                'payment_method' => 'paymob_accept',
-                'is_paid' => 1,
-                'transaction_id' => session('payment_id'),
-            ]);
-
-            $payment_data = $this->payment::where(['id' => session('payment_id')])->first();
-
-            if (isset($payment_data) && function_exists($payment_data->success_hook)) {
-                call_user_func($payment_data->success_hook, $payment_data);
+        $payment = $this->payment->newQuery()->where('payment_method', 'paymob_accept')
+            ->whereJsonContains('additional_data->paymob_order_ids', (string) $data['order'])->first();
+        $bound = (bool) $payment;
+        if (!$payment) {
+            // In-flight payments created before order binding can still use their original session.
+            $payment = $this->payment->newQuery()->where('payment_method', 'paymob_accept')
+                ->find(session('payment_id'));
+            $additional = json_decode($payment?->additional_data ?? '{}', true) ?: [];
+            if (!$payment || !empty($additional['paymob_order_ids'])) {
+                return response()->json(['message' => 'Payment reference unavailable'], 404);
             }
-            return $this->payment_response($payment_data, 'success');
         }
-        $payment_data = $this->payment::where(['id' => session('payment_id')])->first();
-        if (isset($payment_data) && function_exists($payment_data->failure_hook)) {
-            call_user_func($payment_data->failure_hook, $payment_data);
+
+        if ((string) ($data['amount_cents'] ?? '') !== (string) round($payment->payment_amount * 100)
+            || ($data['currency'] ?? null) !== $payment->currency_code) {
+            return response()->json(['message' => 'Invalid payment amount or currency'], 400);
         }
-        return $this->payment_response($payment_data, 'fail');
+
+        if (($data['success'] ?? null) !== 'true' || ($data['pending'] ?? 'false') !== 'false') {
+            if (function_exists($payment->failure_hook)) call_user_func($payment->failure_hook, $payment);
+            return $this->payment_response($payment, 'fail');
+        }
+
+        $transactionId = $bound ? (string) ($data['id'] ?? '') : $payment->id;
+        if ($transactionId === '') return response()->json(['message' => 'Invalid transaction reference'], 400);
+        $payment = DB::transaction(function () use ($payment, $transactionId, $bound) {
+            $record = $this->payment->newQuery()->lockForUpdate()->findOrFail($payment->id);
+            if (!$record->is_paid) {
+                $record->update(['is_paid' => 1, 'transaction_id' => $transactionId]);
+            } elseif ($bound && $record->transaction_id !== $transactionId) {
+                $additional = json_decode($record->additional_data ?? '{}', true) ?: [];
+                if (!empty($additional['customer_checkout_operation_id'])) {
+                    app(CustomerLegacyPaymentService::class)->record(
+                        'paymob-extra:'.$transactionId, (int) $record->payer_id,
+                        (float) $record->payment_amount, $record->currency_code,
+                        ['kind' => 'duplicate_checkout_payment', 'payment_request_id' => $record->id,
+                            'checkout_operation_id' => $additional['customer_checkout_operation_id'], 'transaction_id' => $transactionId]
+                    );
+                }
+                return null;
+            }
+            return $record;
+        }, 3);
+        if (!$payment) return response()->json(['message' => 'Payment received for reconciliation']);
+
+        if (function_exists($payment->success_hook)) call_user_func($payment->success_hook, $payment);
+        return $this->payment_response($payment, 'success');
     }
 }

@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Rules\Password;
 
 class VendorAccountController extends Controller
@@ -67,6 +67,7 @@ class VendorAccountController extends Controller
             'f_name' => 'required|string|max:100', 'l_name' => 'nullable|string|max:100',
             'email' => ['nullable', 'email', 'max:191', \App\Rules\UniqueAccountEmail::vendor((int) $seller->id)],
             'store_name' => 'nullable|string|max:191',
+            'current_password' => 'nullable|string|max:255',
             'phone_numbers' => 'required|array|list|min:1|max:10',
             'phone_numbers.*' => ['required', 'string', 'distinct', 'regex:/^01[0125][0-9]{8}$/'],
             'store_addresses' => 'nullable|array|list|max:10', 'store_addresses.*' => 'string|max:1000|distinct',
@@ -81,6 +82,14 @@ class VendorAccountController extends Controller
         $previousAvatar = $seller->image;
         try {
             DB::transaction(function () use ($seller, $request, $data, &$stored, &$oldFiles, &$avatar) {
+                $seller = Seller::query()->lockForUpdate()->findOrFail($seller->id);
+                $email = $data['email'] ?? null;
+                if ($email && $email !== $seller->email) {
+                    if (!Hash::check($data['current_password'] ?? '', $seller->password)) {
+                        throw ValidationException::withMessages(['current_password' => translate('current_password_is_incorrect')]);
+                    }
+                    $seller->email = $email;
+                }
                 $profile = VendorAccountProfile::firstOrNew(['seller_id' => $seller->id]);
                 $profile->seller_id = $seller->id;
                 $data['store_addresses'] = $data['store_addresses'] ?? [];
@@ -95,7 +104,6 @@ class VendorAccountController extends Controller
                 $profile->save();
                 $seller->f_name = $data['f_name'];
                 $seller->l_name = $data['l_name'] ?? '';
-                if (!empty($data['email'])) $seller->email = $data['email'];
                 // Store contacts are independent of the verified login number.
                 // Changing authentication identity must use the OTP workflow.
                 if ($request->hasFile('image')) {
@@ -154,6 +162,36 @@ class VendorAccountController extends Controller
         $seller->password = Hash::make($data['password']);
         $seller->save();
         return $request->is('api/*') ? response()->json(['message' => translate('password_updated_successfully')]) : back()->with('account_saved', true);
+    }
+
+    public function requestClosure(Request $request)
+    {
+        $seller = $this->seller($request);
+        $data = $request->validate([
+            'current_password' => 'required|string|max:255',
+            'reason' => 'required|string|min:150|max:5000',
+            'confirmation' => 'required|in:DELETE,حذف',
+        ]);
+        DB::transaction(function () use ($seller, $data) {
+            $seller = Seller::query()->lockForUpdate()->findOrFail($seller->id);
+            if (!Hash::check($data['current_password'], $seller->password)) {
+                throw ValidationException::withMessages(['current_password' => translate('current_password_is_incorrect')]);
+            }
+            $subject = 'طلب إغلاق حساب التاجر';
+            $existing = \App\Models\VendorSupportThread::where('seller_id', $seller->id)
+                ->where('created_by_admin_id', 0)->where('subject', $subject)->where('status', 'open')->exists();
+            if ($existing) return;
+
+            $thread = \App\Models\VendorSupportThread::create([
+                'seller_id' => $seller->id, 'created_by_admin_id' => 0,
+                'subject' => $subject, 'status' => 'open',
+            ]);
+            app(\App\Services\VendorInboxService::class)->reply($seller, $thread->id, $data['reason']);
+        }, 3);
+
+        return $request->is('api/*')
+            ? response()->json(['message' => __('vendor-account-closure.submitted')], 202)
+            : back()->with('closure_requested', true);
     }
 
     public function document(Request $request, string $kind)

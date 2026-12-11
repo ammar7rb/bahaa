@@ -26,8 +26,8 @@ class CartManager
         if (!is_object($user) || !$user->id) {
             return;
         }
-        if (session()->has('guest_id') || (!is_null($request) && !is_null($request->guest_id)) ) {
-            $guestId = $guestCartId ?? session('guest_id') ?? $request->guest_id;
+        $guestId = $guestCartId ?? session('guest_id');
+        if ($guestId) {
             \Illuminate\Support\Facades\DB::transaction(function () use ($user, $guestId) {
             \App\Models\User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
             $cartList = Cart::where(['is_guest' => 1, 'customer_id' => $guestId])->lockForUpdate()->get();
@@ -802,7 +802,11 @@ class CartManager
         $guest_id = session('guest_id') ?? ($request->guest_id ?? 0);
         $status = 1;
         $qty = 0;
-        $cart = Cart::where(['id' => $request->key, 'customer_id' => ($user == 'offline' ? $guest_id : $user['id'])])->first();
+        $cart = Cart::where([
+            'id' => $request->key,
+            'customer_id' => $user == 'offline' ? $guest_id : $user['id'],
+            'is_guest' => $user == 'offline',
+        ])->first();
 
         if (!$cart) {
             return [
@@ -846,7 +850,7 @@ class CartManager
         if ($request['buy_now'] == 1) {
             Cart::where(['customer_id' => ($user == 'offline' ? $guest_id : $user['id']), 'is_guest' => ($user == 'offline' ? 1 : 0)])
                 ->update(['is_checked' => 0]);
-            Cart::where(['id' => $request->key, 'customer_id' => ($user == 'offline' ? $guest_id : $user['id'])])->update(['is_checked' => 1]);
+            $cart->update(['is_checked' => 1]);
         }
 
         return [

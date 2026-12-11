@@ -108,27 +108,14 @@ class WalletTransactionRepository implements WalletTransactionRepositoryInterfac
     {
         app(\App\Services\CustomerPurchaseWalletPolicyService::class)->assertTransactionAllowed($transactionType);
         if ($this->businessSetting->where('type', 'wallet_status')->first()->value != 1) return false;
-        $user = $this->user->where('id', $user_id)->first();
-        if (!$user) return false;
-        $currentBalance = $user->wallet_balance;
-
-        $wallet_transaction = new WalletTransaction();
-        $wallet_transaction['user_id'] = $user->id;
-        $wallet_transaction['transaction_id'] = Str::uuid();
-        $wallet_transaction['reference'] = $reference;
-        $wallet_transaction['transaction_type'] = $transactionType;
-        $wallet_transaction['payment_method'] = $payment_data['payment_method'] ?? null;
+        if (!$this->user->where('id', $user_id)->exists()) return false;
 
         $debit = 0.0;
         $credit = 0.0;
-        $addFundToWalletBonus = 0;
 
         if (in_array($transactionType, ['add_fund_by_admin', 'add_fund', 'order_refund', 'loyalty_point', 'return_order_amount_by_admin'])) {
             $credit = $amount;
-            if ($transactionType == 'add_fund') {
-                $wallet_transaction['admin_bonus'] = $this->addFundToWalletBonus(amount: currencyConverter(amount: $amount ?? 0));
-                $addFundToWalletBonus = $this->addFundToWalletBonus(amount: currencyConverter(amount: $amount ?? 0));
-            } else if ($transactionType == 'loyalty_point') {
+            if ($transactionType == 'loyalty_point') {
                 $credit = (($amount / $this->businessSetting->where('type', 'loyalty_point_exchange_rate')->first()->value) * currencyConverter(1));
             }
         } else if ($transactionType == 'order_place') {
@@ -137,23 +124,36 @@ class WalletTransactionRepository implements WalletTransactionRepositoryInterfac
 
         $credit_amount = currencyConverter(amount: $credit);
         $debit_amount = currencyConverter(amount: $debit);
-        $wallet_transaction['credit'] = $credit_amount;
-        $wallet_transaction['debit'] = $debit_amount;
-        $wallet_transaction['balance'] = $currentBalance + $addFundToWalletBonus + $credit_amount - $debit_amount;
-        $wallet_transaction['created_at'] = now();
-        $wallet_transaction['updated_at'] = now();
 
         try {
-            DB::beginTransaction();
-            $this->user->where('id', $user_id)->update([
-                'wallet_balance' => $currentBalance + $addFundToWalletBonus + $credit_amount - $debit_amount,
-            ]);
-            $wallet_transaction->save();
-            DB::commit();
-            if (in_array($transactionType, ['loyalty_point', 'order_place', 'add_fund_by_admin'])) return $wallet_transaction;
-            return true;
+            return DB::transaction(function () use ($user_id, $amount, $transactionType, $reference, $payment_data, $credit_amount, $debit_amount) {
+                // Lock the customer and derive the balance from the stored row:
+                // concurrent wallet operations must not overwrite each other.
+                $user = $this->user->newQuery()->lockForUpdate()->find($user_id);
+                if (!$user) return false;
+                $addFundToWalletBonus = $transactionType == 'add_fund'
+                    ? $this->addFundToWalletBonus(amount: currencyConverter(amount: $amount ?? 0)) : 0;
+
+                $wallet_transaction = new WalletTransaction();
+                $wallet_transaction['user_id'] = $user->id;
+                $wallet_transaction['transaction_id'] = Str::uuid();
+                $wallet_transaction['reference'] = $reference;
+                $wallet_transaction['transaction_type'] = $transactionType;
+                $wallet_transaction['payment_method'] = $payment_data['payment_method'] ?? null;
+                $wallet_transaction['admin_bonus'] = $addFundToWalletBonus;
+                $wallet_transaction['credit'] = $credit_amount;
+                $wallet_transaction['debit'] = $debit_amount;
+                $wallet_transaction['balance'] = round((float)$user->wallet_balance + $addFundToWalletBonus + $credit_amount - $debit_amount, 3);
+                $wallet_transaction['created_at'] = now();
+                $wallet_transaction['updated_at'] = now();
+                $user->wallet_balance = $wallet_transaction['balance'];
+                $user->save();
+                $wallet_transaction->save();
+                if (in_array($transactionType, ['loyalty_point', 'order_place', 'add_fund_by_admin'])) return $wallet_transaction;
+                return true;
+            }, 3);
         } catch (\Exception $ex) {
-            DB::rollback();
+            info($ex);
         }
         return false;
     }

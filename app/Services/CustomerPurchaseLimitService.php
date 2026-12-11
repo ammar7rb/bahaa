@@ -480,7 +480,11 @@ class CustomerPurchaseLimitService
 
     public function returnOrderLimit(Order $order, string $transactionType = 'order_cancel_return', ?string $reference = null, ?float $amount = null, array $metadata = []): array
     {
+        // A reservation that was already written must be released even after enforcement is switched off.
         if (app(CustomerMonthlyAllowanceService::class)->enabled() && DB::table('customer_monthly_limit_entries')->where('order_id',$order->id)->exists()) return app(CustomerMonthlyAllowanceService::class)->restoreOrder($order, $amount, $transactionType.':'.($reference ?: $order->id));
+        if (!config('customer_purchase_packages.enforce_checkout_limit')) {
+            return ['status' => 1, 'message' => 'purchase_limit_retired'];
+        }
         if ((int) $order->is_guest === 1 || !$order->customer_id) {
             return ['status' => 0, 'message' => 'guest_order'];
         }

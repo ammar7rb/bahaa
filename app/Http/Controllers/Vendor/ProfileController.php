@@ -6,8 +6,6 @@ use App\Contracts\Repositories\ShopRepositoryInterface;
 use App\Enums\ViewPaths\Vendor\Profile;
 use App\Http\Controllers\BaseController;
 use App\Http\Requests\Vendor\VendorBankInfoRequest;
-use App\Http\Requests\Vendor\VendorPasswordRequest;
-use App\Http\Requests\Vendor\VendorRequest;
 use App\Repositories\VendorRepository;
 use App\Services\VendorService;
 use Devrabiul\ToastMagic\Facades\ToastMagic;
@@ -62,34 +60,7 @@ class ProfileController extends BaseController
             ToastMagic::warning(translate('you_can_not_change_others_profile'));
             return redirect()->back();
         }
-        $vendor = $this->vendorRepo->getFirstWhere(['id' => auth('seller')->id()]);
-        $shopBanner = $this->shopRepo->getFirstWhere(['seller_id' => auth('seller')->id()])->banner;
-        return view('vendor-views.profile.update-view', compact('vendor', 'shopBanner'));
-    }
-
-    /**
-     * @param VendorRequest $request
-     * @param string|int $id
-     * @return JsonResponse
-     */
-    public function update(VendorRequest $request, string|int $id): JsonResponse
-    {
-        abort_unless((int) auth('seller')->id() === (int) $id, 403);
-        $vendor = $this->vendorRepo->getFirstWhere(['id' => $id]);
-        $this->vendorRepo->update(id: $id, data: $this->vendorService->getVendorDataForUpdate(request: $request, vendor: $vendor));
-        return response()->json(['message' => translate('profile_updated_successfully')]);
-    }
-
-    /**
-     * @param VendorPasswordRequest $request
-     * @param string|int $id
-     * @return JsonResponse
-     */
-    public function updatePassword(VendorPasswordRequest $request, string|int $id): JsonResponse
-    {
-        abort_unless((int) auth('seller')->id() === (int) $id, 403);
-        $this->vendorRepo->update(id: $id, data: $this->vendorService->getVendorPasswordData(request: $request));
-        return response()->json(['message' => translate('password_updated_successfully')]);
+        return redirect()->route('vendor.account');
     }
 
     /**

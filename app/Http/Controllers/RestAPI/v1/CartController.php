@@ -9,6 +9,7 @@ use App\Events\RequestProductRestockEvent;
 use App\Http\Controllers\Controller;
 use App\Models\Cart;
 use App\Models\CartShipping;
+use App\Models\GuestUser;
 use App\Models\Color;
 use App\Models\Order;
 use App\Models\Product;
@@ -221,13 +222,15 @@ class CartController extends Controller
 
     public function updateCheckedCartItems(Request $request): JsonResponse
     {
-        if ($request['action'] == 'unchecked') {
-            Cart::whereIn('id', $request['ids'])->update(['is_checked' => 0]);
-        } elseif ($request['action'] == 'checked') {
-            Cart::whereIn('id', $request['ids'])->update(['is_checked' => 1]);
-        }
+        $data = $request->validate(['action' => 'required|in:checked,unchecked', 'ids' => 'present|array', 'ids.*' => 'integer']);
+        $user = Helpers::getCustomerInformation($request);
+        $items = Cart::where('customer_id', $user == 'offline' ? $request->guest_id : $user->id)
+            ->where('is_guest', $user == 'offline')
+            ->whereIn('id', $data['ids']);
+
+        $items->update(['is_checked' => $data['action'] === 'checked']);
         if (app(\App\Services\CustomerThreeStepShippingService::class)->isEnabled()) {
-            CartShipping::whereIn('cart_group_id', Cart::whereIn('id', $request['ids'])->pluck('cart_group_id'))->delete();
+            CartShipping::whereIn('cart_group_id', $items->pluck('cart_group_id'))->delete();
         }
         return response()->json(translate('Successfully_Update'), 200);
     }
@@ -329,9 +332,12 @@ class CartController extends Controller
     {
         $user = Helpers::getCustomerInformation($request);
         if ($user != 'offline') {
-            if (isset($request['cart_guest_id']) && !is_null($request['cart_guest_id'])) {
-                $request->merge(['guest_id' => $request['cart_guest_id']]);
-                \App\Utils\CartManager::cartListSessionToDatabase($request);
+            $cartGuestId = $request->input('cart_guest_id');
+            if ($cartGuestId !== null && $cartGuestId !== '-1' && $cartGuestId !== -1) {
+                $guestId = GuestUser::verifiedId($cartGuestId, $request->header('X-Guest-Token'));
+                abort_unless($guestId, 403, 'A verified guest session is required.');
+
+                CartManager::cartListSessionToDatabase($request, $guestId);
             }
             return response()->json(['message' => translate('Cart_update_successfully')], 200);
         }

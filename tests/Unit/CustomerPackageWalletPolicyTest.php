@@ -128,6 +128,50 @@ class CustomerPackageWalletPolicyTest extends TestCase
         $this->assertSame(now()->addDays(30)->toIso8601String(), CustomerMonthlySubscription::latest('id')->first()->expires_at->toIso8601String());
     }
 
+    public function test_failed_renewal_is_isolated_and_can_recover_after_a_deposit(): void
+    {
+        (require database_path('migrations/2026_11_04_151000_add_customer_package_auto_renewal.php'))->up();
+        Schema::table('users', function (Blueprint $table) {
+            $table->timestamp('account_deleted_at')->nullable();
+            $table->string('first_checkout_operation_id')->nullable();
+        });
+        Schema::create('customer_checkout_operations', function (Blueprint $table) {
+            $table->uuid('id')->primary(); $table->unsignedBigInteger('customer_id');
+            $table->boolean('first_exception')->default(false); $table->timestamp('qualified_at')->nullable();
+            $table->timestamp('consumed_at')->nullable();
+            $table->json('order_ids')->nullable(); $table->timestamps();
+        });
+        Schema::create('orders', function (Blueprint $table) {
+            $table->id(); $table->unsignedBigInteger('customer_id'); $table->boolean('is_guest')->default(false);
+            $table->string('order_status')->default('pending'); $table->string('payment_status')->default('unpaid');
+            $table->uuid('customer_checkout_operation_id')->nullable(); $table->timestamp('customer_eligible_at')->nullable();
+            $table->json('customer_pending_reasons')->nullable(); $table->string('customer_fulfillment_status')->nullable();
+        });
+        app(\App\Services\CustomerPackageWalletService::class)->transact(1, $this->purchase());
+        DB::table('users')->where('id', 1)->update(['package_auto_renew' => true]);
+        $this->travel(31)->days();
+
+        // The eligibility gate refuses the package payment with a ValidationException,
+        // not the DomainException the renewal handler used to expect.
+        DB::table('customer_checkout_operations')->insert(['id' => 'op-1', 'customer_id' => 1,
+            'first_exception' => true, 'consumed_at' => now()]);
+        DB::table('orders')->insert(['id' => 900, 'customer_id' => 1, 'customer_checkout_operation_id' => 'op-1']);
+        DB::table('users')->where('id', 1)->update(['first_checkout_operation_id' => 'op-1']);
+
+        $renewal = app(\App\Services\CustomerPackageAutoRenewalService::class);
+        $renewal->run();
+
+        $this->assertNotNull(User::find(1)->package_auto_renew_failed_at);
+        $this->assertSame(1, CustomerMonthlySubscription::count());
+        $this->assertEquals(900, User::find(1)->wallet_balance);
+
+        DB::table('users')->where('id', 1)->update(['first_checkout_operation_id' => null, 'wallet_balance' => 150]);
+        $renewal->renewIfDue(1);
+        $this->assertSame(2, CustomerMonthlySubscription::count());
+        $this->assertEquals(50, User::find(1)->wallet_balance);
+        $this->assertNull(User::find(1)->package_auto_renew_failed_at);
+    }
+
     public function test_quick_signup_subscription_keeps_the_same_account_and_existing_order(): void
     {
         Schema::table('users', function (Blueprint $table) {
@@ -249,6 +293,7 @@ class CustomerPackageWalletPolicyTest extends TestCase
 
     public function test_day_twenty_renewal_restores_three_thousand_without_starting_a_new_month_or_erasing_usage(): void
     {
+        config(['customer_purchase_packages.enforce_checkout_limit' => true]);
         $service=app(\App\Services\CustomerPackageWalletService::class);$service->transact(1,$this->purchase());
         $sub=CustomerMonthlySubscription::first();$start=$sub->starts_at->toIso8601String();$expiry=$sub->expires_at->toIso8601String();
         $sub->update(['committed_allowance'=>3000]);CustomerPurchasePackage::whereKey(1)->update(['renewal_price'=>25]);
@@ -267,6 +312,7 @@ class CustomerPackageWalletPolicyTest extends TestCase
 
     public function test_partial_remaining_is_restored_to_base_and_full_available_limit_cannot_be_charged_again(): void
     {
+        config(['customer_purchase_packages.enforce_checkout_limit' => true]);
         $service=app(\App\Services\CustomerPackageWalletService::class);$service->transact(1,$this->purchase());
         $sub=CustomerMonthlySubscription::first();$sub->update(['committed_allowance'=>2500]);
         CustomerPurchasePackage::whereKey(1)->update(['renewal_price'=>25]);
@@ -329,7 +375,7 @@ class CustomerPackageWalletPolicyTest extends TestCase
         $payload=$view->getData();
         $render=function(string $name,array $data){$source=file_get_contents(resource_path('views/'.$name.'.blade.php'));$start=strpos($source,"@section('content')")+strlen("@section('content')");$end=strrpos($source,'@endsection');return \Illuminate\Support\Facades\Blade::render(substr($source,$start,$end-$start),$data);};
         $customer=$render('customer-subscription/packages-wallet',$payload);
-        $this->assertStringContainsString('تجديد الحد الائتماني بـ25',$customer);$this->assertStringContainsString('تجديد تلقائي</button>',$customer);$this->assertSame(1,substr_count($customer,'name="operation" value="renew_limit"'));$this->assertStringContainsString('إيداع رصيد المحفظة',$customer);$this->assertStringNotContainsString('شحن محفظة المنصة',$customer);$this->assertStringNotContainsString('type="checkbox"',$customer);$this->assertStringNotContainsString('تجديد الباقة بـ',$customer);$this->assertStringNotContainsString('package-paid',$customer);$this->assertStringContainsString('name="operation" value="renew_limit"',$customer);
+        $this->assertStringNotContainsString('تجديد الحد الائتماني بـ25',$customer);$this->assertStringContainsString('تجديد تلقائي</button>',$customer);$this->assertStringContainsString('إيداع رصيد المحفظة',$customer);$this->assertStringNotContainsString('شحن محفظة المنصة',$customer);$this->assertStringNotContainsString('type="checkbox"',$customer);$this->assertStringNotContainsString('تجديد الباقة بـ',$customer);$this->assertStringNotContainsString('package-paid',$customer);$this->assertStringNotContainsString('name="operation" value="renew_limit"',$customer);
         $this->assertStringNotContainsString('subscription-methods',$customer);$this->assertStringNotContainsString('بيجاد',$customer);
         $admin=$render('admin-views/customer/monthly-packages',['packages'=>app(CustomerPackageCatalogService::class)->query()->get(),'offers'=>collect(),'tab'=>'customers']);
         $this->assertSame(3,substr_count($admin,'name="renewal_price"'));

@@ -16,6 +16,10 @@
                 @foreach(['f_name' => 'first_Name', 'l_name' => 'last_Name', 'store_name' => 'store_name', 'email' => 'email'] as $key => $label)
                 <div class="col-md-6 form-group"><label for="account-{{ $key }}">{{ translate($label) }}</label><input class="form-control" id="account-{{ $key }}" name="{{ $key }}" type="{{ $key === 'email' ? 'email' : 'text' }}" value="{{ old($key, $data[$key]) }}" @if($key === 'f_name') required @endif maxlength="{{ in_array($key, ['f_name', 'l_name']) ? 100 : 191 }}">@if($key === 'email')<small>{{ translate('sigma_email_preserved') }}</small>@endif</div>
                 @endforeach
+                <div class="col-md-6 form-group">
+                    <label for="account-email-password">{{ translate('vendor_email_change_password') }}</label>
+                    <input class="form-control" id="account-email-password" name="current_password" type="password" autocomplete="current-password" maxlength="255">
+                </div>
                 <div class="col-md-6 form-group"><label for="account-id">{{ translate('vendor_account_id') }}</label><div class="vendor-account-id-actions"><input class="form-control" id="account-id" value="{{ $data['account_id'] }}" readonly dir="ltr"><a class="btn btn-outline-primary" href="{{ route('vendor.account.withdrawal-methods') }}">{{ translate('vendor_manage_payment_methods') }}</a></div></div>
             </div>
             <div class="vendor-contact-grid">
@@ -54,5 +58,15 @@
             <button type="submit" class="btn btn--primary">{{ translate('change_Password') }}</button>
         </form>
     </div></section>
+    <details class="card mt-4"><summary class="card-header">{{ __('vendor-account-closure.title') }}</summary>
+        <form method="post" action="{{ route('vendor.account.closure-request') }}" class="card-body">
+            @csrf
+            @if(session('closure_requested'))<p role="status">{{ __('vendor-account-closure.submitted') }}</p>@endif
+            <div class="form-group"><label for="closure-password">{{ translate('current_password') }}</label><input id="closure-password" class="form-control" name="current_password" type="password" required autocomplete="current-password"></div>
+            <div class="form-group"><label for="closure-reason">{{ __('vendor-account-closure.reason') }}</label><textarea id="closure-reason" class="form-control" name="reason" rows="5" required minlength="150" maxlength="5000">{{ old('reason') }}</textarea></div>
+            <div class="form-group"><label for="closure-confirmation">{{ __('vendor-account-closure.confirmation') }}</label><input id="closure-confirmation" class="form-control" name="confirmation" type="text" required autocomplete="off"></div>
+            <button type="submit" class="btn btn-outline-danger">{{ __('vendor-account-closure.send') }}</button>
+        </form>
+    </details>
 </div>
 @endsection

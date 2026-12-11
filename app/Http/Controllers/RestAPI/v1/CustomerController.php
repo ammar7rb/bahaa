@@ -155,7 +155,7 @@ class CustomerController extends Controller
 
     public function get_support_tickets(Request $request)
     {
-        return response()->json(SupportTicket::visibleToSubject()->where('customer_id', $request->user()->id)->latest()->get(), 200);
+        return response()->json(SupportTicket::visibleToSubject()->where('customer_id', $request->user()->id)->latestActivity()->get(), 200);
     }
 
     public function get_support_ticket_conv(Request $request, $ticket_id)
@@ -165,7 +165,7 @@ class CustomerController extends Controller
         if (! $support_ticket) {
             return response()->json(['message' => 'Ticket not found'], 404);
         }
-        $conversations = SupportTicketConv::where('support_ticket_id', $ticket_id)->get();
+        $conversations = SupportTicketConv::where('support_ticket_id', $ticket_id)->orderBy('id')->get();
 
         $conversations = $conversations->toArray();
 

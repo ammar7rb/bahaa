@@ -304,6 +304,7 @@ class OrderItemReassignmentFinancialTest extends TestCase
 
     public function test_transferred_line_restores_only_its_share_of_the_purchase_allowance_once(): void
     {
+        config(['customer_purchase_packages.enforce_checkout_limit' => true]);
         $this->table('users', []);
         $this->table('customer_monthly_subscriptions', ['package_id', 'committed_allowance']);
         Schema::create('customer_monthly_limit_entries', function (Blueprint $table) {

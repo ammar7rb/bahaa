@@ -119,6 +119,13 @@ class VendorAdvertisingSlotService
             if ($slot->product_id === $productId) {
                 return $slot;
             }
+            if ($slot->product_id !== null && \Illuminate\Support\Facades\Schema::hasTable('vendor_fulfillment_requests')
+                && DB::table('vendor_fulfillment_request_items as item')
+                    ->join('vendor_fulfillment_requests as request', 'request.id', '=', 'item.request_id')
+                    ->where('request.seller_id', $seller->id)->where('request.status', 'available')
+                    ->where('item.product_id', $slot->product_id)->exists()) {
+                throw new DomainException('Resolve the open fulfillment request before moving this advertising slot.');
+            }
             DB::table('vendor_advertising_slot_history')->insert([
                 'slot_id' => $slot->id, 'seller_id' => $seller->id,
                 'previous_product_id' => $slot->product_id, 'product_id' => $productId, 'created_at' => now(),

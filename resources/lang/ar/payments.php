@@ -1,5 +1,8 @@
 <?php
 return [
+    'checkout_payment_review_note' => 'طابق المبلغ المحصّل مع مرجع الدفع قبل اتخاذ أي إجراء مالي.',
+    'checkout_link_expired' => 'انتهت صلاحية رابط الدفع. ارجع للسلة لبدء محاولة جديدة.',
+    'checkout_payment_for_reconciliation' => 'استلمنا الدفع وهو قيد المراجعة المالية.',
     'field_account_holder_name'=>'اسم صاحب الحساب',
     'field_account_name'=>'اسم الحساب',
     'field_wallet_number'=>'رقم المحفظة',

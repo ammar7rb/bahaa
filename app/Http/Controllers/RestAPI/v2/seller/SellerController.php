@@ -161,48 +161,6 @@ class SellerController extends Controller
         return response()->json(translate('Shop info updated successfully!'), 200);
     }
 
-    public function seller_info_update(Request $request):JsonResponse
-    {
-        $data = Helpers::get_seller_by_token($request);
-
-        if ($data['success'] == 1) {
-            $seller = $data['data'];
-        } else {
-            return response()->json([
-                'auth-001' => translate('Your existing session token does not authorize you any more')
-            ], 401);
-        }
-
-        $old_image = Seller::where(['id' => $seller['id']])->first()->image;
-        $image = $request->file('image');
-        if ($image != null) {
-            $imageName = ImageManager::update('seller/', $old_image, 'webp', $request->file('image'));
-        } else {
-            $imageName = $old_image;
-        }
-
-        Seller::where(['id' => $seller['id']])->update([
-            'f_name' => $request['f_name'],
-            'l_name' => $request['l_name'],
-            'bank_name' => $request['bank_name'],
-            'branch' => $request['branch'],
-            'account_no' => $request['account_no'],
-            'holder_name' => $request['holder_name'],
-            'phone'=> $request['phone'],
-            'password' => $request['password'] != null ? bcrypt($request['password']) : Seller::where(['id' => $seller['id']])->first()->password,
-            'image' => $imageName,
-            'updated_at' => now()
-        ]);
-
-        if ($request['password'] != null) {
-            Seller::where(['id' => $seller['id']])->update([
-                'auth_token' => null
-            ]);
-        }
-
-        return response()->json(translate('Info updated successfully!'), 200);
-    }
-
     public function withdraw_request(Request $request): JsonResponse
     {
         $result = Helpers::get_seller_by_token($request); abort_unless($result['success'] == 1, 401); $seller = $result['data'];

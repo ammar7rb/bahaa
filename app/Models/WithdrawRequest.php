@@ -70,6 +70,11 @@ class WithdrawRequest extends Model
     /** The receipt path stays private; clients receive has_payout_proof and use the proof endpoint. */
     protected $hidden = ['payout_proof'];
 
+    public function canBeCancelledByVendor(): bool
+    {
+        return $this->approved === 0 && $this->reviewed_at === null;
+    }
+
     public function getHasPayoutProofAttribute(): bool
     {
         return filled($this->attributes['payout_proof'] ?? null);

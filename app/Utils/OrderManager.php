@@ -846,6 +846,14 @@ class OrderManager
                     ? $threeStepShipping->getCartGroupShippingBreakdown($groupId, $selectedMethod, $shippingAddress)
                     : null;
             }
+            if (!empty($data['require_current_shipping']) && $threeStepShipping->isEnabled()
+                && $cartListQueryGroupItem->contains('product_type', 'physical')
+                && (!$shippingAddress || !$shippingBreakdown
+                    || abs((float) $shippingBreakdown['total_shipping_cost'] - (float) $shippingCost) > 0.001)) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'shipping' => translate('selected_shipping_method_is_not_available_now'),
+                ]);
+            }
             $freeDelivery = OrderManager::getFreeDeliveryOrderAmountArray($groupId);
             $isShippingFree = 0;
             $freeShippingDiscount = 0;
@@ -915,10 +923,10 @@ class OrderManager
             'billing_address_id' => $data['billing_address_id'] ?? data_get($input, 'billing_address_id') ?? session('billing_address_id')];
         $ids = \Illuminate\Support\Facades\Validator::make($ids, ['address_id'=>'nullable|integer|min:0', 'billing_address_id'=>'nullable|integer|min:0'])->validate();
         foreach ($ids as $key => $id) $ids[$key] = $id ? (int)$id : null;
-        if ($input instanceof \Illuminate\Http\Request && $input->is('api/*')) {
+        if (!empty($data['require_current_shipping']) || ($input instanceof \Illuminate\Http\Request && $input->is('api/*'))) {
             $customer = Helpers::getCustomerInformation($input);
             $guest = $customer === 'offline';
-            $customerId = $guest ? (int)$input->input('guest_id', session('guest_id', 0)) : (int)$customer->id;
+            $customerId = $guest ? (int) data_get($input, 'guest_id', session('guest_id', 0)) : (int) $customer->id;
             foreach ($ids as $id) if ($id) {
                 abort_unless($customerId > 0 && ShippingAddress::where('customer_id', $customerId)->where('is_guest', $guest)->whereKey($id)->exists(), 404);
             }
@@ -936,6 +944,7 @@ class OrderManager
             'coupon_code' => $data['coupon_code'] ?? (session('coupon_code') ?? ''),
             'address_id' => $addressIds['address_id'],
             'billing_address_id' => $addressIds['billing_address_id'],
+            'require_current_shipping' => $data['require_current_shipping'] ?? false,
             'requestObj' => $data['requestObj'] ?? null,
         ]);
 
@@ -1372,10 +1381,13 @@ class OrderManager
         $eligibility = app(\App\Services\CustomerPurchaseEligibilityService::class);
         if (!$eligibility->enabled()) return self::generateCustomerOrderInternal($data);
         return DB::transaction(function () use ($data, $eligibility) {
-            $info = self::getCustomerInfoForOrder(data: [
-                'is_guest' => $data['is_guest'] ?? null, 'guest_id' => $data['guest_id'] ?? null,
-                'customer_id' => $data['customer_id'] ?? null, 'requestObj' => $data['requestObj'] ?? null,
-            ]);
+            $confirmedPayment = $data['confirmed_gateway_payment'] ?? null;
+            $info = $confirmedPayment && !empty($data['customer_checkout_operation_id'])
+                ? ['customer_id' => (int) $confirmedPayment['payer_id'], 'is_guest' => 0]
+                : self::getCustomerInfoForOrder(data: [
+                    'is_guest' => $data['is_guest'] ?? null, 'guest_id' => $data['guest_id'] ?? null,
+                    'customer_id' => $data['customer_id'] ?? null, 'requestObj' => $data['requestObj'] ?? null,
+                ]);
             if ($info['is_guest'] || !$info['customer_id']) {
                 throw \Illuminate\Validation\ValidationException::withMessages(['customer_eligibility' => 'أنشئ حسابًا أو سجل الدخول لإتمام الشراء.']);
             }
@@ -1383,22 +1395,45 @@ class OrderManager
                 $groups = [];
                 $operation = $eligibility->reserve((int) $info['customer_id'], '', $data['customer_checkout_operation_id'], $data['payment_method'] ?? '');
             } else {
-                $groups = self::processOrderGenerateData(data: ['requestObj' => $data['requestObj'] ?? null, 'coupon_code' => $data['coupon_code'] ?? session('coupon_code')]);
+                $groups = self::processOrderGenerateData(data: [
+                    'requestObj' => $data['requestObj'] ?? null,
+                    'coupon_code' => $data['coupon_code'] ?? session('coupon_code'),
+                    'address_id' => $data['address_id'] ?? null,
+                    'billing_address_id' => $data['billing_address_id'] ?? null,
+                    'require_current_shipping' => true,
+                ]);
                 $fingerprint = hash('sha256', json_encode($groups));
                 $operation = $eligibility->reserve((int) $info['customer_id'], $fingerprint, null, $data['payment_method'] ?? '', json_decode(json_encode($groups), true));
             }
-            if ($operation->consumed_at) return json_decode($operation->order_ids, true) ?: [];
+            $lateConfirmedPayment = $confirmedPayment && !$operation->consumed_at && $operation->order_ids === null
+                && $eligibility->paymentSecondsRemaining($operation) === 0;
+            if ($lateConfirmedPayment) {
+                $eligibility->expireAbandonedCheckout((int) $info['customer_id'], $operation->id, (string) $confirmedPayment['id']);
+            }
+            if ($operation->consumed_at || $lateConfirmedPayment) {
+                if ($operation->order_ids === null && $confirmedPayment) {
+                    $payment = $confirmedPayment;
+                    app(\App\Services\CustomerLegacyPaymentService::class)->record(
+                        'expired-checkout:'.$payment['id'], (int) $info['customer_id'],
+                        (float) $payment['payment_amount'], (string) $payment['currency_code'],
+                        ['kind' => 'expired_checkout_payment', 'payment_request_id' => $payment['id'],
+                            'checkout_operation_id' => $operation->id, 'transaction_id' => $payment['transaction_id'] ?? null]
+                    );
+                }
+                return json_decode($operation->order_ids ?? '[]', true) ?: [];
+            }
             if (empty($data['customer_checkout_operation_id']) && \App\Models\PaymentRequest::where('payer_id', $info['customer_id'])->where('additional_data->customer_checkout_operation_id', $operation->id)->exists()) {
                 throw \Illuminate\Validation\ValidationException::withMessages(['payment' => 'تابع عملية الدفع الإلكتروني المحفوظة لتجنب تحصيل المبلغ مرتين.']);
             }
             if (!$groups && empty($operation->cart_snapshot)) throw \Illuminate\Validation\ValidationException::withMessages(['cart' => 'السلة فارغة. أضف المنتجات للمتابعة.']);
             $data['customer_checkout_operation_id'] = $operation->id;
             $data['customer_checkout_cart_snapshot'] = isset($operation->cart_snapshot) ? json_decode($operation->cart_snapshot, true) : null;
-            $ids = self::generateCustomerOrderInternal($data);
+            $gatewayCustomer = $confirmedPayment ? User::findOrFail($info['customer_id']) : null;
+            $ids = self::generateCustomerOrderInternal($data, $gatewayCustomer);
             if ($operation->first_exception && \Illuminate\Support\Facades\Schema::hasColumn('orders', 'customer_initial_payment_review_status')) {
                 DB::table('orders')->whereIn('id', $ids)->update(['customer_initial_payment_review_status' => 'pending', 'order_status' => 'pending']);
             }
-            if (!$operation->first_exception && app(\App\Services\CustomerMonthlyAllowanceService::class)->enabled()) {
+            if (!$operation->first_exception && app(\App\Services\CustomerMonthlyAllowanceService::class)->enforcesCheckoutLimit()) {
                 foreach ($ids as $id) {
                     if (!app(\App\Services\CustomerMonthlyAllowanceService::class)->reserveOrder(Order::findOrFail($id))) {
                         throw \Illuminate\Validation\ValidationException::withMessages(['purchasing_limit' => 'الحد الائتماني غير كافٍ. أعد مراجعة سلة المشتريات.']);
@@ -1412,13 +1447,20 @@ class OrderManager
         }, 3);
     }
 
-    private static function generateCustomerOrderInternal(object|array|null $data = []): array
+    private static function generateCustomerOrderInternal(object|array|null $data = [], ?User $gatewayCustomer = null): array
     {
         $taxConfig = self::getTaxSystemType();
         $orderPlacedIds = [];
         $orderPlacedNotificationEvents = [];
         $orderPlacedMailEvents = [];
-        $getCustomerInfo = OrderManager::getCustomerInfoForOrder(data: [
+        $getCustomerInfo = $gatewayCustomer ? [
+            'customer' => $gatewayCustomer,
+            'customer_id' => $gatewayCustomer->id,
+            'is_guest' => 0,
+            'guest_id' => 0,
+            'newCustomerRegister' => null,
+            'new_customer_id' => null,
+        ] : OrderManager::getCustomerInfoForOrder(data: [
             'is_guest' => $data['is_guest'] ?? null,
             'guest_id' => $data['guest_id'] ?? null,
             'customer_id' => $data['customer_id'] ?? null,
@@ -1535,7 +1577,7 @@ class OrderManager
             );
         }
 
-        $user = Helpers::getCustomerInformation(($data['requestObj'] ?? request()->all()));
+        $user = $gatewayCustomer ?? Helpers::getCustomerInformation(($data['requestObj'] ?? request()->all()));
 
         $notificationSent = false;
         foreach ($orderPlacedIds as $orderPlacedId) {
@@ -2326,7 +2368,7 @@ class OrderManager
                 'message' => [$state['message']], 'redirect' => route('customer.subscription.index')];
         }
         $message = [];
-        if (app(\App\Services\CustomerMonthlyAllowanceService::class)->enabled()) {
+        if (app(\App\Services\CustomerMonthlyAllowanceService::class)->enforcesCheckoutLimit()) {
             $limitCustomerId = $customer === 'offline' ? 0 : (int) $customer->id;
             $provisional = !$limitCustomerId || ($state['initial_order_exception_available'] ?? false) || ($state['can_resume_initial_checkout'] ?? false) || ($state['can_pay_before_subscription'] ?? false);
             $limitSummary = app(\App\Services\CustomerMonthlyAllowanceService::class)->summary($limitCustomerId,

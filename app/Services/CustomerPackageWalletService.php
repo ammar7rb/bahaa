@@ -87,6 +87,9 @@ class CustomerPackageWalletService
         $package=$catalog->available()->lockForUpdate()->find($input['package_id']??0);
         if(!$package||!hash_equals($catalog->token($package,'package'),$input['quote_token']))throw new DomainException('تغيرت الباقة أو رسومها. حدّث الصفحة.');
         if($input['operation']==='renew_limit'){
+            if (!app(CustomerMonthlyAllowanceService::class)->enforcesCheckoutLimit()) {
+                throw new DomainException('Purchase limit renewal is retired.');
+            }
             if(!$active||$active->package_id!==$package->id)throw new DomainException('تجديد الحد متاح للباقة الحالية قبل انتهائها فقط.');
             if(!$package->renewal_price||$package->renewal_price<=0)throw new DomainException('لم تحدد الإدارة رسوم تجديد الحد بعد.');
             $available=max(0,round((float)$active->granted_allowance+(float)$active->additional_allowance-(float)$active->committed_allowance,3));

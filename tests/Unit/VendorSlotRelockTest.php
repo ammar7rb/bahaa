@@ -30,6 +30,29 @@ class VendorSlotRelockTest extends TestCase
         }
     }
 
+    public function test_slot_cannot_be_removed_while_an_unaccepted_request_uses_its_product(): void
+    {
+        Schema::create('sellers', fn (Blueprint $table) => $table->id());
+        DB::table('sellers')->insert(['id' => 8]);
+        DB::table('seller_package_subscriptions')->insert([
+            'id' => 1, 'seller_id' => 8, 'status' => 'active', 'payment_status' => 'paid',
+            'starts_at' => now()->subDay(), 'expires_at' => now()->addDay(),
+        ]);
+        DB::table('vendor_advertising_slots')->insert([
+            'id' => 1, 'seller_id' => 8, 'seller_package_subscription_id' => 1, 'position' => 1,
+            'product_id' => 501, 'starts_at' => now()->subDay(), 'expires_at' => now()->addDay(),
+        ]);
+        try {
+            app(\App\Services\VendorAdvertisingSlotService::class)
+                ->assign(\App\Models\Seller::findOrFail(8), 1, null);
+            $this->fail('An unaccepted request lost its slot');
+        } catch (\DomainException $exception) {
+            $this->assertStringContainsString('open fulfillment request', $exception->getMessage());
+        }
+        $this->assertEquals(501, DB::table('vendor_advertising_slots')->where('id', 1)->value('product_id'));
+        $this->assertSame(0, DB::table('vendor_advertising_slot_history')->count());
+    }
+
     public function test_orders_opened_by_a_package_alone_close_until_the_product_is_in_a_slot(): void
     {
         $this->mock(\App\Services\VendorFulfillmentEligibilityService::class)

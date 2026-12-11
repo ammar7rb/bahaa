@@ -90,6 +90,7 @@ Route::group(['middleware' => ['maintenance_mode', 'actch:admin_panel']], functi
             Route::post('account', [\App\Http\Controllers\Vendor\VendorAccountController::class, 'update'])->name('account.update');
             Route::post('account/image', [\App\Http\Controllers\Vendor\VendorAccountController::class, 'updateImage'])->middleware('throttle:10,1')->name('account.image');
             Route::post('account/password', [\App\Http\Controllers\Vendor\VendorAccountController::class, 'password'])->middleware('throttle:6,1')->name('account.password');
+            Route::post('account/closure-request', [\App\Http\Controllers\Vendor\VendorAccountController::class, 'requestClosure'])->middleware('throttle:6,1')->name('account.closure-request');
             Route::get('account/document/{kind}', [\App\Http\Controllers\Vendor\VendorAccountController::class, 'document'])->name('account.document');
             Route::get('messages', [\App\Http\Controllers\Vendor\VendorInboxController::class, 'index'])->name('messages');
             Route::get('support', [\App\Http\Controllers\Vendor\VendorInboxController::class, 'support'])->name('support');
@@ -102,8 +103,8 @@ Route::group(['middleware' => ['maintenance_mode', 'actch:admin_panel']], functi
             Route::controller('\\App\\Http\\Controllers\\Vendor\\VendorFinanceWorkspaceController')->group(function () {
                 Route::get('invoices', 'invoices')->name('invoices');
                 Route::get('invoices/preview', 'invoicePreview')->name('invoices.preview');
-                Route::get('balance/transfer-quote', 'transferQuote')->middleware('throttle:30,1')->name('balance.transfer-quote');
-                Route::post('balance/transfer', 'transferToCash')->middleware('throttle:10,1')->name('balance.transfer');
+                Route::get('balance/transfer-quote', static fn () => abort(410))->middleware('throttle:30,1')->name('balance.transfer-quote');
+                Route::post('balance/transfer', static fn () => abort(410))->middleware('throttle:10,1')->name('balance.transfer');
                 Route::get('account/withdrawal-methods', 'methods')->name('account.withdrawal-methods');
                 Route::get('balance/withdrawals/{withdrawal}/proof', 'withdrawalProof')->whereNumber('withdrawal')->name('balance.withdrawal-proof');
                 Route::post('account/withdrawal-methods', 'saveMethod')->name('account.withdrawal-methods.save');
@@ -142,8 +143,8 @@ Route::group(['middleware' => ['maintenance_mode', 'actch:admin_panel']], functi
             Route::group(['prefix' => 'insurance', 'as' => 'insurance.'], function () {
                 Route::controller(SellerInsuranceController::class)->group(function () {
                     Route::get('/', 'index')->name('index');
-                    Route::post('pay', 'pay')->name('pay');
-                    Route::post('offline-payment', 'submitOfflinePayment')->name('offline-payment');
+                    Route::post('pay', static fn () => abort(410))->name('pay');
+                    Route::post('offline-payment', static fn () => abort(410))->name('offline-payment');
                 });
             });
 
@@ -389,8 +390,7 @@ Route::group(['middleware' => ['maintenance_mode', 'actch:admin_panel']], functi
                 Route::controller(ProfileController::class)->group(function () {
                     Route::get('index', 'index')->name('index');
                     Route::get('update/{id}', 'getUpdateView')->name('update');
-                    Route::post('update/{id}', 'update');
-                    Route::patch('update/{id}', 'updatePassword');
+
                     Route::get('update-bank-info/{id}', 'getBankInfoUpdateView')->name('update-bank-info');
                     Route::post('update-bank-info/{id}', 'updateBankInfo');
                 });

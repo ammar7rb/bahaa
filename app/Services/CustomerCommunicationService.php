@@ -22,7 +22,7 @@ class CustomerCommunicationService
     public function messages(int $customerId)
     {
         return SupportTicket::visibleToSubject()->where('customer_id', $customerId)
-            ->with('latestConversation')->latest('updated_at')->latest('id');
+            ->with('latestConversation')->latestActivity();
     }
 
     public function unreadNotifications(int $customerId)

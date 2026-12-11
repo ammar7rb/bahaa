@@ -172,16 +172,16 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api_lang', 'strip_vendor_custo
         Route::controller(ShippingMethodController::class)->group(function () {
             Route::get('detail/{id}', 'get_shipping_method_info');
             Route::get('by-seller/{id}/{seller_is}', 'shipping_methods_by_seller');
-                    Route::post('choose-for-order', 'choose_for_order');
-                    Route::post('quote-for-address', 'quote_for_address');
-                    Route::post('select-quote-for-address', 'select_quote_for_address');
-            Route::get('chosen', 'chosen_shipping_methods');
+                    Route::post('choose-for-order', 'choose_for_order')->middleware('apiGuestCheck:owned');
+                    Route::post('quote-for-address', 'quote_for_address')->middleware('apiGuestCheck:owned');
+                    Route::post('select-quote-for-address', 'select_quote_for_address')->middleware('apiGuestCheck:owned');
+            Route::get('chosen', 'chosen_shipping_methods')->middleware('apiGuestCheck:owned');
             Route::get('three-step-options', 'three_step_options');
             Route::get('check-shipping-type', 'check_shipping_type');
         });
     });
 
-    Route::group(['prefix' => 'cart', 'middleware' => 'apiGuestCheck'], function () {
+    Route::group(['prefix' => 'cart', 'middleware' => 'apiGuestCheck:owned'], function () {
         Route::controller(CartController::class)->group(function () {
             Route::get('/', 'getCartList');
             Route::post('add', 'addToCart');
@@ -306,7 +306,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api_lang', 'strip_vendor_custo
                 Route::get('get-restricted-zip-list', 'get_restricted_zip_list');
             });
 
-            Route::group(['prefix' => 'address'], function () {
+            Route::group(['prefix' => 'address', 'middleware' => 'apiGuestCheck:owned'], function () {
                 Route::controller(CustomerController::class)->group(function () {
                     Route::post('add', 'add_new_address');
                     Route::get('list', 'address_list');
@@ -318,9 +318,9 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api_lang', 'strip_vendor_custo
             Route::group(['prefix' => 'order'], function () {
                 Route::controller(OrderController::class)->group(function () {
                     Route::get('insurance-quote', 'insuranceQuote');
-                    Route::match(['get', 'post'], 'place', 'place_order');
+                    Route::match(['get', 'post'], 'place', 'place_order')->middleware('apiGuestCheck:owned');
                     Route::get('offline-payment-method-list', 'offline_payment_method_list');
-                    Route::post('place-by-offline-payment', 'placeOrderByOfflinePayment');
+                    Route::post('place-by-offline-payment', 'placeOrderByOfflinePayment')->middleware('apiGuestCheck:owned');
                 });
                 Route::controller(CustomerController::class)->group(function () {
                     Route::get('details', 'get_order_details')->middleware(\App\Http\Middleware\CustomerOrderTrackingBoundary::class);
@@ -434,7 +434,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['api_lang', 'strip_vendor_custo
         });
     });
 
-    Route::group(['prefix' => 'digital-payment', 'middleware' => 'apiGuestCheck'], function () {
+    Route::group(['prefix' => 'digital-payment', 'middleware' => 'apiGuestCheck:owned'], function () {
         Route::post('/', [PaymentController::class, 'payment']);
     });
 

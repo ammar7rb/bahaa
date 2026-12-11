@@ -365,10 +365,12 @@ class PaymentReviewController extends Controller
             && \Illuminate\Support\Facades\Schema::hasTable('customer_legacy_payment_receipts')) {
             \Illuminate\Support\Facades\DB::table('customer_legacy_payment_receipts')
                 ->when($search !== '', fn($q)=>$q->where('reference','like','%'.$search.'%'))->orderByDesc('received_at')->get()->each(function($receipt) use (&$rows) {
+                    $checkoutReceipt = in_array(json_decode($receipt->snapshot, true)['kind'] ?? null,
+                        ['expired_checkout_payment', 'duplicate_checkout_payment'], true);
                     $rows->push(['id'=>$receipt->id,'type'=>'customer_legacy_receipt','kind'=>'order','audience'=>'customer',
                         'status'=>'reconciliation','actor'=>\App\Models\User::find($receipt->customer_id),
-                        'label'=>'دفعة قديمة مؤكدة — تحتاج مطابقة مالية','amount'=>(float)$receipt->amount,'currency'=>$receipt->currency_code,
-                        'reference'=>$receipt->reference,'offline'=>['ملاحظة'=>'مبلغ مؤكد من النظام السابق، دون إنشاء طلب أو تأمين جديد.'], 'created_at'=>$receipt->received_at]);
+                        'label'=>$checkoutReceipt ? __('payments.checkout_payment_for_reconciliation') : 'دفعة قديمة مؤكدة — تحتاج مطابقة مالية','amount'=>(float)$receipt->amount,'currency'=>$receipt->currency_code,
+                        'reference'=>$receipt->reference,'offline'=>['ملاحظة'=>$checkoutReceipt ? __('payments.checkout_payment_review_note') : 'مبلغ مؤكد من النظام السابق، دون إنشاء طلب أو تأمين جديد.'], 'created_at'=>$receipt->received_at]);
                 });
         }
 

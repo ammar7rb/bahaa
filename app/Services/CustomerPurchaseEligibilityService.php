@@ -2,8 +2,11 @@
 
 namespace App\Services;
 
+use App\Models\CustomerMonthlySubscription;
 use App\Models\Order;
+use App\Models\PaymentRequest;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -12,6 +15,8 @@ use Illuminate\Validation\ValidationException;
 /** Customer eligibility is independent of vendor assignment and security deposits. */
 class CustomerPurchaseEligibilityService
 {
+    private const PAYMENT_RESERVATION_MINUTES = 60;
+
     public function enabled(): bool
     {
         return Schema::hasTable('customer_checkout_operations');
@@ -40,7 +45,8 @@ class CustomerPurchaseEligibilityService
             'administratively_frozen' => !(bool) $customer->is_active || (bool) $customer->account_deleted_at,
             'subscription' => $subscription,
             'is_urgent_account' => $newAccount,
-            'show_credit_indicator' => !$newAccount && $subscription['active'],
+            'show_credit_indicator' => app(CustomerMonthlyAllowanceService::class)->enforcesCheckoutLimit()
+                && !$newAccount && $subscription['active'],
             'can_pay_before_subscription' => !$subscription['active'] && !$renewalRequired && !$awaitingPackage,
             'initial_order_exception_available' => $first,
             'can_resume_initial_checkout' => (bool) $resume,
@@ -50,8 +56,62 @@ class CustomerPurchaseEligibilityService
         ];
     }
 
+    public function paymentSecondsRemaining(object $operation): int
+    {
+        return $operation->consumed_at ? 0 : max(0, Carbon::parse($operation->created_at)
+            ->addMinutes(self::PAYMENT_RESERVATION_MINUTES)->timestamp - now()->timestamp);
+    }
+
+    public function expireAbandonedCheckout(int $customerId, ?string $operationId = null, ?string $confirmedPaymentId = null): void
+    {
+        $stale = DB::table('customer_checkout_operations')->where('customer_id', $customerId)
+            ->whereNull('consumed_at')->where('created_at', '<=', now()->subMinutes(self::PAYMENT_RESERVATION_MINUTES))
+            ->when($operationId, fn ($query) => $query->where('id', $operationId));
+        if (!$operationId) {
+            // Each stale operation is closed on its own so one that already has an order or payment cannot block the rest.
+            foreach ((clone $stale)->orderBy('created_at')->pluck('id') as $staleId) {
+                $this->expireAbandonedCheckout($customerId, (string) $staleId);
+            }
+            return;
+        }
+        if (!(clone $stale)->exists()) return;
+
+        DB::transaction(function () use ($customerId, $stale, $confirmedPaymentId) {
+            $customer = User::lockForUpdate()->find($customerId);
+            if (!$customer) return;
+
+            $operation = $stale->lockForUpdate()->first();
+            if (!$operation || Order::where('customer_id', $customerId)
+                ->where('customer_checkout_operation_id', $operation->id)->exists()) return;
+
+            if (Schema::hasTable('payment_requests')) {
+                $payments = PaymentRequest::where('payer_id', $customerId)
+                    ->where('additional_data->customer_checkout_operation_id', $operation->id)
+                    ->when($confirmedPaymentId, fn ($query) => $query->where('id', '<>', $confirmedPaymentId))
+                    ->lockForUpdate()->get(['is_paid']);
+                if ($payments->contains(fn ($payment) => (bool) $payment->is_paid)) return;
+            }
+
+            if (app(CustomerMonthlyAllowanceService::class)->enforcesCheckoutLimit() && !empty($operation->monthly_subscription_id)) {
+                $subscription = CustomerMonthlySubscription::where('customer_id', $customerId)
+                    ->lockForUpdate()->findOrFail($operation->monthly_subscription_id);
+                $unconverted = max(0, (float) $operation->reserved_limit_amount - (float) $operation->converted_limit_amount);
+                $subscription->update(['committed_allowance' => max(0, round((float) $subscription->committed_allowance - $unconverted, 3))]);
+            }
+
+            // A closed operation without order IDs retains its snapshot for delayed payment reconciliation.
+            DB::table('customer_checkout_operations')->where('id', $operation->id)
+                ->update(['consumed_at' => now(), 'updated_at' => now()]);
+            if ($customer->first_checkout_operation_id === $operation->id) {
+                DB::table('users')->where('id', $customerId)->update(['first_checkout_operation_id' => null]);
+            }
+        }, 3);
+    }
+
     public function reserve(int $customerId, string $fingerprint, ?string $operationId = null, string $method = '', ?array $cartSnapshot = null): object
     {
+        if (!$operationId) $this->expireAbandonedCheckout($customerId);
+
         return DB::transaction(function () use ($customerId, $fingerprint, $operationId, $method, $cartSnapshot) {
             $customer = User::lockForUpdate()->findOrFail($customerId);
             $state = $this->status($customer);
@@ -78,7 +138,7 @@ class CustomerPurchaseEligibilityService
             $exception = $state['initial_order_exception_available'] || $state['can_pay_before_subscription'];
             if ($exception && in_array($method, ['cash_on_delivery', 'cash'], true)) $this->deny(['first_order_prepayment']);
             $amount = 0.0;
-            if (app(CustomerMonthlyAllowanceService::class)->enabled() && $cartSnapshot !== null) {
+            if (app(CustomerMonthlyAllowanceService::class)->enforcesCheckoutLimit() && $cartSnapshot !== null) {
                 $amount = round((float) collect($cartSnapshot)->sum(fn ($group) => collect($group['cart_list'] ?? [])->sum(fn ($item) => max(0, (float) ($item['price'] ?? 0) - (float) ($item['discount'] ?? 0)) * (int) ($item['quantity'] ?? 0))), 3);
                 app(CustomerMonthlyAllowanceService::class)->assertCart($customerId, $amount, $exception);
             }
@@ -100,7 +160,7 @@ class CustomerPurchaseEligibilityService
                     'recorded_at' => now()->toIso8601String(),
                 ], JSON_UNESCAPED_UNICODE);
             }
-            if (!$exception && app(CustomerMonthlyAllowanceService::class)->enabled() && Schema::hasColumn('customer_checkout_operations','monthly_subscription_id')) {
+            if (!$exception && app(CustomerMonthlyAllowanceService::class)->enforcesCheckoutLimit() && Schema::hasColumn('customer_checkout_operations','monthly_subscription_id')) {
                 $sub = app(CustomerMonthlyAllowanceService::class)->active($customerId);
                 if (!$sub || $cartSnapshot === null) $this->deny(['purchasing_limit']);
                 $sub = \App\Models\CustomerMonthlySubscription::lockForUpdate()->findOrFail($sub->id);
@@ -140,6 +200,9 @@ class CustomerPurchaseEligibilityService
         $customer = User::find($order->customer_id);
         $state = $customer ? $this->status($customer) : null;
         $reasons = array_values(array_diff(json_decode((string) $order->getRawOriginal('customer_pending_reasons'), true) ?: [], ['outstanding_invoice', 'account_activation']));
+        if (!app(CustomerMonthlyAllowanceService::class)->enforcesCheckoutLimit()) {
+            $reasons = array_values(array_diff($reasons, ['purchasing_limit']));
+        }
         $statusLabel = ['pending'=>'قيد الانتظار','confirmed'=>'تم التأكيد','processing'=>'قيد التجهيز','out_for_delivery'=>'في الطريق للتسليم','delivered'=>'تم التسليم','returned'=>'تم الإرجاع','failed'=>'تعذر التسليم','canceled'=>'ملغي'][$order->order_status] ?? $order->order_status;
         $operation = DB::table('customer_checkout_operations')->where('id', $order->customer_checkout_operation_id)->first();
         $initial = $operation?->first_exception;

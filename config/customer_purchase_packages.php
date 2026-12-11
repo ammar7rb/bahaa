@@ -6,4 +6,5 @@ return [
     | They must not gate checkout, create new invoices, or accept new payments.
     */
     'enabled' => false,
+    'enforce_checkout_limit' => false,
 ];

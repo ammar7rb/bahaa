@@ -212,7 +212,7 @@
                                                     @php($couponAmount = session()->has('coupon_discount') ? session('coupon_discount') : 0)
                                                     @php($totalAmount = $amount)
                                                     @php($remain_balance = $customer_balance - $totalAmount)
-                                                    <form action="{{ route('checkout-complete-wallet') }}" method="get"
+                                                    <form action="{{ route('checkout-complete-wallet') }}" method="post"
                                                           class="needs-validation checkout-wallet-payment-form">
                                                         @csrf
                                                         <div class="modal-body">

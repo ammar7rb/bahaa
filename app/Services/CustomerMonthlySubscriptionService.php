@@ -27,6 +27,7 @@ class CustomerMonthlySubscriptionService
             'expires_at' => $subscription?->expires_at->toIso8601String(),
             'package_name' => $active ? $subscription->package_name : null,
             'package_id' => $active ? $subscription->package_id : null,
+            'checkout_limit_enabled' => app(CustomerMonthlyAllowanceService::class)->enforcesCheckoutLimit(),
             'allowance' => $packagesEnabled ? app(CustomerMonthlyAllowanceService::class)->summary($customerId) : null,
             'price' => $packagesEnabled ? ($active ? $subscription->package_price : null) : $pricing['customer_price'], 'currency_code' => $packagesEnabled ? 'EGP' : $pricing['currency_code'],
             'payment_available' => $packagesEnabled ? app(CustomerPackageCatalogService::class)->available()->where('package_price','>',0)->exists() : false,

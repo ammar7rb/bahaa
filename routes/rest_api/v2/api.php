@@ -28,11 +28,10 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
 
         Route::controller(SellerController::class)->middleware(\App\Http\Middleware\SellerApiAuthMiddleware::class)->group(function () {
             Route::get('seller-info', 'seller_info');
-            Route::get('account-delete', 'account_delete');
+            Route::get('account-delete', static fn () => abort(410));
             Route::get('seller-delivery-man', 'seller_delivery_man');
             Route::get('shop-product-reviews', 'shop_product_reviews');
             Route::get('shop-product-reviews-status', 'shop_product_reviews_status');
-            Route::put('seller-update', 'seller_info_update');
             Route::get('monthly-earning', 'monthly_earning');
             Route::get('monthly-commission-given', 'monthly_commission_given');
             Route::put('cm-firebase-token', 'update_cm_firebase_token');
@@ -85,7 +84,7 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
             Route::post('refund-status-update', 'refund_status_update');
         });
 
-        Route::group(['prefix' => 'shipping'], function () {
+        Route::group(['prefix' => 'shipping', 'middleware' => 'vendor_hidden_feature'], function () {
             Route::controller(shippingController::class)->group(function () {
                 Route::get('get-shipping-method', 'get_shipping_type');
                 Route::get('selected-shipping-method', 'selected_shipping_type');
@@ -94,7 +93,7 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
             });
         });
 
-        Route::group(['prefix' => 'shipping-method'], function () {
+        Route::group(['prefix' => 'shipping-method', 'middleware' => 'vendor_hidden_feature'], function () {
             Route::controller(ShippingMethodController::class)->group(function () {
                 Route::get('list', 'list');
                 Route::post('add', 'store');
@@ -105,7 +104,7 @@ Route::group(['namespace' => 'RestAPI\v2', 'prefix' => 'v2', 'middleware' => ['a
             });
         });
 
-        Route::group(['prefix' => 'messages'], function () {
+        Route::group(['prefix' => 'messages', 'middleware' => 'vendor_hidden_feature'], function () {
             Route::controller(VendorChatController::class)->group(function () {
                 Route::get('list/{type}', 'list');
                 Route::get('get-message/{type}/{id}', 'get_message');

@@ -85,6 +85,7 @@ Route::group(['namespace' => 'RestAPI\v3\seller', 'prefix' => 'v3/seller', 'midd
         Route::get('account', [\App\Http\Controllers\Vendor\VendorAccountController::class, 'show']);
         Route::post('account', [\App\Http\Controllers\Vendor\VendorAccountController::class, 'update']);
         Route::post('account/password', [\App\Http\Controllers\Vendor\VendorAccountController::class, 'password'])->middleware('throttle:6,1');
+        Route::post('account/closure-request', [\App\Http\Controllers\Vendor\VendorAccountController::class, 'requestClosure'])->middleware('throttle:6,1');
         Route::get('account/document/{kind}', [\App\Http\Controllers\Vendor\VendorAccountController::class, 'document']);
         Route::get('inbox', [\App\Http\Controllers\Vendor\VendorInboxController::class, 'index']);
         Route::get('inbox/support', [\App\Http\Controllers\Vendor\VendorInboxController::class, 'support']);
@@ -93,8 +94,8 @@ Route::group(['namespace' => 'RestAPI\v3\seller', 'prefix' => 'v3/seller', 'midd
         Route::post('inbox/read', [\App\Http\Controllers\Vendor\VendorInboxController::class, 'read']);
         Route::controller('\\App\\Http\\Controllers\\Vendor\\VendorFinanceWorkspaceController')->group(function () {
             Route::get('invoices', 'invoices');
-            Route::get('balance/transfer-quote', 'transferQuote')->middleware('throttle:30,1');
-            Route::post('balance/transfer', 'transferToCash')->middleware('throttle:10,1');
+            Route::get('balance/transfer-quote', static fn () => abort(410))->middleware('throttle:30,1');
+            Route::post('balance/transfer', static fn () => abort(410))->middleware('throttle:10,1');
             Route::get('invoices/{order}/document', 'invoiceDocument')->whereNumber('order');
             Route::get('withdrawal-methods', 'methods');
             Route::post('withdrawal-methods', 'saveMethod');
@@ -121,8 +122,8 @@ Route::group(['namespace' => 'RestAPI\v3\seller', 'prefix' => 'v3/seller', 'midd
 
         Route::prefix('insurance')->controller(SellerInsuranceController::class)->group(function () {
             Route::get('status', 'status');
-            Route::post('pay', 'pay');
-            Route::post('offline-payment', 'submitOfflinePayment');
+            Route::post('pay', static fn () => abort(410));
+            Route::post('offline-payment', static fn () => abort(410));
         });
 
         Route::prefix('balance')->controller(SellerBalanceController::class)->group(function () {
@@ -150,7 +151,7 @@ Route::group(['namespace' => 'RestAPI\v3\seller', 'prefix' => 'v3/seller', 'midd
             Route::get('dashboard-overview', 'dashboardOverview');
             Route::get('get-earning-statitics', 'getEarningStatics');
             Route::get('order-statistics', 'order_statistics');
-            Route::get('account-delete', 'account_delete');
+            Route::get('account-delete', static fn () => abort(410));
             Route::get('seller-delivery-man', 'seller_delivery_man');
             Route::get('shop-product-reviews', 'shop_product_reviews');
             Route::post('shop-product-reviews-reply', 'shopProductReviewReply');
@@ -286,7 +287,7 @@ Route::group(['namespace' => 'RestAPI\v3\seller', 'prefix' => 'v3/seller', 'midd
             });
         });
 
-        Route::group(['prefix' => 'shipping'], function () {
+        Route::group(['prefix' => 'shipping', 'middleware' => 'vendor_hidden_feature'], function () {
             Route::controller(shippingController::class)->group(function () {
                 Route::get('get-shipping-method', 'get_shipping_type');
                 Route::get('selected-shipping-method', 'selected_shipping_type');
@@ -295,7 +296,7 @@ Route::group(['namespace' => 'RestAPI\v3\seller', 'prefix' => 'v3/seller', 'midd
             });
         });
 
-        Route::group(['prefix' => 'shipping-method'], function () {
+        Route::group(['prefix' => 'shipping-method', 'middleware' => 'vendor_hidden_feature'], function () {
             Route::controller(ShippingMethodController::class)->group(function () {
                 Route::get('list', 'list');
                 Route::post('add', 'store');

@@ -89,6 +89,32 @@ class CustomerCommunicationFeedTest extends TestCase
         $this->assertSame(1, $service->unreadNotifications(1)->count());
     }
 
+    public function test_admin_reply_moves_its_conversation_to_the_top_and_messages_stay_in_order(): void
+    {
+        $this->ticket(1, 1); $this->ticket(2, 1);
+        DB::table('support_tickets')->where('id', 1)->update(['created_at' => now()->subHour(), 'updated_at' => now()->subHour()]);
+        DB::table('support_tickets')->where('id', 2)->update(['created_at' => now()->subMinutes(30), 'updated_at' => now()->subMinutes(30)]);
+        $service = app(CustomerCommunicationService::class);
+        $this->assertSame([2, 1], $service->messages(1)->pluck('id')->all());
+
+        $this->travel(5)->seconds();
+        SupportTicketConv::create(['support_ticket_id' => 1, 'admin_id' => 1, 'admin_message' => 'رد الإدارة']);
+        $this->assertSame([1, 2], $service->messages(1)->pluck('id')->all());
+
+        $request = Request::create('/api/v1/customer/support-ticket', 'GET');
+        $request->setUserResolver(fn () => (new User())->forceFill(['id' => 1]));
+        $api = app(\App\Http\Controllers\RestAPI\v1\CustomerController::class)->get_support_tickets($request);
+        $this->assertSame([1, 2], array_column($api->getData(true), 'id'));
+
+        // The conversation itself always reads oldest to newest, whatever the insert times.
+        DB::table('support_ticket_convs')->insert(['support_ticket_id' => 1, 'customer_message' => 'أول رسالة',
+            'created_at' => now()->addMinute(), 'updated_at' => now()->addMinute()]);
+        DB::table('support_ticket_convs')->insert(['support_ticket_id' => 1, 'customer_message' => 'رسالة أقدم وقتًا',
+            'created_at' => now()->subMinute(), 'updated_at' => now()->subMinute()]);
+        $conversation = app(\App\Http\Controllers\RestAPI\v1\CustomerController::class)->get_support_ticket_conv($request, 1);
+        $this->assertSame([1, 2, 3], array_column($conversation->getData(true), 'id'));
+    }
+
     public function test_urgent_package_notice_links_to_subscription_only_for_order_owner(): void
     {
         DB::table('orders')->insert(['id'=>12,'customer_id'=>1,'order_status'=>'pending']);

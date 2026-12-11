@@ -17,7 +17,7 @@ trait Payment
             \App\Models\User::lockForUpdate()->findOrFail($payment_info->getPayerId());
             $operation = \Illuminate\Support\Facades\DB::table('customer_checkout_operations')->where('id', $operationId)
                 ->where('customer_id', $payment_info->getPayerId())->lockForUpdate()->first();
-            if (!$operation || $operation->consumed_at) throw \Illuminate\Validation\ValidationException::withMessages(['payment' => 'تم تقديم عملية الشراء بالفعل. تابع طلبك من صفحة الطلبات.']);
+            if (!$operation || app(\App\Services\CustomerPurchaseEligibilityService::class)->paymentSecondsRemaining($operation) === 0) throw \Illuminate\Validation\ValidationException::withMessages(['payment' => 'تم تقديم عملية الشراء بالفعل. تابع طلبك من صفحة الطلبات.']);
             return self::generateCustomerSafePaymentLink($payer, $payment_info, $receiver);
         }, 3);
     }

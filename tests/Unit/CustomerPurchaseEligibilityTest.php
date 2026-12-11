@@ -3,7 +3,9 @@
 namespace Tests\Unit;
 
 use App\Models\User;
+use App\Services\CustomerMonthlyAllowanceService;
 use App\Services\CustomerPurchaseEligibilityService;
+use App\Utils\OrderManager;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -53,6 +55,116 @@ class CustomerPurchaseEligibilityTest extends TestCase
         $this->assertNotNull(DB::table('orders')->where('id',1)->value('customer_eligible_at'));
         $this->assertEquals(313600, DB::table('post_purchase_invoices')->value('total_amount'));
         $this->assertSame('expired', DB::table('post_purchase_invoices')->value('status'));
+    }
+
+    public function test_abandoned_checkout_expires_and_releases_only_its_credit_once(): void
+    {
+        config(['customer_purchase_packages.enforce_checkout_limit' => true]);
+        Schema::table('customer_monthly_subscriptions', function (Blueprint $table) {
+            $table->unsignedBigInteger('package_id')->nullable();
+            $table->decimal('granted_allowance', 18, 3)->default(0);
+            $table->decimal('additional_allowance', 18, 3)->default(0);
+            $table->decimal('committed_allowance', 18, 3)->default(0);
+        });
+        (require database_path('migrations/2026_06_21_000001_create_customer_purchase_packages_table.php'))->up();
+        (require database_path('migrations/2026_10_12_140000_reserve_monthly_allowance_at_checkout.php'))->up();
+        $this->subscribe();
+        DB::table('customer_monthly_subscriptions')->update([
+            'package_id' => 1, 'granted_allowance' => 300, 'committed_allowance' => 20,
+        ]);
+        DB::table('users')->where('id', 1)->update(['onboarding_journey' => 'standard']);
+        $cart = [['cart_list' => [['price' => 90, 'quantity' => 1]]]];
+        $original = $this->service()->reserve(1, 'original', null, 'digital_payment', $cart);
+        $this->assertEquals(110, DB::table('customer_monthly_subscriptions')->value('committed_allowance'));
+        $this->travel(59)->minutes();
+        $this->assertSame($original->id, $this->service()->reserve(1, 'original', null, 'digital_payment', $cart)->id);
+        $this->travel(2)->minutes();
+        $summary = app(CustomerMonthlyAllowanceService::class)->summary(1, 290);
+        $this->assertEquals(280, $summary['available_limit']);
+        $this->assertFalse($summary['can_checkout']);
+        $this->assertEquals(280, app(CustomerMonthlyAllowanceService::class)->summary(1)['available_limit']);
+        $next = $this->service()->reserve(1, 'replacement', null, 'digital_payment', $cart);
+        $this->assertNotSame($original->id, $next->id);
+        $this->assertEquals(110, DB::table('customer_monthly_subscriptions')->value('committed_allowance'));
+    }
+
+    public function test_late_confirmed_payment_is_recorded_once_without_reopening_expired_order(): void
+    {
+        $operation = $this->service()->reserve(1, 'first-cart', null, 'digital_payment');
+        $this->travel(61)->minutes();
+        $replacement = $this->service()->reserve(1, 'new-cart', null, 'offline_payment');
+        $this->assertNotSame($operation->id, $replacement->id);
+        $this->assertTrue((bool) $replacement->first_exception);
+        $this->assertSame($replacement->id, User::findOrFail(1)->first_checkout_operation_id);
+
+        $data = [
+            'customer_checkout_operation_id' => $operation->id,
+            'confirmed_gateway_payment' => [
+                'id' => 'confirmed-payment', 'payer_id' => 1, 'payment_amount' => 120,
+                'currency_code' => 'EGP', 'transaction_id' => 'provider-reference',
+            ],
+        ];
+        $this->assertSame([], OrderManager::generateOrder($data));
+        $this->assertSame([], OrderManager::generateOrder($data));
+        $this->assertSame(0, DB::table('orders')->count());
+        $this->assertSame(1, DB::table('customer_legacy_payment_receipts')->count());
+        $this->assertEquals(120, DB::table('customer_legacy_payment_receipts')->value('amount'));
+        $this->assertNull(DB::table('customer_checkout_operations')->where('id', $replacement->id)->value('consumed_at'));
+    }
+
+    public function test_late_confirmed_payment_closes_an_untouched_reservation_without_creating_an_order(): void
+    {
+        $operation = $this->service()->reserve(1, 'first-cart', null, 'digital_payment');
+        Schema::create('payment_requests', function (Blueprint $table) {
+            $table->string('id')->primary();
+            $table->unsignedBigInteger('payer_id');
+            $table->json('additional_data');
+            $table->boolean('is_paid');
+        });
+        DB::table('payment_requests')->insert([
+            'id' => 'confirmed-payment', 'payer_id' => 1, 'is_paid' => true,
+            'additional_data' => json_encode(['customer_checkout_operation_id' => $operation->id]),
+        ]);
+        $this->travel(61)->minutes();
+
+        $data = [
+            'customer_checkout_operation_id' => $operation->id,
+            'confirmed_gateway_payment' => [
+                'id' => 'confirmed-payment', 'payer_id' => 1, 'payment_amount' => 120,
+                'currency_code' => 'EGP', 'transaction_id' => 'provider-reference',
+            ],
+        ];
+        $this->assertSame([], OrderManager::generateOrder($data));
+        $this->assertSame([], OrderManager::generateOrder($data));
+
+        $this->assertSame(0, DB::table('orders')->count());
+        $this->assertSame(1, DB::table('customer_legacy_payment_receipts')->count());
+        $this->assertNotNull(DB::table('customer_checkout_operations')->where('id', $operation->id)->value('consumed_at'));
+        $this->assertNull(User::findOrFail(1)->first_checkout_operation_id);
+    }
+
+    public function test_confirmed_payment_and_placed_orders_keep_the_original_reservation(): void
+    {
+        Schema::create('payment_requests', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('payer_id');
+            $table->json('additional_data');
+            $table->boolean('is_paid');
+        });
+        $operation = $this->service()->reserve(1, 'first-cart', null, 'digital_payment');
+        DB::table('payment_requests')->insert([
+            'payer_id' => 1, 'is_paid' => true,
+            'additional_data' => json_encode(['customer_checkout_operation_id' => $operation->id]),
+        ]);
+
+        $this->travel(61)->minutes();
+        $this->service()->expireAbandonedCheckout(1);
+        $query = DB::table('customer_checkout_operations')->where('id', $operation->id);
+        $this->assertNull($query->value('consumed_at'));
+        DB::table('payment_requests')->update(['is_paid' => false]);
+        DB::table('orders')->insert(['id' => 5, 'customer_id' => 1, 'customer_checkout_operation_id' => $operation->id]);
+        $this->service()->expireAbandonedCheckout(1);
+        $this->assertNull($query->value('consumed_at'));
     }
 
     private function service(): CustomerPurchaseEligibilityService {return app(CustomerPurchaseEligibilityService::class);}

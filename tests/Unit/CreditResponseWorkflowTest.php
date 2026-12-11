@@ -23,6 +23,7 @@ class CreditResponseWorkflowTest extends TestCase
         });
         Schema::create('support_tickets', function (Blueprint $table) {
             $table->id(); $table->unsignedBigInteger('customer_id'); $table->string('subject');
+            $table->timestamps();
         });
         DB::table('support_tickets')->insert(['id' => 7, 'customer_id' => 3, 'subject' => 'Credit product']);
         Schema::create('notifications', function (Blueprint $table) {

@@ -41,6 +41,18 @@ class CustomerMonthlyPackagesTest extends \Tests\TestCase
         CustomerPurchasePackage::create(['name' => 'Gold', 'package_price' => 200, 'purchase_limit' => 5000]);
     }
 
+    public function test_retired_limit_does_not_block_checkout_or_post_cancellation_credit(): void
+    {
+        $limits = app(CustomerMonthlyAllowanceService::class);
+        $summary = $limits->assertCart(1, 100000);
+        $this->assertTrue($summary['can_checkout']);
+        $this->assertFalse($summary['show_credit_indicator']);
+        $order = (new \App\Models\Order())->forceFill(['id' => 9, 'customer_id' => 1, 'is_guest' => false]);
+        $this->assertTrue($limits->reserveOrder($order));
+        $result = app(\App\Services\CustomerPurchaseLimitService::class)->returnOrderLimit($order);
+        $this->assertSame('purchase_limit_retired', $result['message']);
+    }
+
     public function test_admin_can_delete_unused_offer_but_cannot_delete_payment_history(): void
     {
         $controller = app(\App\Http\Controllers\Admin\Customer\MonthlyPackageController::class);
@@ -151,6 +163,7 @@ class CustomerMonthlyPackagesTest extends \Tests\TestCase
 
     public function test_customer_coupon_api_rejects_coupon_and_backend_rejects_over_limit_cart(): void
     {
+        config(['customer_purchase_packages.enforce_checkout_limit' => true]);
         session()->put(['coupon_discount'=>100,'coupon_code'=>'OLD']);
         $request = \Illuminate\Http\Request::create('/coupon/apply','POST',['code'=>'ANY']);
         $request->headers->set('Accept','application/json');
@@ -165,6 +178,7 @@ class CustomerMonthlyPackagesTest extends \Tests\TestCase
 
     public function test_exhausted_credit_blocks_another_cart_without_debiting_the_wallet(): void
     {
+        config(['customer_purchase_packages.enforce_checkout_limit' => true]);
         CustomerMonthlySubscription::create([
             'customer_id' => 1, 'payment_id' => 1, 'package_id' => 1,
             'package_name' => 'Silver', 'package_price' => 100,
@@ -184,6 +198,7 @@ class CustomerMonthlyPackagesTest extends \Tests\TestCase
 
     public function test_order_reservation_and_refund_retry_never_count_twice(): void
     {
+        config(['customer_purchase_packages.enforce_checkout_limit' => true]);
         Schema::create('orders', function (Blueprint $t) { $t->id(); $t->unsignedBigInteger('customer_id'); });
         Schema::create('order_details', function (Blueprint $t) { $t->id(); $t->unsignedBigInteger('order_id'); $t->decimal('price',18,3); $t->integer('qty'); $t->decimal('discount',18,3)->default(0); });
         $service = app(CustomerMonthlySubscriptionService::class);
@@ -240,6 +255,7 @@ class CustomerMonthlyPackagesTest extends \Tests\TestCase
 
     public function test_reserved_checkout_projects_once_and_converts_once_even_after_expiry(): void
     {
+        config(['customer_purchase_packages.enforce_checkout_limit' => true]);
         $this->checkoutSchema(); $subscriptions = app(CustomerMonthlySubscriptionService::class);
         $subscriptions->payFromWallet(1,$subscriptions->checkout(1,(string)Str::uuid(),1)->id);
         $eligibility = app(\App\Services\CustomerPurchaseEligibilityService::class);
@@ -261,6 +277,7 @@ class CustomerMonthlyPackagesTest extends \Tests\TestCase
 
     public function test_initial_paid_order_waits_for_activation_and_covering_package_then_releases_once(): void
     {
+        config(['customer_purchase_packages.enforce_checkout_limit' => true]);
         $this->checkoutSchema(); DB::table('users')->where('id',1)->update(['onboarding_journey'=>'checkout_first','activation_status'=>'pending_support']);
         $eligibility = app(\App\Services\CustomerPurchaseEligibilityService::class);
         $op = $eligibility->reserve(1,'first-cart',null,'offline_payment',[['cart_list'=>[['price'=>2000,'quantity'=>1]]]]);

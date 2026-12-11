@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Customer\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\GuestUser;
 use App\Services\CustomerCheckoutRegistrationService;
 use App\Utils\CartManager;
 use Illuminate\Http\Request;
@@ -38,8 +39,11 @@ class CheckoutRegistrationController extends Controller
     public function apiStore(Request $request, CustomerCheckoutRegistrationService $service)
     {
         abort_if(auth('customer')->check() || $request->user('api'), 409);
-        $this->requireGuestCart($request->input('guest_id'));
-        $user = $this->registerWithCart($service, $request->all(), $request->input('guest_id'));
+        $guestId = GuestUser::verifiedId($request->input('guest_id'), $request->header('X-Guest-Token'));
+        abort_unless($guestId, 403, 'A verified guest session is required.');
+
+        $this->requireGuestCart($guestId);
+        $user = $this->registerWithCart($service, $request->all(), $guestId);
         return response()->json([
             'token' => $user->createToken('LaravelAuthApp')->accessToken,
             'onboarding_journey' => $user->onboarding_journey,

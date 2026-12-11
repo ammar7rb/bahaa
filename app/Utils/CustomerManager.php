@@ -58,31 +58,12 @@ class CustomerManager
                 (int) $user_id, (float) Convert::usd($amount), $payment_data['order_ids'], $payment_data['payment_method'] ?? 'wallet_balance'
             );
         }
-        $user = User::find($user_id);
-        $current_balance = $user->wallet_balance;
-
-        $wallet_transaction = new WalletTransaction();
-        $wallet_transaction->user_id = $user->id;
-        $wallet_transaction->transaction_id = $transaction_type === 'add_fund' && $reference === 'add_funds_to_wallet' && !empty($payment_data['id'])
-            ? 'd' . $payment_data['id']
-            : (string) \Str::uuid();
-        $wallet_transaction->reference = $reference;
-        $wallet_transaction->transaction_type = $transaction_type;
-        $wallet_transaction->payment_method = isset($payment_data['payment_method']) ? $payment_data['payment_method'] : null;
-        if (\Illuminate\Support\Facades\Schema::hasColumn('wallet_transactions','order_ids') && isset($payment_data['order_ids'])) {
-            $wallet_transaction->order_ids = array_values(array_map('intval',$payment_data['order_ids']));
-        }
-
         $debit = 0.0;
         $credit = 0.0;
-        $add_fund_to_wallet_bonus = 0;
 
         if (in_array($transaction_type, ['add_fund_by_admin', 'add_fund', 'order_refund', 'loyalty_point', 'due_payment_for_order','return_order_amount_by_admin'])) {
             $credit = $amount;
-            if ($transaction_type == 'add_fund') {
-                $wallet_transaction->admin_bonus = Helpers::add_fund_to_wallet_bonus(Convert::usd($amount ?? 0));
-                $add_fund_to_wallet_bonus = Helpers::add_fund_to_wallet_bonus(Convert::usd($amount ?? 0));
-            } else if ($transaction_type == 'loyalty_point') {
+            if ($transaction_type == 'loyalty_point') {
                 $credit = (($amount / BusinessSetting::where('type', 'loyalty_point_exchange_rate')->first()->value) * Convert::default(1));
             } else if ($transaction_type == "due_payment_for_order") {
                 $debit = $amount;
@@ -96,37 +77,55 @@ class CustomerManager
         }
         $credit_amount = Convert::usd($credit);
         $debit_amount = Convert::usd($debit);
-        $wallet_transaction->credit = $credit_amount;
-        $wallet_transaction->debit = $debit_amount;
-        $wallet_transaction->balance = $current_balance + $add_fund_to_wallet_bonus + $credit_amount - $debit_amount;
-        $wallet_transaction->created_at = now();
-        $wallet_transaction->updated_at = now();
-        $user->wallet_balance = $current_balance + $add_fund_to_wallet_bonus + $credit_amount - $debit_amount;
 
         try {
-            DB::beginTransaction();
-            if ($transaction_type === 'add_fund') {
+            return DB::transaction(function () use ($user_id, $amount, $transaction_type, $reference, $payment_data, $credit_amount, $debit_amount) {
+                // Every wallet writer locks the customer first and derives the new
+                // balance from the stored row, so two payments can never overwrite
+                // each other with a stale read.
                 $user = User::query()->lockForUpdate()->findOrFail($user_id);
-                $allocation = app(\App\Services\CustomerAccountDebtService::class)->allocate((int)$user_id, $credit_amount, (string)$wallet_transaction->transaction_id);
-                $wallet_transaction->credit = $allocation['net'];
-                $wallet_transaction->balance = round((float)$user->wallet_balance + $allocation['net'] + $add_fund_to_wallet_bonus, 3);
+                $add_fund_to_wallet_bonus = $transaction_type == 'add_fund'
+                    ? Helpers::add_fund_to_wallet_bonus(Convert::usd($amount ?? 0)) : 0;
+
+                $wallet_transaction = new WalletTransaction();
+                $wallet_transaction->user_id = $user->id;
+                $wallet_transaction->transaction_id = $transaction_type === 'add_fund' && $reference === 'add_funds_to_wallet' && !empty($payment_data['id'])
+                    ? 'd' . $payment_data['id']
+                    : (string) \Str::uuid();
+                $wallet_transaction->reference = $reference;
+                $wallet_transaction->transaction_type = $transaction_type;
+                $wallet_transaction->payment_method = isset($payment_data['payment_method']) ? $payment_data['payment_method'] : null;
+                if (\Illuminate\Support\Facades\Schema::hasColumn('wallet_transactions','order_ids') && isset($payment_data['order_ids'])) {
+                    $wallet_transaction->order_ids = array_values(array_map('intval',$payment_data['order_ids']));
+                }
+
+                $balance_credit = $credit_amount;
+                if ($transaction_type === 'add_fund') {
+                    $wallet_transaction->admin_bonus = $add_fund_to_wallet_bonus;
+                    $allocation = app(\App\Services\CustomerAccountDebtService::class)->allocate((int)$user_id, $credit_amount, (string)$wallet_transaction->transaction_id);
+                    $balance_credit = $allocation['net'];
+                    if ($allocation['recovered'] > 0) app(\App\Services\CustomerPaymentNotificationService::class)->notify((int)$user_id,
+                        'funding-allocation-'.$wallet_transaction->transaction_id,
+                        'تم تأكيد الشحن '.number_format($allocation['gross'],3).'؛ سداد المديونية '.number_format($allocation['recovered'],3).'؛ صافي الإضافة للمحفظة '.number_format($allocation['net'],3).'؛ المديونية المتبقية '.number_format($allocation['remaining_debt'],3).'.');
+                }
+                $wallet_transaction->credit = $balance_credit;
+                $wallet_transaction->debit = $debit_amount;
+                $wallet_transaction->balance = round((float)$user->wallet_balance + $add_fund_to_wallet_bonus + $balance_credit - $debit_amount, 3);
+                $wallet_transaction->created_at = now();
+                $wallet_transaction->updated_at = now();
                 $user->wallet_balance = $wallet_transaction->balance;
-                if ($allocation['recovered'] > 0) app(\App\Services\CustomerPaymentNotificationService::class)->notify((int)$user_id,
-                    'funding-allocation-'.$wallet_transaction->transaction_id,
-                    'تم تأكيد الشحن '.number_format($allocation['gross'],3).'؛ سداد المديونية '.number_format($allocation['recovered'],3).'؛ صافي الإضافة للمحفظة '.number_format($allocation['net'],3).'؛ المديونية المتبقية '.number_format($allocation['remaining_debt'],3).'.');
-            }
-            $user->save();
-            $wallet_transaction->save();
-            DB::commit();
-            // A confirmed deposit renews a package that was waiting for the balance.
-            if ($transaction_type === 'add_fund' && \Illuminate\Support\Facades\Schema::hasColumn('users', 'package_auto_renew')) {
-                DB::afterCommit(fn () => rescue(fn () => app(\App\Services\CustomerPackageAutoRenewalService::class)->renewIfDue((int) $user_id)));
-            }
-            if (in_array($transaction_type, ['loyalty_point', 'order_place', 'add_fund_by_admin', 'add_fund', 'due_payment_for_order','return_order_amount_by_admin'])) return $wallet_transaction;
-            return true;
+                $user->save();
+                $wallet_transaction->save();
+
+                // A confirmed deposit renews a package that was waiting for the balance.
+                if ($transaction_type === 'add_fund' && \Illuminate\Support\Facades\Schema::hasColumn('users', 'package_auto_renew')) {
+                    DB::afterCommit(fn () => rescue(fn () => app(\App\Services\CustomerPackageAutoRenewalService::class)->renewIfDue((int) $user_id)));
+                }
+                if (in_array($transaction_type, ['loyalty_point', 'order_place', 'add_fund_by_admin', 'add_fund', 'due_payment_for_order','return_order_amount_by_admin'])) return $wallet_transaction;
+                return true;
+            }, 3);
         } catch (\Exception $ex) {
             info($ex);
-            DB::rollback();
             return false;
         }
     }

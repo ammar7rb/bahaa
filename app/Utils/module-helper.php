@@ -112,6 +112,7 @@ if (!function_exists('digital_payment_success')) {
                 'payment_status' => 'paid',
                 'transaction_ref' => $paymentData['transaction_id'],
                 'customer_checkout_operation_id' => $additionalData['customer_checkout_operation_id'] ?? null,
+                'confirmed_gateway_payment' => $paymentData,
                 'new_customer_id' => $addCustomer ? $addCustomer['id'] : ($additionalData['new_customer_id'] ?? null),
                 'newCustomerRegister' => $addCustomer,
 
@@ -121,6 +122,13 @@ if (!function_exists('digital_payment_success')) {
                 'billing_address_id' => $additionalData['billing_address_id'] ?? null,
                 'requestObj' => $requestObj,
             ]);
+
+            if (!$orderIds) {
+                if (!empty($additionalData['customer_checkout_operation_id'])) {
+                    session()->flash('checkout_payment_for_reconciliation', true);
+                }
+                return;
+            }
 
             $activationInvoice = $holdForActivation
                 ? $activationInvoiceService->createForPaidOrderGroup($orderIds)

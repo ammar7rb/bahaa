@@ -26,7 +26,15 @@ class SupportTicketConv extends Model
 {
     protected static function booted(): void
     {
-        static::created(fn (self $reply) => app(\App\Services\CustomerCommunicationService::class)->recordSupportReply($reply));
+        static::created(function (self $reply): void {
+            // Every new message moves its conversation to the top of the customer's
+            // inbox, whether the administration or the customer wrote it.
+            if ($reply->support_ticket_id) {
+                \Illuminate\Support\Facades\DB::table('support_tickets')
+                    ->where('id', $reply->support_ticket_id)->update(['updated_at' => now()]);
+            }
+            app(\App\Services\CustomerCommunicationService::class)->recordSupportReply($reply);
+        });
     }
     Use StorageTrait;
     protected $fillable = [

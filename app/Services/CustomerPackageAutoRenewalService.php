@@ -24,14 +24,24 @@ class CustomerPackageAutoRenewalService
                         ->whereColumn('newer.id', '>', 'subscription.id'));
             })->select('id')->chunkById(100, function ($customers) {
                 foreach ($customers as $customer) {
-                    $this->renew($customer->id);
+                    // One account's failure must never stop the rest of the batch.
+                    try {
+                        $this->renew($customer->id);
+                    } catch (\Throwable $error) {
+                        report($error);
+                    }
                 }
             });
     }
 
+    /** Safe after any deposit: a renewal problem never fails the deposit that paid for it. */
     public function renewIfDue(int $id): void
     {
-        $this->renew($id);
+        try {
+            $this->renew($id);
+        } catch (\Throwable $error) {
+            report($error);
+        }
     }
 
     private function renew(int $id): void
@@ -43,7 +53,7 @@ class CustomerPackageAutoRenewalService
             }
 
             $subscription = CustomerMonthlySubscription::where('customer_id', $id)->latest('id')->first();
-            if (!$subscription?->package_id || $subscription->expires_at->isFuture()) {
+            if (!$subscription?->package_id || !$subscription->expires_at || $subscription->expires_at->isFuture()) {
                 return;
             }
 
@@ -61,16 +71,27 @@ class CustomerPackageAutoRenewalService
                     'quote_token' => $catalog->token($package, 'package'),
                     'expected_amount' => $package->package_price,
                 ]);
-            } catch (DomainException $error) {
-                // The package stays stopped and the next deposit or scheduled run
-                // tries again. The customer is told once per ended subscription.
+            } catch (\Throwable $error) {
+                // Any failure (not only a DomainException) leaves the package stopped;
+                // the next deposit or scheduled run tries again. The customer is told
+                // once per ended subscription.
+                if (!$error instanceof DomainException) report($error);
                 if ($customer->package_auto_renew_failed_at) {
                     return;
                 }
+                $message = $error instanceof DomainException
+                    ? $error->getMessage()
+                    : ($error instanceof \Illuminate\Validation\ValidationException
+                        ? (string) (collect($error->errors())->flatten()->first() ?: '')
+                        : '');
                 $customer->package_auto_renew_failed_at = now();
                 $customer->save();
-                app(CustomerPaymentNotificationService::class)->notify($id, 'package-renew-failed-'.$subscription->id,
-                    'تعذر التجديد التلقائي. '.$error->getMessage().' باقتك متوقفة، وبمجرد إيداع قيمة الباقة في محفظتك تتجدد تلقائيًا.');
+                try {
+                    app(CustomerPaymentNotificationService::class)->notify($id, 'package-renew-failed-'.$subscription->id,
+                        'تعذر التجديد التلقائي. '.($message ?: 'تعذر إتمام العملية الآن.').' باقتك متوقفة، وبمجرد إيداع قيمة الباقة في محفظتك تتجدد تلقائيًا.');
+                } catch (\Throwable $noticeError) {
+                    report($noticeError);
+                }
             }
         }, 3);
     }

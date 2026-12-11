@@ -46,6 +46,7 @@ class VendorAccountAndInboxTest extends TestCase
         Schema::create('payment_requests', function (Blueprint $t) { $t->uuid('id')->primary(); $t->string('attribute'); $t->unsignedBigInteger('attribute_id'); $t->unsignedBigInteger('payer_id'); $t->boolean('is_paid'); $t->decimal('payment_amount', 24, 3); $t->string('currency_code'); $t->string('payment_method'); $t->string('transaction_id')->nullable(); $t->timestamps(); });
         (require database_path('migrations/2026_10_06_120000_create_vendor_account_profiles_and_inbox_reads.php'))->up();
         (require database_path('migrations/2026_10_07_120000_create_vendor_support_threads.php'))->up();
+        (require database_path('migrations/2026_11_11_130000_add_vendor_support_message_sender.php'))->up();
         DB::table('sellers')->insert(['id' => 8, 'f_name' => 'Ahmed', 'l_name' => 'Ali', 'phone' => '+201000000008', 'email' => 'vendor@example.test', 'password' => Hash::make('OldPassword!1'), 'phone_verified_at' => now(), 'created_at' => now()->subDay(), 'updated_at' => now()]);
         DB::table('shops')->insert(['seller_id' => 8, 'name' => 'Store', 'address' => 'Cairo', 'contact' => '+201000000008']);
         $this->seller = Seller::findOrFail(8);
@@ -66,9 +67,29 @@ class VendorAccountAndInboxTest extends TestCase
 
     private function input(): array
     {
-        return ['f_name' => 'Updated', 'l_name' => 'Vendor', 'email' => 'updated@example.test', 'store_name' => 'Updated store',
+        return ['f_name' => 'Updated', 'l_name' => 'Vendor', 'email' => 'vendor@example.test', 'store_name' => 'Updated store',
             'phone_numbers' => ['+201111111111', '+201222222222'], 'store_addresses' => ['Cairo address', 'Alex address'],
             'commercial_registration' => 'CR 123', 'tax_card' => 'Tax 456'];
+    }
+
+    public function test_closure_requires_confirmation_password_and_full_reason_and_notifies_through_vendor_inbox(): void
+    {
+        $controller = new VendorAccountController();
+        $valid = ['current_password' => 'OldPassword!1', 'reason' => str_repeat('a', 150), 'confirmation' => 'DELETE'];
+        foreach (['current_password' => 'wrong', 'reason' => str_repeat('a', 149), 'confirmation' => 'yes'] as $field => $invalid) {
+            try {
+                $controller->requestClosure($this->request(array_replace($valid, [$field => $invalid])));
+                $this->fail('Incomplete closure request accepted');
+            } catch (ValidationException $error) {
+                $this->assertArrayHasKey($field, $error->errors());
+            }
+        }
+        $this->assertSame(0, DB::table('vendor_support_messages')->count());
+        $this->assertSame(202, $controller->requestClosure($this->request($valid))->getStatusCode());
+        $this->assertSame(202, $controller->requestClosure($this->request($valid))->getStatusCode());
+        $this->assertSame(1, DB::table('vendor_support_threads')->where('seller_id', 8)->where('status', 'open')->count());
+        $this->assertSame(1, DB::table('vendor_support_messages')->where('sender_seller_id', 8)->where('admin_id', 0)->where('body', $valid['reason'])->count());
+        $this->assertNotNull($this->seller->fresh());
     }
 
     public function test_profile_persists_multiple_contacts_documents_and_keeps_login_identity(): void
@@ -76,7 +97,7 @@ class VendorAccountAndInboxTest extends TestCase
         $controller = new VendorAccountController();
         Model::withoutEvents(fn () => $controller->update($this->request($this->input(), ['image' => UploadedFile::fake()->image('avatar.png'), 'commercial_document' => UploadedFile::fake()->image('registration.png'), 'tax_document' => UploadedFile::fake()->image('tax.png')])));
         $profile = VendorAccountProfile::where('seller_id', 8)->firstOrFail();
-        $this->assertSame($this->input()['phone_numbers'], $profile->phone_numbers);
+        $this->assertSame(['01111111111', '01222222222'], $profile->phone_numbers);
         $this->assertSame($this->input()['store_addresses'], $profile->store_addresses);
         $this->assertSame('+201000000008', $this->seller->fresh()->phone);
         $this->assertNotNull($this->seller->fresh()->phone_verified_at);
@@ -106,6 +127,54 @@ class VendorAccountAndInboxTest extends TestCase
         try { (new VendorAccountController())->update($this->request($input, ['tax_document' => UploadedFile::fake()->create('bad.svg', 20, 'image/svg+xml')])); $this->fail('Invalid data was accepted'); }
         catch (ValidationException $e) { $this->assertArrayHasKey('phone_numbers', $e->errors()); $this->assertArrayHasKey('tax_document', $e->errors()); }
         $this->assertSame(0, VendorAccountProfile::count());
+    }
+
+    public function test_changing_login_email_requires_current_password_and_leaves_regular_profile_updates_available(): void
+    {
+        $controller = new VendorAccountController();
+        $input = array_replace($this->input(), ['email' => 'updated@example.test']);
+        foreach (['', 'wrong'] as $password) {
+            try {
+                $controller->update($this->request($input + ['current_password' => $password]));
+                $this->fail('Changing the email should require the current password.');
+            } catch (ValidationException $exception) {
+                $this->assertArrayHasKey('current_password', $exception->errors());
+                $this->assertSame('vendor@example.test', $this->seller->fresh()->email);
+                $this->assertSame(0, VendorAccountProfile::count());
+            }
+        }
+        Model::withoutEvents(fn () => $controller->update($this->request($input + ['current_password' => 'OldPassword!1'])));
+        $this->assertSame('updated@example.test', $this->seller->fresh()->email);
+        $this->assertSame('+201000000008', $this->seller->fresh()->phone);
+    }
+
+    public function test_legacy_v3_profile_accepts_only_non_identity_changes(): void
+    {
+        $payload = ['f_name' => 'Updated', 'l_name' => 'Vendor', 'phone' => '01000000008'];
+        foreach ([['phone' => '01000000009'], ['password' => 'Different!123']] as $change) {
+            $request = $this->legacyProfileRequest(array_replace($payload, $change));
+            try {
+                $request->validateResolved();
+                $this->fail('Legacy profile updates must preserve sign-in credentials.');
+            } catch (\Illuminate\Http\Exceptions\HttpResponseException $exception) {
+                $this->assertSame(403, $exception->getResponse()->getStatusCode());
+            }
+        }
+        $request = $this->legacyProfileRequest($payload);
+        $request->validateResolved();
+        $controller = app(\App\Http\Controllers\RestAPI\v3\seller\SellerController::class);
+        $this->assertSame(200, $controller->seller_info_update($request)->getStatusCode());
+        $saved = $this->seller->fresh();
+        $this->assertSame('Updated', $saved->f_name);
+        $this->assertSame('+201000000008', $saved->phone);
+        $this->assertTrue(Hash::check('OldPassword!1', $saved->password));
+    }
+
+    private function legacyProfileRequest(array $payload): \App\Http\Requests\API\v3\SellerUpdateRequest
+    {
+        $request = \App\Http\Requests\API\v3\SellerUpdateRequest::create('/api/v3/seller/seller-update', 'PUT', $payload);
+        $request->merge(['seller' => $this->seller]);
+        return $request->setContainer($this->app)->setRedirector($this->app['redirect']);
     }
 
     public function test_password_requires_current_password_and_persists_a_hash(): void

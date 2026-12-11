@@ -89,7 +89,7 @@ class OrderController extends Controller
         if ($eligibility->enabled()) {
             $state = $eligibility->status($user);
             if (!$state['can_checkout']) return response()->json(['message'=>$state['message'],'code'=>'customer_purchase_restricted'], 403);
-            if (app(\App\Services\CustomerMonthlyAllowanceService::class)->enabled()) {
+            if (app(\App\Services\CustomerMonthlyAllowanceService::class)->enforcesCheckoutLimit()) {
                 $summary = app(\App\Services\CustomerMonthlyAllowanceService::class)->summary((int)$user->id,
                     app(CustomerPurchaseLimitService::class)->getCartProductTotal($carts), $state['initial_order_exception_available'] || $state['can_resume_initial_checkout'] || $state['can_pay_before_subscription']);
                 if (!$summary['can_checkout']) return response()->json(['message' => 'الحد الائتماني غير كافٍ. جدّد حدك الائتماني أو رقّي باقتك أو قلّل المنتجات.', 'code' => 'customer_purchase_limit_insufficient', 'limit' => $summary], 403);

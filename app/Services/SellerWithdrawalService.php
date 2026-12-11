@@ -88,6 +88,9 @@ class SellerWithdrawalService
             $withdrawal = WithdrawRequest::lockForUpdate()->findOrFail($id);
             if ($withdrawal->approved === $status) return $withdrawal;
             if ($withdrawal->approved !== 0) throw new DomainException('withdrawal_already_processed');
+            if ($status === 3 && $sellerId !== null && !$withdrawal->canBeCancelledByVendor()) {
+                throw new DomainException('withdrawal_reviewed_cannot_cancel');
+            }
             $source = $withdrawal->source_bucket ?: SellerLedgerService::AVAILABLE;
             if (!in_array($source, [SellerLedgerService::AVAILABLE, SellerLedgerService::OPERATING], true)) throw new DomainException('invalid_withdraw_request');
             $payoutReference = trim((string) $payoutReference) ?: null;

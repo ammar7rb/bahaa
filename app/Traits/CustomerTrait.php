@@ -43,26 +43,12 @@ trait CustomerTrait
     {
         app(\App\Services\CustomerPurchaseWalletPolicyService::class)->assertTransactionAllowed((string) $transaction_type);
         if (BusinessSetting::where('type', 'wallet_status')->first()->value != 1) return false;
-        $user = User::find($user_id);
-        $currentBalance = $user->wallet_balance;
-
-        $walletTransaction = new WalletTransaction();
-        $walletTransaction->user_id = $user->id;
-        $walletTransaction->transaction_id = \Str::uuid();
-        $walletTransaction->reference = $reference;
-        $walletTransaction->transaction_type = $transaction_type;
-        $walletTransaction->payment_method = $payment_data['payment_method'] ?? null;
-
         $debit = 0.0;
         $credit = 0.0;
-        $addFundToWalletBonus = 0;
 
         if (in_array($transaction_type, ['add_fund_by_admin', 'add_fund', 'order_refund', 'loyalty_point'])) {
             $credit = $amount;
-            if ($transaction_type == 'add_fund') {
-                $walletTransaction->admin_bonus = Helpers::add_fund_to_wallet_bonus(Convert::usd($amount ?? 0));
-                $addFundToWalletBonus = Helpers::add_fund_to_wallet_bonus(Convert::usd($amount ?? 0));
-            } else if ($transaction_type == 'loyalty_point') {
+            if ($transaction_type == 'loyalty_point') {
                 $credit = localToDefaultCurrency(amount: loyaltyPointToLocalCurrency(amount: $amount));
             }
         } else if ($transaction_type == 'order_place') {
@@ -71,23 +57,35 @@ trait CustomerTrait
 
         $creditAmount = currencyConverter($credit);
         $debitAmount = currencyConverter($debit);
-        $walletTransaction->credit = $creditAmount;
-        $walletTransaction->debit = $debitAmount;
-        $walletTransaction->balance = $currentBalance + $creditAmount - $debitAmount;
-        $walletTransaction->created_at = now();
-        $walletTransaction->updated_at = now();
-        $user->wallet_balance = $currentBalance + $addFundToWalletBonus + $creditAmount - $debitAmount;
 
         try {
-            DB::beginTransaction();
-            $user->save();
-            $walletTransaction->save();
-            DB::commit();
-            if (in_array($transaction_type, ['loyalty_point', 'order_place', 'add_fund_by_admin'])) return $walletTransaction;
-            return true;
+            return DB::transaction(function () use ($user_id, $amount, $transaction_type, $reference, $payment_data, $creditAmount, $debitAmount) {
+                // Lock the customer and derive the balance from the stored row so
+                // simultaneous wallet writes cannot overwrite one another.
+                $user = User::query()->lockForUpdate()->findOrFail($user_id);
+                $addFundToWalletBonus = $transaction_type == 'add_fund'
+                    ? Helpers::add_fund_to_wallet_bonus(Convert::usd($amount ?? 0)) : 0;
+
+                $walletTransaction = new WalletTransaction();
+                $walletTransaction->user_id = $user->id;
+                $walletTransaction->transaction_id = \Str::uuid();
+                $walletTransaction->reference = $reference;
+                $walletTransaction->transaction_type = $transaction_type;
+                $walletTransaction->payment_method = $payment_data['payment_method'] ?? null;
+                $walletTransaction->admin_bonus = $addFundToWalletBonus;
+                $walletTransaction->credit = $creditAmount;
+                $walletTransaction->debit = $debitAmount;
+                $walletTransaction->balance = round((float)$user->wallet_balance + $addFundToWalletBonus + $creditAmount - $debitAmount, 3);
+                $walletTransaction->created_at = now();
+                $walletTransaction->updated_at = now();
+                $user->wallet_balance = $walletTransaction->balance;
+                $user->save();
+                $walletTransaction->save();
+                if (in_array($transaction_type, ['loyalty_point', 'order_place', 'add_fund_by_admin'])) return $walletTransaction;
+                return true;
+            }, 3);
         } catch (Exception $ex) {
             info($ex);
-            DB::rollback();
             return false;
         }
     }

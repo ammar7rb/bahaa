@@ -1,5 +1,8 @@
 <?php
 return [
+    'checkout_payment_review_note' => 'Match the confirmed capture to the payment reference before taking any financial action.',
+    'checkout_link_expired' => 'This payment link has expired. Return to your cart to try again.',
+    'checkout_payment_for_reconciliation' => 'Payment received and awaiting financial reconciliation.',
     'field_account_holder_name'=>'Account holder',
     'field_account_name'=>'Account name',
     'field_wallet_number'=>'Wallet number',

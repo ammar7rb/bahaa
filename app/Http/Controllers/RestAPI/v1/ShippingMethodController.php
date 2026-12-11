@@ -40,8 +40,9 @@ class ShippingMethodController extends Controller
     public function choose_for_order(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'cart_group_id' => 'required',
-            'id' => 'required'
+            'cart_group_id' => 'required|string',
+            'id' => 'required',
+            'address_id' => 'nullable|integer',
         ], [
             'id.required' => translate('shipping_id_is_required')
         ]);
@@ -50,14 +51,16 @@ class ShippingMethodController extends Controller
             return response()->json(['errors' => Helpers::validationErrorProcessor($validator)]);
         }
 
+        $cartGroups = CartManager::get_cart_group_ids(request: $request);
         $selected = true;
         if ($request['cart_group_id'] == 'all_cart_group') {
-            foreach (CartManager::get_cart_group_ids(request: $request) as $group_id) {
+            foreach ($cartGroups as $group_id) {
                 $request['cart_group_id'] = $group_id;
                 $selected = self::insert_into_cart_shipping($request) && $selected;
             }
         } else {
-            $selected = self::insert_into_cart_shipping($request);
+            $selected = in_array($request->input('cart_group_id'), $cartGroups, true)
+                && self::insert_into_cart_shipping($request);
         }
 
         if (!$selected) {
@@ -83,9 +86,16 @@ class ShippingMethodController extends Controller
             return false;
         }
         $shippingService = app(CustomerThreeStepShippingService::class);
-        $shippingAddress = $request->filled('address_id')
-            ? ShippingAddress::find($request->input('address_id'))
-            : null;
+        $shippingAddress = null;
+        if ($request->filled('address_id')) {
+            $customer = Helpers::getCustomerInformation($request);
+            $shippingAddress = ShippingAddress::where('customer_id', $customer === 'offline' ? $request->guest_id : $customer->id)
+                ->where('is_guest', $customer === 'offline')
+                ->find($request->input('address_id'));
+            if (!$shippingAddress) {
+                return false;
+            }
+        }
         $shippingCost = $shippingService->isEnabled()
             ? $shippingService->calculateCartGroupCost($request['cart_group_id'], $method, $shippingAddress)
             : $method->cost;

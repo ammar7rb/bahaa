@@ -263,7 +263,9 @@ class PaymentController extends Controller
                     session(['order_success_ids' => $orderIds]);
                 }
 
-                if (session()->has('customer_activation_hold_message')) {
+                if (session()->pull('checkout_payment_for_reconciliation')) {
+                    Toastr::info(__('payments.checkout_payment_for_reconciliation'));
+                } elseif (session()->has('customer_activation_hold_message')) {
                     Toastr::success(translate('Payment_success'));
                     Toastr::info(session('customer_activation_hold_message'));
                 } else {
@@ -357,6 +359,7 @@ class PaymentController extends Controller
         $customer = Helpers::getCustomerInformation($request);
         $vendorWiseCartList = OrderManager::processOrderGenerateData(data: [
             'coupon_code' => $couponCode,
+            'require_current_shipping' => true,
             'requestObj' => $request,
         ]);
         $eligibility = app(\App\Services\CustomerPurchaseEligibilityService::class);

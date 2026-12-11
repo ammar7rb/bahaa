@@ -35,6 +35,8 @@ class SellerPayoutTimingTest extends SellerWithdrawalReservationTest
         $row = $service->operatingRefund($seller->id, 60, 'operating-one');
         $this->assertSame($row->id, $service->operatingRefund($seller->id, 60, 'operating-one')->id);
         $this->assertSame(40.0, $ledger->summary($seller->id)['operating']);
+        $this->assertTrue($row->canBeCancelledByVendor());
+        $service->finish($row->id, 1);
         $service->finish($row->id, 2, note: 'Rejected');
         $service->finish($row->id, 2, note: 'Rejected');
         $balances = $ledger->summary($seller->id);
@@ -94,6 +96,17 @@ class SellerPayoutTimingTest extends SellerWithdrawalReservationTest
         $approved = $service->finish($row->id, 1);
         $this->assertSame(now()->addDays(20)->startOfSecond()->toDateTimeString(), $approved->payout_due_at->toDateTimeString());
         $this->assertSame(0, $approved->approved);
+        $this->assertFalse($approved->canBeCancelledByVendor());
+        $ledger = app(SellerLedgerService::class);
+        $before = $ledger->summary($seller->id);
+        try {
+            $service->finish($row->id, 3, $seller->id);
+            $this->fail('An approved withdrawal must stay reserved until administration settles it.');
+        } catch (\DomainException $exception) {
+            $this->assertSame('withdrawal_reviewed_cannot_cancel', $exception->getMessage());
+            $this->assertSame($before, $ledger->summary($seller->id));
+            $this->assertSame(0, $row->fresh()->approved);
+        }
         $this->travel(20)->days();
         $service->finish($row->id, 1, payoutReference: 'sales-transfer-1');
         $balances = app(SellerLedgerService::class)->summary($seller->id);
