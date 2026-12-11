@@ -11,7 +11,6 @@
     $address = !empty((array) $address) ? $address : null;
     $customerName = $order->is_guest ? translate('guest_User')
         : trim(($order->customer['f_name'] ?? '').' '.($order->customer['l_name'] ?? ''));
-    $shopName = $order->seller?->shop?->name ?? $order->seller?->f_name ?? getWebConfig('company_name');
     $logo = null;
     if (($invoiceSettings['invoice_logo_status'] ?? 0) == 1) {
         $logo = ($invoiceSettings['invoice_logo_type'] ?? '') === 'custom' && !empty($invoiceSettings['image'])
@@ -73,13 +72,11 @@
         <td style="width:2%;"></td>
         <td style="width:49%;" class="card">
             <div class="label">{{ translate('shop') }}</div>
-            <div class="val">{{ $shopName }}</div>
+            <div class="val">Sigma</div>
             @if($address)
                 <div class="label" style="margin-top:6px;">{{ translate('Shipping_address') }}</div>
                 <div>{{ trim(($address->contact_person_name ?? '').' - '.($address->address ?? '').' '.($address->city ?? ''), ' -') }}</div>
             @endif
-            <div class="label" style="margin-top:6px;">{{ translate('Method') }}</div>
-            <div class="val">{{ translate($order->payment_method) }}@if(!empty($order->transaction_ref)) &nbsp;<bdi>({{ $order->transaction_ref }})</bdi>@endif</div>
         </td>
     </tr>
 </table>
@@ -119,16 +116,13 @@
         <td style="width:54%;">
             <table class="sum">
                 <tr><td>{{ translate('Total_Item_Price') }}</td><td style="text-align:{{ $end }};">{{ $money($summary['itemPrice']) }}</td></tr>
-                <tr><td>{{ translate('Item_Discount') }}</td><td style="text-align:{{ $end }};">{{ $money($summary['itemDiscount']) }}</td></tr>
                 @if($order->order_type != 'default_type')
                     <tr><td>{{ translate('extra_Discount') }}</td><td style="text-align:{{ $end }};">{{ $money($summary['extraDiscount']) }}</td></tr>
                 @endif
                 <tr><td>{{ translate('Subtotal') }}</td><td style="text-align:{{ $end }};">{{ $money($summary['subTotal']) }}</td></tr>
-                <tr><td>{{ translate('Coupon_discount') }}</td><td style="text-align:{{ $end }};">{{ $money($summary['couponDiscount']) }}</td></tr>
                 @if($summary['referAndEarnDiscount'] > 0)
                     <tr><td>{{ translate('referral_discount') }}</td><td style="text-align:{{ $end }};">{{ $money($summary['referAndEarnDiscount']) }}</td></tr>
                 @endif
-                <tr><td>{{ translate('Tax_fee') }}</td><td style="text-align:{{ $end }};">{{ $money($summary['taxTotal']) }}</td></tr>
                 @if($order->order_type == 'default_type' && $order->is_shipping_free != 1)
                     <tr><td>{{ translate('Shipping_fee') }}</td><td style="text-align:{{ $end }};">{{ $money($summary['shippingTotal']) }}</td></tr>
                 @endif
