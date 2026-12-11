@@ -207,7 +207,8 @@ class SellerPackageController extends Controller
     private function formatSummary(array $summary): array
     {
         return [
-            'insurance_satisfied' => $summary['insurance_satisfied'],
+            // The purchase summary has no insurance requirement; the app keeps the field.
+            'insurance_satisfied' => $summary['insurance_satisfied'] ?? true,
             'can_purchase' => $summary['can_purchase'],
             'pending_review' => $summary['pending_review'],
             'operating_balance_payment_available' => $summary['can_purchase'],
