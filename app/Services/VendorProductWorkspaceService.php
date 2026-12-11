@@ -79,7 +79,7 @@ class VendorProductWorkspaceService
         if (!$state) return;
         $private = array_replace(array_fill_keys(self::CONTENT, null), $state->seller_content);
         unset($private['current_stock']); // Live stock is operational, not editorial copy.
-        $product->setRawAttributes(array_replace($product->getAttributes(), ['user_id' => $state->seller_id, 'added_by' => 'seller'], $private), true);
+        $product->setRawAttributes(array_replace($product->getAttributes(), ['user_id' => $state->seller_id, 'added_by' => 'seller'], $this->encodeCastFields($private)), true);
         // Prevent a translation/SEO relation from substituting the public editorial content.
         $product->setRelation('translations', collect());
         $product->makeHidden(['seller_review_status', 'seller_review_reason', 'seller_review_changes', 'seller_reviewed_at', 'seller_reviewed_by', 'denied_note']);
@@ -130,16 +130,20 @@ class VendorProductWorkspaceService
             unset($variant);
             $content['variation'] = json_encode($variants, JSON_UNESCAPED_UNICODE);
         }
-        // Editorial drafts can contain decoded values from ProductService. Raw model
-        // attributes must keep JSON casts encoded so reopening the editor is safe.
+        $product->setRawAttributes(array_replace($product->getAttributes(), $this->encodeCastFields($content)), true);
+        $product->setRelation('translations', collect());
+        $product->setRelation('seoInfo', null);
+    }
+
+    private function encodeCastFields(array $content): array
+    {
+        // Raw attributes bypass Eloquent's JSON encoding.
         foreach (['digital_product_file_types', 'digital_product_extensions'] as $field) {
             if (isset($content[$field]) && is_array($content[$field])) {
                 $content[$field] = json_encode($content[$field], JSON_THROW_ON_ERROR);
             }
         }
-        $product->setRawAttributes(array_replace($product->getAttributes(), $content), true);
-        $product->setRelation('translations', collect());
-        $product->setRelation('seoInfo', null);
+        return $content;
     }
 
     public function saveEditorialDraft(Product $product, array $content, int $sellerRevision, bool $reviewed = true, ?int $stockAtFormLoad = null): VendorProductWorkspace

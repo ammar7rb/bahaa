@@ -687,8 +687,15 @@ class ProductController extends Controller
 
         if (isset($product)) {
             $viewCount = app(\App\Services\ProductViewCountService::class)->totals((int) $product->id);
+            // Same figures the vendor product page shows: delivered quantity and
+            // the net value of those delivered lines.
+            $sales = $product->orderDelivered()->toBase()
+                ->selectRaw('SUM(qty) AS quantity, SUM(price - COALESCE(discount, 0)) AS amount')
+                ->first();
             $product = Helpers::product_data_formatting($product, false);
             $this->attachViewCount($product, $viewCount);
+            $product['total_qty_sold'] = (int) ($sales->quantity ?? 0);
+            $product['total_sold_amount'] = (float) ($sales->amount ?? 0);
         }
         return response()->json($product, 200);
     }
@@ -1164,7 +1171,7 @@ class ProductController extends Controller
         $this->getAddTaxData(
             taxableType: \App\Models\Product::class,
             taxableId: $product->id,
-            taxIds: json_decode($request['tax_ids'], true)
+            taxIds: json_decode($request['tax_ids'] ?? '[]', true) ?? []
         );
 
         return response()->json([
@@ -1800,7 +1807,7 @@ class ProductController extends Controller
         $this->getUpdateTaxData(
             taxableType: \App\Models\Product::class,
             taxableId: $product['id'],
-            taxIds: json_decode($request['tax_ids'], true),
+            taxIds: json_decode($request['tax_ids'] ?? '[]', true) ?? [],
             oldTaxIds: $taxVatIds
         );
 
