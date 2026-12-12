@@ -5,7 +5,7 @@
     $social = $web_config['customer_login_options']['social_login'] ?? 0;
 @endphp
 <h1 class="sa-title" style="font-size:24px">أهلًا بعودتك</h1>
-<p class="sa-sub">سجّل دخولك لمتابعة طلباتك.</p>
+<p class="sa-sub">سجّل دخولك واستمتع بأحدث عروض Sigma.</p>
 <form action="{{ route('customer.auth.login') }}" id="customer-login-form" method="post" class="sa-form customer-centralize-login-form" autocomplete="on">
     @csrf
     <input type="hidden" name="keep_customer_login_redirect_url" value="{{ $returnUrl }}">

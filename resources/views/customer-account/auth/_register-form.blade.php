@@ -21,19 +21,17 @@
     </div>
     <div class="sa-field">
         <label for="{{ $rid }}-phone">رقم الموبايل</label>
-        <div class="sa-control" data-sa-phone><span class="sa-cc" aria-hidden="true">+20</span>
-            <input id="{{ $rid }}-phone" name="phone" type="tel" data-egypt-phone inputmode="tel" autocomplete="tel" dir="ltr" placeholder="01xxxxxxxxx" value="{{ old('phone') }}" required aria-describedby="{{ $rid }}-phone-hint">
+        <div class="sa-control sa-phone" data-sa-phone dir="ltr"><span class="sa-cc" aria-hidden="true">+20</span>
+            <input id="{{ $rid }}-phone" name="phone" type="tel" data-egypt-phone inputmode="tel" autocomplete="tel-national" dir="ltr" placeholder="01xxxxxxxxx" value="{{ old('phone') }}" required>
             <span class="sa-tick" aria-hidden="true"><i class="bi bi-check-circle-fill"></i></span>
         </div>
-        <small class="sa-hint" id="{{ $rid }}-phone-hint">يبدأ بـ 010 أو 011 أو 012 أو 015</small>
     </div>
     <div class="sa-field">
         <label for="{{ $rid }}-pw">كلمة المرور</label>
         <div class="sa-control"><i class="bi bi-lock" aria-hidden="true"></i>
-            <input id="{{ $rid }}-pw" name="password" type="password" autocomplete="new-password" minlength="6" maxlength="128" required data-sa-meter="{{ $rid }}-meter">
+            <input id="{{ $rid }}-pw" name="password" type="password" autocomplete="new-password" minlength="6" maxlength="128" required>
             <button type="button" class="sa-eye" data-sa-eye="{{ $rid }}-pw" aria-label="إظهار كلمة المرور"><i class="bi bi-eye" aria-hidden="true"></i></button>
         </div>
-        <div class="sa-meter" id="{{ $rid }}-meter" data-level="0" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
         <small class="sa-hint">6 أحرف أو أرقام على الأقل</small>
     </div>
     <label class="sa-check sa-terms" for="{{ $rid }}-terms">

@@ -13,15 +13,6 @@
     });
     document.addEventListener('input', function (event) {
         var input = event.target;
-        if (input.matches && input.matches('[data-sa-meter]')) {
-            var value = input.value, level = 0;
-            if (value.length >= 6) level++;
-            if (value.length >= 8 && /[A-Za-z]/.test(value) && /\d/.test(value)) level++;
-            if (value.length >= 10 && /[A-Z]/.test(value) && /[a-z]/.test(value)) level++;
-            if (value.length >= 12 && /[^A-Za-z0-9]/.test(value)) level++;
-            var meter = document.getElementById(input.dataset.saMeter);
-            if (meter) meter.dataset.level = value ? Math.max(level, 1) : 0;
-        }
         var wrap = input.closest && input.closest('[data-sa-phone]');
         if (wrap) {
             var digits = input.value.replace(/\D/g, '').replace(/^20/, '0');

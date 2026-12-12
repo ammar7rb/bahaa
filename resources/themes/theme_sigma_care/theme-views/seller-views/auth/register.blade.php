@@ -4,6 +4,12 @@
 
 @push('css_or_js')
     <link rel="stylesheet" href="{{ theme_asset(path: 'assets/plugins/daterangepicker/daterangepicker.css') }}">
+    <style>
+        .sr-phone {display:flex;align-items:center;gap:12px;min-height:52px;padding-inline:12px;border:1px solid #c5d3e6;border-radius:14px;background:#fff}
+        .sr-phone:focus-within {border-color:#1a428a;box-shadow:0 0 0 4px rgba(26,66,138,.14)}
+        .sr-phone-code {flex:none;padding:6px 12px 6px 0;border-inline-end:1px solid #c5d3e6;color:#1a428a;font-size:14px;font-weight:750}
+        .sigma-care .seller-registration-page .sr-phone .form-control {min-width:0;min-height:48px;padding:0;border:0;background:transparent;box-shadow:none;text-align:left;font-variant-numeric:tabular-nums}
+    </style>
 @endpush
 
 @section('content')
@@ -26,27 +32,16 @@
                                         <h4 class="mb-1">{{ translate('Create_an_Account') }}</h4>
                                         <p class="sr-lead">رقم الموبايل وكلمة المرور بس، وبعدها بيانات متجرك.</p>
                                         <div class="row">
-                                            <div class="col-sm-6">
+                                            <div class="col-12">
                                                 <div class="form-group mb-4">
-                                                    <label for="email">
-                                                        {{ translate('email') }}
-                                                        <span class="text-muted fs-12">(اختياري)</span>
-                                                        <span class="text-danger fs-12 mail-error"></span>
-                                                    </label>
-                                                    <input class="form-control" type="email" id="email" name="email"
-                                                           placeholder="{{ translate('Ex: example@gmail.com') }}">
-                                                </div>
-                                            </div>
-                                            <div class="col-sm-6">
-                                                <div class="form-group mb-4">
-                                                    <label for="tel">
+                                                    <label for="vendor-registration-phone">
                                                         {{ translate('phone') }}
                                                         <span class="text-danger">*</span>
                                                         <span class="text-danger fs-12 phone-error"></span>
                                                     </label>
                                                     <div>
-                                                        <div class="input-group">
-                                                            <span class="input-group-text" dir="ltr">+20</span>
+                                                        <div class="sr-phone" dir="ltr">
+                                                            <span class="sr-phone-code" aria-hidden="true">+20</span>
                                                             <input id="vendor-registration-phone"
                                                                 class="form-control form-control-user" type="tel"
                                                                 name="phone_local" inputmode="numeric" autocomplete="tel-national"
@@ -66,12 +61,12 @@
                                                         <span class="text-danger fs-12 password-error"></span>
                                                     </label>
                                                     <div class="input-inner-end-ele">
-                                                        <input class="form-control" minlength="6" data-special-character-optional="true" type="password"
-                                                               id="password" name="password"
-                                                               value="{{old('password') }}"
+                                                        <input class="form-control" minlength="6" type="password"
+                                                               id="password" name="password" autocomplete="new-password" aria-describedby="vendor-password-hint"
                                                                placeholder="{{ translate('enter_password') }}" required>
                                                         <i class="bi bi-eye-slash-fill togglePassword"></i>
                                                     </div>
+                                                    <small class="text-muted" id="vendor-password-hint">6 أحرف أو أرقام على الأقل</small>
                                                 </div>
                                             </div>
                                             <div class="col-sm-6">
@@ -83,7 +78,7 @@
                                                     </label>
                                                     <div class="input-inner-end-ele">
                                                         <input class="form-control" type="password"
-                                                               id="confirm_password" name="confirm_password"
+                                                               id="confirm_password" name="confirm_password" autocomplete="new-password"
                                                                placeholder="{{ translate('confirm_password') }}"
                                                                required>
                                                         <i class="bi bi-eye-slash-fill togglePassword"></i>
@@ -167,10 +162,8 @@
         </div>
         <span id="registration-availability-endpoint" data-url="{{ route('vendor.auth.registration.check-availability') }}"></span>
         <span id="proceed-to-next-validation-message"
-              data-mail-error="{{ translate('please_enter_your_email').'.'}}"
               data-phone-error="{{ translate('please_enter_your_phone_number').'.'}}"
               data-invalid-phone="{{ translate('please_ensure_your_phone_number_is_valid_and_does_not_exceed_20_characters').'.'}}"
-              data-valid-mail="{{ translate('please_enter_a_valid_email_address').'.'}}"
               data-enter-password="{{ translate('please_enter_your_password').'.'}}"
               data-enter-confirm-password="{{ translate('please_enter_your_confirm_password').'.'}}"
               data-password-not-match="{{ translate('passwords_do_not_match').'.'}}"
@@ -205,7 +198,6 @@
     </script>
 
     <script src="{{ theme_asset('assets/js/vendor-registration.js') }}?v={{ filemtime(base_path('resources/themes/theme_aster/public/assets/js/vendor-registration.js')) }}"></script>
-    <script src="{{theme_asset('assets/js/password-strength.js') }}?v={{ filemtime(base_path('resources/themes/theme_aster/public/assets/js/password-strength.js')) }}"></script>
     <script src="https://cdn.jsdelivr.net/npm/moment@2.29.1/min/moment.min.js"></script>
     <script src="{{theme_asset('assets/plugins/daterangepicker/daterangepicker.min.js') }}"></script>
     <script src="{{ theme_asset('assets/js/file-upload/pdf.min.js') }}"></script>
@@ -233,7 +225,7 @@
                 const confirmPassword = $('#confirm_password').val();
 
                 if (confirmPassword.length > 0 && password !== confirmPassword) {
-                    $('.confirm-password-error').text('Password and confirm password does not match.');
+                    $('.confirm-password-error').text($('#proceed-to-next-validation-message').data('password-not-match'));
                 } else {
                     $('.confirm-password-error').text('');
                 }
@@ -241,7 +233,7 @@
                 $('.password-error').text('');
                 $('.confirm_password-error').text('');
             }
-            $('#user_password, #confirm_password').on('keyup change', function () {
+            $('#password, #confirm_password').on('keyup change', function () {
                 checkPasswordMatch();
             });
         });
