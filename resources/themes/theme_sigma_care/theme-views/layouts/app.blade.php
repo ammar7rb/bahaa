@@ -154,7 +154,9 @@
     @unless(request()->routeIs('customer.auth.sign-up'))
         @include('theme-views.layouts.partials.modal._register')
     @endunless
-    @include('theme-views.layouts.partials.modal._login')
+    @unless(request()->routeIs('customer.auth.login') && !($web_config['customer_login_options']['otp_login'] ?? 0))
+        @include('theme-views.layouts.partials.modal._login')
+    @endunless
 @endif
 
 @include('theme-views.layouts.partials.modal._quick-view')

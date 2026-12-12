@@ -1,28 +1,18 @@
 <script src="{{ dynamicAsset(path: 'public/assets/front-end/js/egypt-phone-validation.js') }}?v=20261121" defer></script>
 @guest('customer')
-<dialog class="checkout-register-dialog" id="checkout-register-dialog" aria-labelledby="checkout-register-dialog-title" dir="rtl">
-    <div class="checkout-register-head">
-        <h2 id="checkout-register-dialog-title">أنشئ حسابك، وأكمل طلبك</h2>
-        <button type="button" class="checkout-register-close" data-checkout-register-close aria-label="إغلاق"><span aria-hidden="true">&times;</span></button>
-    </div>
-    <p class="checkout-register-sub">المنتجات التي اخترتها محفوظة في سلتك.</p>
-    @include('customer-checkout._register-form', ['rid' => 'modal'])
+<dialog class="checkout-register-dialog" id="checkout-register-dialog" aria-label="إنشاء حساب لإتمام الطلب" dir="rtl">
+    <button type="button" class="sa-close" data-checkout-register-close aria-label="إغلاق">&times;</button>
+    @component('customer-account.auth._frame', ['active' => 'register', 'context' => 'checkout'])
+        @include('customer-account.auth._register-form', ['mode' => 'checkout', 'uid' => 'dialog'])
+    @endcomponent
 </dialog>
 <style>
-.checkout-register-dialog{width:min(480px,calc(100vw - 24px));max-height:calc(100vh - 24px);padding:26px 26px 22px;border:1px solid #dce4f0;border-radius:20px;background:#fff;color:#172942;box-shadow:0 24px 64px rgba(23,41,66,.28);overflow-y:auto;font-family:inherit}
-.checkout-register-dialog::backdrop{background:rgba(15,23,42,.5);backdrop-filter:blur(2px)}
+.checkout-register-dialog{width:min(460px,calc(100vw - 20px));max-height:calc(100vh - 20px);padding:0;border:0;border-radius:22px;background:transparent;overflow:visible}
+.checkout-register-dialog .sa{max-height:calc(100vh - 20px);overflow:auto}
+.checkout-register-dialog>.sa-close{position:absolute;top:10px;inset-inline-start:10px;z-index:3}
+.checkout-register-dialog::backdrop{background:rgba(15,23,42,.55);backdrop-filter:blur(2px)}
 .checkout-register-dialog[open]{animation:checkout-register-in .22s ease-out}
 @keyframes checkout-register-in{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
-.checkout-register-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:6px}
-.checkout-register-head h2{margin:0;font-size:22px;font-weight:700;line-height:1.5}
-.checkout-register-close{flex:0 0 auto;width:40px;height:40px;border:0;border-radius:10px;background:#f4f7fc;color:#52627a;font-size:24px;line-height:1;cursor:pointer}
-.checkout-register-close:hover{background:#e6edf8;color:#172942}
-.checkout-register-sub{margin:0 0 20px;color:#52627a;font-size:14px}
-.checkout-register-dialog .form-group{margin-bottom:16px!important}
-.checkout-register-dialog label{font-weight:600;font-size:14px;margin-bottom:6px}
-.checkout-register-dialog .form-control{min-height:48px;border-radius:12px}
-.checkout-login-link{color:#0b6bcb;font-weight:700;text-decoration:underline;text-underline-offset:3px}
-.checkout-login-link:hover{color:#084f99}
 @media(prefers-reduced-motion:reduce){.checkout-register-dialog[open]{animation:none}}
 </style>
 <script>
